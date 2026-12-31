@@ -1,3 +1,4 @@
+import type { ApprovalPolicy } from "eve/tools/approval";
 import { isAccountSession } from "../../../lib/eve/session-identity";
 import type { SessionProfile } from "@/chatjs/core/session/contracts";
 
@@ -28,4 +29,12 @@ export const findSessionProfile = async (session: {
     throw new Error("This session profile is not installed.");
   }
   return profile;
+};
+
+export const allowSessionTool = async ({
+  session,
+  toolName,
+}: Parameters<ApprovalPolicy>[0]) => {
+  const profile = await findSessionProfile(session);
+  return profile?.toolNames?.has(toolName) ?? true;
 };

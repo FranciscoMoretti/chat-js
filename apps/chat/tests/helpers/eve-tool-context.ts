@@ -9,6 +9,7 @@ export const testToolContext = (
   abortSignal: new AbortController().signal,
   callId: "test",
   messages: [],
+  emitData: unexpected,
   getSandbox: unexpected,
   to: unexpected,
   channel: { kind: "http", metadata: {} },

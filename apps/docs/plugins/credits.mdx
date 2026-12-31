@@ -3,7 +3,7 @@ title: Credits
 description: "Add balances for registered users, check available credit before new work, and settle charges from recorded model and tool usage."
 ---
 
-Use Credits to give registered users a starting balance, check it before paid work, and display the remaining amount in the sidebar. Core continues to record and reconcile usage with or without this plugin.
+Use Credits to give registered users a starting balance, check it before paid work, and display the remaining amount in the sidebar. By default, the worker operator covers model costs. Installing Credits enables account billing in Chat.
 
 ## Installation
 
@@ -38,9 +38,11 @@ Core sums provider costs using database decimal arithmetic, rounds up once per t
 ```mermaid
 flowchart LR
     Model[Model call] --> Wrapper[Core accounting wrapper]
-    Wrapper --> ModelLedger[Durable model ledger]
+    Wrapper --> Billing[Chat billing operation]
+    Billing --> ModelLedger[Durable model ledger]
     Event[Tool completion event] --> Hook[agent/hooks/billing.ts]
-    Hook --> Usage[lib/eve/usage.ts]
+    Hook --> Billing
+    Billing --> Usage[lib/eve/usage.ts]
     Stream[Authoritative EVE stream] --> Reconcile[lib/eve/reconcile-usage.ts]
     Reconcile --> Usage
     Usage --> Ledger[Usage settlement]
@@ -48,9 +50,13 @@ flowchart LR
     Ledger --> Credits[Optional Credits debit]
 ```
 
+Chat selects metering when it supplies the turn policy. The worker asks Chat to authorize each paid attempt, then sends the attempt ID and cost evidence. A connected worker uses an authenticated callback and needs no access to Chat’s database. A missing authorization blocks execution. A failed receipt write is logged for review and never causes another model call.
+
 `lib/eve/usage.ts` ingests supported platform-tool receipts and registers native child sessions. Tool receipt identities use the native session and call ID. Model calls are recorded separately through the accounting wrapper in `lib/eve/model-ledger.ts` and the durable ledger in `lib/db/eve-model-ledger.ts`. The wrapper generates a unique attempt ID before each model call. Replaying a receipt for an existing identity does not debit it twice. A new model attempt has a distinct identity.
 
-`lib/eve/reconcile-usage.ts` normally reads from the durable stream cursor. On the managed backend, the next admission request retries sessions with unpriced tool receipts from the beginning, including their child sessions, when the one-minute sweep interval is due. These retries do not run in the background. Unresolved pricing keeps replay available without itself blocking admission. An output with no recognized tool receipt is skipped rather than treated as an unpriced receipt. Other reconciliation failures can still prevent new work.
+Chat checks the active session and its subagents through EVE’s stream API. Each read includes one previously settled line so Chat can detect a shortened stream. Chat skips every event on that line when ingesting new receipts. A shortened stream or an interrupted read blocks admission and leaves the affected cursor unchanged.
+
+On every host, the first admission request after the one-minute interval checks all of the owner’s eligible sessions. The sweep retries sessions with unpriced tool receipts from the beginning, including their child sessions. Those sessions wait for the next sweep between retries. Recovery runs on requests. There is no background job. Unresolved prices alone do not block admission. Chat skips outputs without a recognized tool receipt.
 
 Both new-conversation and follow-up-message admission call `canStartPaidTurn` in `lib/eve/spending-admission.ts`. It reconciles usage before reading the balance. Reconciliation failures propagate to the request's recovery response. A positive balance check does not reserve a concurrent budget for work already running.
 

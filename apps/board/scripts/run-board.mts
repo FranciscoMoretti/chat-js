@@ -1,3 +1,5 @@
+import { connectAgent } from "../lib/eve/worker-host.ts";
+import { threadPath } from "../chatjs/shared/board/thread-protocol.ts";
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -14,6 +16,7 @@ import { workerCli } from "./worker-cli.mts";
 import {
   isLocalBoardServer,
   localBoardConnection,
+  threadConnection,
   localBoardOrigin,
   selfHostedBoard,
 } from "../lib/local-board.ts";
@@ -58,12 +61,13 @@ const port = production
   : page.port;
 const boardOrigin = production ? `http://127.0.0.1:${port}` : page.origin;
 const workerPort = process.env.WORKER_PORT ?? "3230";
-const workerOrigin = `http://127.0.0.1:${workerPort}`;
+const remote = connectAgent ? threadConnection() : undefined;
+const workerOrigin = remote?.origin ?? `http://127.0.0.1:${workerPort}`;
 const devEnv: NodeJS.ProcessEnv = {
   ...process.env,
   NODE_ENV: production ? "production" : "development",
   APP_URL: page.origin,
-  EVE_INTERNAL_ORIGIN: boardOrigin,
+  EVE_INTERNAL_ORIGIN: remote?.origin ?? boardOrigin,
 };
 if (
   (selfHostedBoard || isLocalBoardServer(devEnv)) &&
@@ -121,7 +125,7 @@ const startWorker = () =>
     ],
     { stdio: "inherit", detached, env }
   );
-let worker = startWorker();
+let worker = remote ? undefined : startWorker();
 const next = spawn(
   process.execPath,
   [
@@ -156,7 +160,9 @@ const signalChild = (
   }
 };
 const signalChildren = (signal: NodeJS.Signals) => {
-  signalChild(worker, signal);
+  if (worker) {
+    signalChild(worker, signal);
+  }
   signalChild(next, signal);
 };
 let stopping = false;
@@ -176,7 +182,7 @@ process.on("SIGTERM", stop);
 // Keep the Board coordinator and its lease timers alive across worker exits.
 // Restarting Eve is safe: the SDK retains matches and claims expire in Board.
 const superviseWorker = async () => {
-  while (isRunning()) {
+  while (worker && isRunning()) {
     const startedAt = Date.now();
     // eslint-disable-next-line no-await-in-loop -- At most one Eve worker runs.
     await once(worker, "exit");
@@ -215,9 +221,19 @@ const restoreBoardTimers = async () => {
   while (running()) {
     try {
       // eslint-disable-next-line no-await-in-loop -- Probe until the worker starts.
-      const workerHealth = await fetch(`${workerOrigin}/eve/v1/health`, {
-        signal: AbortSignal.timeout(1500),
-      });
+      const workerHealth = await fetch(
+        remote
+          ? `${workerOrigin}${threadPath}/ready`
+          : `${workerOrigin}/eve/v1/health`,
+        {
+          ...(remote && {
+            method: "POST",
+            redirect: "error",
+            headers: { authorization: `Bearer ${remote.secret}` },
+          }),
+          signal: AbortSignal.timeout(1500),
+        }
+      );
       if (!workerHealth.ok) {
         throw new Error("Eve is still starting.");
       }

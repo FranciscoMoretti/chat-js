@@ -3,7 +3,7 @@ import { defineGatewayItem } from "../../../authoring";
 export default defineGatewayItem({
   id: "vercel",
   title: "Vercel AI Gateway",
-  dependencies: ["@ai-sdk/gateway@4.0.145", "@vercel/oidc@3.2.0", "zod"],
+  dependencies: ["@ai-sdk/gateway@4.0.183", "@vercel/oidc@3.2.0", "zod"],
   icon: "setup/vercel",
   capabilities: {
     image: true,

@@ -3,7 +3,7 @@ import { conversationOf } from "eve/client";
 import { emptySessionView, foldEvents } from "eve/events";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { resolveAccountedEveModel } from "../../agent/lib/chat/session-model";
+import { resolveAccountedEveModel } from "./session-model";
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -174,4 +174,30 @@ it("authorizes maintenance without querying prior costs", async () => {
   await manual.model.doGenerate({ prompt: [] });
   expect(mocks.authorize).toHaveBeenCalledOnce();
   expect(mocks.begin).toHaveBeenCalledOnce();
+});
+
+it("requires explicit authorization from the connected app before executing a paid attempt", async () => {
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example.test");
+  vi.stubEnv("EVE_GATEWAY_SECRET", "test-secret-test-secret-test-secret");
+  vi.stubEnv("WORKFLOW_POSTGRES_URL", "postgres://localhost/fixtures");
+  const callback = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ ok: true }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", callback);
+  try {
+    const metered = await resolveAccountedEveModel("selected", context);
+    await expect(metered.model.doGenerate({ prompt: [] })).rejects.toThrow(
+      "rejected"
+    );
+    await expect(metered.model.doGenerate({ prompt: [] })).rejects.toThrow(
+      "unavailable"
+    );
+    expect(resolved.model.doGenerate).not.toHaveBeenCalled();
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });

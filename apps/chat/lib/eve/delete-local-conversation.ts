@@ -36,7 +36,7 @@ export const deleteLocalEveConversationFamily = async (
   ownerId: string,
   branchId: string
 ): Promise<{ rootId: string } | undefined> => {
-  const lifecycle = requireEveDeletionLifecycle();
+  const lifecycle = requireEveDeletionLifecycle(ownerId);
   // Retirement receipts make this replayable even after some native payloads were erased.
   const family = await purgeLocalEveFamilyResources(ownerId, branchId);
   if (!family) {

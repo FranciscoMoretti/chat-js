@@ -48,6 +48,7 @@ test("conversation retains its draft across rerenders and shows delivery recover
       .fn<NativeChatAgent["prewarm"]>()
       .mockRejectedValue(new Error("Unexpected prewarm")),
     newSession: vi.fn<() => void>(),
+    replaceSession: vi.fn<NativeChatAgent["replaceSession"]>(),
     respond: async () => await Promise.reject(new Error("Unexpected response")),
     resume,
     send,

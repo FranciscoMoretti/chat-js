@@ -34,6 +34,16 @@ Use [Create](/cli/create) to select integrations when scaffolding a project. The
 
 Use a [ChatJS plugin](/plugins/overview) when the feature needs an application integration. For example, a connection lets your agent call an external service. Chat’s [MCP plugin](/plugins/mcp) also gives users a place to connect and manage their own accounts.
 
+## Private memory
+
+Session history lets an agent continue the current conversation. Persistent memory can carry facts into other conversations. A service identity can represent many people, so a per-principal memory key alone cannot protect a shared conversation.
+
+When you create a web project or attach additional channels during creation, the CLI binds the installed memory slots in the new project with `agent/lib/private-memory.ts`. It preserves the source project. EVE runs recall, memory tools and capture only for a single authenticated user on the private EVE channel. Board, messaging channels and subagents keep their own session history without persistent memory. Standard `byPrincipal` keys stay the same. Custom scopes get a user prefix, which can change which prior records are visible.
+
+If you add a memory slot later, wrap its default export with `privateMemory` from that helper. If the helper is absent, copy `templates/agent/bindings/private-memory.ts` from the matching `chat-js` package to `agent/lib/private-memory.ts`. The CLI checks this binding when adding or syncing channel plugins and leaves existing files alone.
+
+Direct EVE installs, including provider setup that creates new files, bypass the CLI binding. Review every [native slot](https://eve.dev/docs/memory#scope) before sharing a worker. Return `null` outside a verified private session or remove the slot. Check custom hooks separately. Disabling memory leaves existing provider data in place.
+
 ## Verify the worker
 
 From the worker directory, check which files EVE discovered.

@@ -23,7 +23,7 @@ In Chat and Board, start with the generated `.env.example` and copy local settin
 
 ## Required
 
-Chat and Board require the following variables. For the additional workspace, backend and worker credentials in Board, see [Board operations](/deployment/board#deploy-and-check-readiness).
+Chat and Board with a bundled worker require the following variables. For the additional workspace, backend and worker credentials in Board, see [Board operations](/deployment/board#deploy-and-check-readiness).
 
 | Variable | Description | How to get it |
 | --- | --- | --- |
@@ -31,7 +31,9 @@ Chat and Board require the following variables. For the additional workspace, ba
 | `AUTH_SECRET` | Secret used to sign and encrypt session tokens (Better Auth) | Run `openssl rand -base64 32` or use [generate-secret.vercel.app/32](https://generate-secret.vercel.app/32) |
 | `EVE_GATEWAY_SECRET` | Private credential for the ChatJS gateway to call EVE | Run `openssl rand -base64 32` a second time to generate a different value from `AUTH_SECRET` |
 
-Configure at least one OAuth provider and the connection required by your installed gateway. The integrated worker has defaults for its internal origin and local workflow database. See [EVE runtime settings](#eve-runtime-and-trusted-proxy-headers).
+For [Board threads](/plugins/board-threads) with a separate worker, set `EVE_INTERNAL_ORIGIN` and `BOARD_WORKER_SECRET` on Board. Omit `EVE_GATEWAY_SECRET` and `WORKFLOW_POSTGRES_URL` there. Board needs its own model gateway only for plugins that generate content, such as AI Titles.
+
+Configure at least one OAuth provider and the connection required by any local model gateway. The integrated worker has defaults for its internal origin and local workflow database. See [EVE runtime settings](#eve-runtime-and-trusted-proxy-headers).
 
 ---
 
@@ -222,15 +224,20 @@ The following credentials apply when choosing Vercel Sandbox:
 
 | Variable | Description |
 | --- | --- |
-| `EVE_GATEWAY_SECRET` | **Required.** Private credential used between ChatJS and EVE. Generate independently from `AUTH_SECRET` with `openssl rand -base64 32`. Rotating `AUTH_SECRET` does not rotate this credential. |
-| `WORKFLOW_POSTGRES_URL` | **Local/self-hosted only.** Optional direct/session Postgres connection for local EVE workflows. Defaults to `DATABASE_URL`. Never uses `DATABASE_MIGRATION_URL`. Unused on Vercel deployments. |
-| `EVE_INTERNAL_ORIGIN` | Required for a [separately running Chat worker](/deployment#connect-a-running-worker). Otherwise optional. Application gateway origin serving `/eve/v1/*`. Defaults to `https://${VERCEL_URL}`, then the origin of `APP_URL` or `PLAYWRIGHT_TEST_BASE_URL`, then `http://localhost:${PORT}` (port 3000 by default). |
+| `EVE_GATEWAY_SECRET` | **Required for Chat and for Board’s bundled worker.** Private credential used between ChatJS and EVE. Generate independently from `AUTH_SECRET` with `openssl rand -base64 32`. Rotating `AUTH_SECRET` does not rotate this credential. |
+| `WORKFLOW_POSTGRES_URL` | **Local/self-hosted only.** Optional direct/session Postgres connection for local EVE workflows. On a local worker it defaults to `DATABASE_URL`. Omit it on a connected web server, including for cleanup. Never uses `DATABASE_MIGRATION_URL`. Unused on Vercel deployments. |
+| `BOARD_AMBIENT_THREADS` | Optional comma-separated `workspace:thread` pairs on Board. [Board threads](/plugins/board-threads#allow-replies-without-a-mention) requires mentions everywhere else. |
+| `CHAT_APP_ORIGIN` | On a separately deployed Chat worker, set the trusted Chat web origin for authenticated operations. Use HTTPS or loopback HTTP. Omit on a bundled worker. |
+| `BOARD_APP_ORIGIN` | On an EVE worker with [Board threads](/plugins/board-threads), the Board server that authorizes mentions and publishes replies. |
+| `BOARD_WORKER_SECRET` | For [Board threads](/plugins/board-threads), a dedicated secret shared only by the Board server and its worker. Generate it separately from `BOARD_SECRET`, `AUTH_SECRET` and the gateway credential. |
+| `AGENT_MODEL_CONTEXT_WINDOW_TOKENS` | Optional positive integer for a gateway that omits the model’s context window. This overrides the provider value for worker model resolution. |
+| `EVE_INTERNAL_ORIGIN` | Required for a [separately running worker](/deployment#connect-a-running-worker) in Chat or Board. Otherwise optional. Application gateway origin serving `/eve/v1/*`. Defaults to `https://${VERCEL_URL}`, then the origin of `APP_URL` or `PLAYWRIGHT_TEST_BASE_URL`, then `http://localhost:${PORT}` (port 3000 by default). |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Server-only deployment-protection bypass credential for calls to this Vercel project. Required when protection blocks internal EVE requests. |
 | `TRUSTED_CLIENT_IP_HEADER` | Optional self-hosted reverse-proxy header that contains one verified client IP. The proxy must overwrite any caller-provided value. Vercel uses its native trusted header. |
 
 In Chat and Board, `DATABASE_URL` points to the database for accounts and application metadata. Vercel Preview and Production use managed Workflow for EVE execution and transcripts. Local/self-hosted registered chats use `WORKFLOW_POSTGRES_URL` and require both schemas to be initialized. See the [database setup guide](/reference/database#eve-workflow-database).
 
-Leave `EVE_INTERNAL_ORIGIN` unset for the integrated gateway. On Vercel it follows the exact deployment URL, even when OAuth uses a stable branch alias or `APP_URL`. Derived app/test URLs discard paths, queries, and fragments, but reject credentials and non-HTTP(S) schemes. Use HTTPS for remote gateways, including private-network workers. HTTP is allowed only for loopback hosts (`localhost`, `127.0.0.0/8`, and `[::1]`). If you previously used an internal HTTP worker, configure a TLS endpoint or a loopback gateway. An override must serve the `/eve/v1/*` mount and contain no path, query, or credentials. On protected Vercel deployments, the server forwards `VERCEL_AUTOMATION_BYPASS_SECRET` only when this origin exactly matches `https://${VERCEL_URL}` or `https://${VERCEL_BRANCH_URL}`. It does not forward the credential to other origins, including arbitrary custom domains. The EVE bearer credential and owner identity are still required.
+Leave `EVE_INTERNAL_ORIGIN` unset for the integrated gateway. On Vercel it follows the exact deployment URL, even when OAuth uses a stable branch alias or `APP_URL`. Derived app/test URLs discard paths, queries, and fragments, but reject credentials and non-HTTP(S) schemes. Use HTTPS for remote gateways, including private-network workers. HTTP is allowed only for loopback hosts (`localhost`, `127.0.0.0/8`, and `[::1]`). If you previously used an internal HTTP worker, configure a TLS endpoint or a loopback gateway. An override must serve the `/eve/v1/*` mount and contain no path, query, or credentials. On protected Vercel deployments, the server forwards `VERCEL_AUTOMATION_BYPASS_SECRET` only when this origin exactly matches `https://${VERCEL_URL}` or `https://${VERCEL_BRANCH_URL}`. It does not forward the credential to other origins, including arbitrary custom domains. Chat gateway calls require the EVE bearer credential and owner identity. Board authenticates its separate channel with `BOARD_WORKER_SECRET`.
 
 ## Optional / Advanced
 

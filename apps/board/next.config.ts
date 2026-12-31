@@ -1,3 +1,4 @@
+import { connectAgent } from "./lib/eve/worker-host";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
@@ -49,6 +50,9 @@ const configure = async (
   phase: string,
   context: { defaultConfig: NextConfig }
 ) => {
+  if (connectAgent) {
+    return nextConfig;
+  }
   const origin = process.env.WORKER_ORIGIN;
   if (
     application.boardHosting === "self-hosted" ||

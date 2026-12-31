@@ -29,22 +29,26 @@ export const discoverModels = async (): Promise<ModelData[]> => {
 
 // EVE also runs outside Next.js, where the framework data cache is unavailable.
 const MODEL_CATALOG_TTL_MS = 3_600_000;
-let catalog: { expires: number; models: ModelData[] } | undefined;
-let loading: Promise<ModelData[]> | undefined;
+export const cacheModelCatalog = (discover: () => Promise<ModelData[]>) => {
+  let catalog: { expires: number; models: ModelData[] } | undefined;
+  let loading: Promise<ModelData[]> | undefined;
 
-export const loadModelCatalog = async (): Promise<readonly ModelData[]> => {
-  if (catalog && catalog.expires > Date.now()) {
-    return catalog.models;
-  }
-  if (loading) {
-    return await loading;
-  }
-  loading = discoverModels();
-  try {
-    const models = await loading;
-    catalog = { expires: Date.now() + MODEL_CATALOG_TTL_MS, models };
-    return models;
-  } finally {
-    loading = undefined;
-  }
+  return async (): Promise<readonly ModelData[]> => {
+    if (catalog && catalog.expires > Date.now()) {
+      return catalog.models;
+    }
+    if (loading) {
+      return await loading;
+    }
+    loading = discover();
+    try {
+      const models = await loading;
+      catalog = { expires: Date.now() + MODEL_CATALOG_TTL_MS, models };
+      return models;
+    } finally {
+      loading = undefined;
+    }
+  };
 };
+
+export const loadModelCatalog = cacheModelCatalog(discoverModels);

@@ -1,6 +1,5 @@
-import { billing } from "../../integrations/billing";
-import { ingestSessionUsage } from "../../lib/eve/usage";
-import { isAccountSession } from "../../lib/eve/session-identity";
+import { ingestSessionUsage } from "../../lib/eve/worker-billing";
+import { accountOwner, isAccountSession } from "../../lib/eve/session-identity";
 import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
 
@@ -15,10 +14,7 @@ export default defineHook({
       if (!isAccountSession(session)) {
         return;
       }
-      if (billing.debit === undefined) {
-        return;
-      }
-      const ownerId = session.auth.initiator?.principalId;
+      const ownerId = accountOwner(session);
       if (typeof ownerId !== "string" || ownerId === "") {
         throw new Error("Eve billing requires an authenticated owner.");
       }

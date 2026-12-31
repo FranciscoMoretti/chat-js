@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { readPortableAgent, installPortableAgent } from "./portable-agent";
+import { boardEntry } from "./portable-options";
 import { requireTemplateDir } from "./template-directory";
 
 const withAgent = async (check: (root: string) => Promise<void>) => {
@@ -114,4 +115,24 @@ test("workflow storage follows the destination without exporting the old deploym
     );
     expect(readPortableAgent(root)).rejects.toThrow("custom workflows");
   });
+});
+
+test("portable Board entry accepts reordered imports and rejects extra execution or changed bindings", () => {
+  const source = `import {agentOptions} from '../agent.config'
+ import {withBoardThreads} from './lib/board-threads/standalone'
+ import {defineAgent} from 'eve'
+ export const board=withBoardThreads(agentOptions)
+ export default defineAgent(board.agent)`;
+  expect(boardEntry(source)).toBe(true);
+  expect(boardEntry(source.replace("from 'eve'", "from 'other'"))).toBe(false);
+  expect(
+    boardEntry(source.replace("{defineAgent}", "custom, {defineAgent}"))
+  ).toBe(false);
+  expect(
+    boardEntry(source.replace("agentOptions)", "agentOptions, local)"))
+  ).toBe(false);
+  expect(boardEntry(source.replace("board.agent", "custom(board.agent)"))).toBe(
+    false
+  );
+  expect(boardEntry(`import "./side-effects";\n${source}`)).toBe(false);
 });

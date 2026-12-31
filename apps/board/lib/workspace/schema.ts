@@ -115,6 +115,7 @@ export const boardAgents = pgTable(
     name: text("name").notNull(),
     handle: text("handle").notNull(),
     instructions: text("instructions").notNull(),
+    sharedWith: text("sharedWith").array().notNull().default([]),
     model: text("model"),
     paused: boolean("paused").default(false).notNull(),
     deleted: boolean("deleted").default(false).notNull(),

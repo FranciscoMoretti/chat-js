@@ -2,8 +2,8 @@ import type { ChannelsPage } from "@vercel/board";
 import { and, eq, inArray } from "drizzle-orm";
 import { prefixFor } from "./store";
 import { parseDirectChannel } from "./direct";
-import { listAgentDirectory } from "./agent-profiles";
-import { agentProfileHandle } from "./agent-profile";
+import { workspaceDirectory } from "./directory";
+
 import { legacyId } from "./policy";
 import { getDb } from "@/lib/db/client";
 import type { BoardAccess } from "./access";
@@ -42,7 +42,7 @@ export const describeChannels = async (
   const agents =
     member.workspace.id === legacyId &&
     paths.some((path) => parseDirectChannel(path) !== null)
-      ? await listAgentDirectory(legacyId)
+      ? await workspaceDirectory(member)
       : [];
   const positions = new Map(
     preferences.map(({ path, position }) => [path, position])
@@ -52,8 +52,7 @@ export const describeChannels = async (
     channels: page.channels.map((item): WorkspaceChannel => {
       const direct = parseDirectChannel(item.path);
       const agent =
-        direct &&
-        agents.find(({ id }) => agentProfileHandle(id) === direct.agent);
+        direct && agents.find((itemAgent) => itemAgent.direct === item.path);
       return {
         ...item,
         canManage: direct === null && member.role === "owner",

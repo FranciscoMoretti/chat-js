@@ -1,3 +1,5 @@
+import { setupRequirements } from "../apps/site/components/create-preview/setup-guidance";
+import { collectEnvChecklist } from "../packages/cli/src/helpers/env-checklist";
 import { rejects } from "node:assert/strict";
 import { planFromCatalog } from "./create-planner.fixture";
 import { pluginItem } from "../packages/registry/plugin-item";
@@ -862,6 +864,18 @@ test("Multi-Agent is selected and installed as a Board plugin", async () => {
   );
 });
 
+test("a connected Board cannot install a local agent runtime", async () => {
+  const input = {
+    ...selectApplication(startingInstallation, "board").selection,
+    app: agentConnection({ kind: "board", backend: "managed" }, true),
+    plugins: ["multi-agent"],
+  };
+  expect(
+    resolveInstallationSelection(input, catalog).issues.join(" ")
+  ).toContain("needs Board’s own worker");
+  await rejects(planFromCatalog(input), /needs Board’s own worker/u);
+});
+
 test("the native Board extension is portable and cannot replace Board's own mount", async () => {
   const extension = "extension/board";
   await Promise.all(
@@ -891,7 +905,7 @@ test("the native Board extension is portable and cannot replace Board's own moun
   ).toThrow(/already supplies/u);
 });
 
-test("an existing agent is a Chat connection choice shared by Create, CLI and recipe replay", async () => {
+test("an existing agent is a web application choice shared by Create, CLI and recipe replay", async () => {
   const app = agentConnection(undefined, true);
   const cli = await createSelectionFromFlags(".", {
     app: "chat",
@@ -905,6 +919,18 @@ test("an existing agent is a Chat connection choice shared by Create, CLI and re
     channels: ["slack"],
     eve: ["extension/board"],
   });
+  const chatWeb = resolveInstallationSelection(
+    { app, plugins: [], gateway: "openai-compatible" },
+    catalog
+  );
+  expect(chatWeb.infrastructure.appGateway).toBe(false);
+  expect(
+    setupRequirements(chatWeb).flatMap((entry) => entry.variables)
+  ).not.toContain("OPENAI_COMPATIBLE_API_KEY");
+  expect(
+    resolveInstallationSelection({ app, plugins: ["ai-titles"] }, catalog)
+      .infrastructure.appGateway
+  ).toBe(true);
   expect(cli.app).toEqual(selected.app);
   expect(selected.app).toEqual({ kind: "chat", connectAgent: true });
   expect(resolveProject(cli).capabilities.native).toEqual(["extension/board"]);
@@ -914,14 +940,106 @@ test("an existing agent is a Chat connection choice shared by Create, CLI and re
     selectApplication(away.selection, "chat", away.inactive).selection.app
   ).toEqual(app);
   expect(agentConnection(app, false)).toEqual({ kind: "chat" });
-  for (const other of ["board", "none"] as const) {
-    expect(
-      createSelectionFromFlags(".", { app: other, connectAgent: true })
-    ).rejects.toThrow("requires the Chat application");
-    expect(() =>
-      installationSelectionSchema.parse({
-        app: { kind: other, connectAgent: true },
-      })
-    ).toThrow();
+  const board = agentConnection({ kind: "board", backend: "postgres" }, true);
+  const connected = await createSelectionFromFlags(".", {
+    app: "board",
+    boardBackend: "postgres",
+    connectAgent: true,
+  });
+  expect(connected.app).toEqual(board);
+  expect(replay(connected).app).toEqual(board);
+  const remote = resolveInstallationSelection(
+    connected,
+    catalog
+  ).infrastructure;
+  expect(remote.workflows).toBe("external");
+  const createVariables = setupRequirements(
+    resolveInstallationSelection(connected, catalog)
+  ).flatMap((row) => row.variables);
+  const cliVariables = collectEnvChecklist({
+    infrastructure: remote,
+    auth: { github: true, google: false, vercel: false },
+    gateway: "vercel",
+  }).flatMap((row) => row.requirements.flatMap((item) => item.options.flat()));
+  for (const variables of [createVariables, cliVariables]) {
+    expect(variables).toContain("EVE_INTERNAL_ORIGIN");
+    expect(variables).toContain("BOARD_WORKER_SECRET");
+    expect(variables).not.toContain("EVE_GATEWAY_SECRET");
+    expect(variables.join(" ")).not.toContain("AI_GATEWAY_API_KEY");
   }
+  for (const plugin of ["ai-titles", "followup-suggestions"]) {
+    const withGeneration = resolveInstallationSelection(
+      { ...connected, plugins: [plugin] },
+      catalog
+    );
+    expect(withGeneration.infrastructure.appGateway).toBe(true);
+    expect(withGeneration.infrastructure.workflows).toBe("external");
+    const keys = setupRequirements(withGeneration).flatMap(
+      (row) => row.variables
+    );
+    expect(keys.join(" ")).toContain("AI_GATEWAY_API_KEY");
+    expect(keys).not.toContain("EVE_GATEWAY_SECRET");
+  }
+  expect(remote.appSecrets).toEqual([
+    "AUTH_SECRET",
+    "BOARD_SECRET",
+    "BOARD_WORKER_SECRET",
+  ]);
+  for (const choice of [cli, selected]) {
+    const project = resolveInstallationSelection(choice, catalog);
+    expect(project.infrastructure.workflows).toBe("external");
+    expect(project.infrastructure.appSecrets).toContain("EVE_GATEWAY_SECRET");
+    expect(
+      setupRequirements(project).flatMap((row) => row.variables)
+    ).toContain("EVE_INTERNAL_ORIGIN");
+    expect(
+      collectEnvChecklist({
+        infrastructure: project.infrastructure,
+        auth: { github: true, google: false, vercel: false },
+        gateway: "vercel",
+      }).flatMap((row) =>
+        row.requirements.flatMap((item) => item.options.flat())
+      )
+    ).toContain("EVE_INTERNAL_ORIGIN");
+  }
+  for (const project of [
+    { ...selected, app: agentConnection(selected.app, false) },
+    { ...connected, app: agentConnection(board, false) },
+  ]) {
+    const plan = resolveInstallationSelection(project, catalog).infrastructure;
+    expect(plan.workflows).not.toBe("external");
+    expect(plan.appSecrets).toContain("EVE_GATEWAY_SECRET");
+  }
+  for (const preset of setupPresets) {
+    expect(applySetupPreset(connected, preset).app).toMatchObject({
+      kind: "board",
+      connectAgent: true,
+    });
+    expect(applySetupPreset(selected, preset).app).toMatchObject({
+      kind: "chat",
+      connectAgent: true,
+    });
+  }
+  const managed = selectBackend(connected, "managed").selection;
+  const local = selectHostingTarget(managed, "self-hosted");
+  expect(local.selection.app).toEqual(board);
+  const returned = selectHostingTarget(
+    { ...local.selection, app: agentConnection(local.selection.app, false) },
+    "vercel",
+    local.inactive
+  );
+  expect(returned.selection.app).toEqual({ kind: "board", backend: "managed" });
+  expect(agentConnection(board, false)).toEqual({
+    kind: "board",
+    backend: "postgres",
+  });
+  await rejects(
+    createSelectionFromFlags(".", { app: "none", connectAgent: true }),
+    /requires a web application/u
+  );
+  expect(() =>
+    installationSelectionSchema.parse({
+      app: { kind: "none", connectAgent: true },
+    })
+  ).toThrow();
 });

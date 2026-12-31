@@ -70,6 +70,7 @@ const itemEnvironmentRequirementSchema = z.object({
 const itemEnvironmentSchema = z.object({
   envRequirements: z.array(itemEnvironmentRequirementSchema).default([]),
   requiresStorage: z.literal(true).optional(),
+  requiresGateway: z.union([z.literal(true), z.array(z.string())]).optional(),
   files: z.array(z.string()).default([]),
 });
 
@@ -128,6 +129,7 @@ export const inspectInstalledItems = async (
             name: entry.name,
             missing,
             requiresStorage: definition.requiresStorage === true,
+            requiresGateway: definition.requiresGateway === true,
           },
         ];
       }

@@ -1,6 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { authenticateEveGateway } from "../../agent/lib/chat/gateway-auth";
+import { z } from "zod";
+import {
+  authenticateEveGateway,
+  matchesGatewayCredential,
+} from "./gateway-auth";
 
 vi.mock("@/integrations/tools/catalog", () => ({
   selectableToolNames: new Set(["fixtureTool"]),
@@ -9,16 +13,14 @@ vi.mock("@/integrations/tools/catalog", () => ({
 const mocks = vi.hoisted(() => ({
   child: vi.fn(),
   deleting: vi.fn(),
+  env: vi.fn(),
   mapping: vi.fn(),
   model: vi.fn(),
   owns: vi.fn(),
 }));
 vi.mock("../db/eve-subagents", () => ({ getEveSubagent: mocks.child }));
 vi.mock("./connection-env", () => ({
-  getEveEnv: () => ({
-    EVE_GATEWAY_SECRET: "fixture-secret",
-    WORKFLOW_POSTGRES_URL: "postgresql://local",
-  }),
+  getEveEnv: mocks.env,
 }));
 vi.mock("../db/eve-session-binding", () => ({
   getDeletingEveConversationForSession: mocks.deleting,
@@ -30,6 +32,11 @@ const reservationId = "01912345-1234-7123-8123-123456789abc";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.env.mockReturnValue({
+    EVE_GATEWAY_SECRET: "fixture-secret",
+    WORKFLOW_POSTGRES_URL: "postgresql://local",
+  });
+  vi.stubEnv("CHAT_APP_ORIGIN", undefined);
   mocks.child.mockResolvedValue(null);
   mocks.mapping.mockResolvedValue({
     id: reservationId,
@@ -38,6 +45,11 @@ beforeEach(() => {
   });
   mocks.owns.mockResolvedValue(false);
   mocks.deleting.mockResolvedValue({ id: "conversation" });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 const request = (path: string, method: string, secret = "fixture-secret") =>
@@ -167,6 +179,7 @@ it("stamps the reservation from the body, ignoring forged identity headers and m
 it.each([
   null,
   { id: reservationId, ownerId: "foreign", state: "creating" },
+  { id: crypto.randomUUID(), ownerId: "owner", state: "bound" },
   { id: reservationId, ownerId: "owner", state: "deleting" },
   { id: reservationId, ownerId: "owner", state: "deleted" },
 ])(
@@ -211,4 +224,92 @@ it("authorizes owned child streams without granting child mutation or cross-owne
     await authenticateEveGateway(new Request(read.url, { headers: foreign }))
   ).toBeNull();
   expect(mocks.child).toHaveBeenLastCalledWith("other", "child");
+});
+
+it("disables gateway and profile access when Chat credentials are absent", async () => {
+  mocks.env.mockImplementation(() =>
+    z.object({ EVE_GATEWAY_SECRET: z.string() }).parse({})
+  );
+  const fallback = vi.fn();
+  const command = request("/eve/v1/session", "POST", "board-secret");
+  expect(matchesGatewayCredential(command)).toBe(false);
+  expect(await authenticateEveGateway(command, fallback)).toBeNull();
+  expect(fallback).not.toHaveBeenCalled();
+  expect(mocks.mapping).not.toHaveBeenCalled();
+});
+
+it("never falls through to an optional profile after recognizing a rejected gateway command", async () => {
+  const fallback = vi.fn().mockResolvedValue(null);
+  const denied = request("/eve/v1/session/foreign/stream", "GET");
+  denied.headers.delete("x-chatjs-deletion");
+  expect(await authenticateEveGateway(denied, fallback)).toBeNull();
+  expect(fallback).not.toHaveBeenCalled();
+  denied.headers.set("authorization", "Bearer another-identity");
+  await authenticateEveGateway(denied, fallback);
+  expect(fallback).toHaveBeenCalledOnce();
+});
+
+it("rechecks each operation on the app after revocation without a worker database or profile fallback", async () => {
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example.test");
+  const fallback = vi.fn().mockResolvedValue(null);
+  const worker = request("/eve/v1/session/room/stream?startIndex=2", "GET");
+  worker.headers.delete("x-chatjs-deletion");
+  const fetchAccess = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(true))
+    .mockResolvedValueOnce(Response.json(false))
+    .mockResolvedValueOnce(Response.json({ allowed: true }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", fetchAccess);
+
+  expect(await authenticateEveGateway(worker, fallback)).toMatchObject({
+    principalId: "owner",
+  });
+  expect(await authenticateEveGateway(worker, fallback)).toBeNull();
+  expect(await authenticateEveGateway(worker, fallback)).toBeNull();
+  await expect(authenticateEveGateway(worker, fallback)).rejects.toThrow();
+  expect(fallback).not.toHaveBeenCalled();
+  expect(mocks.owns).not.toHaveBeenCalled();
+  expect(mocks.child).not.toHaveBeenCalled();
+  const [call] = fetchAccess.mock.calls;
+  expect(await new Request(...call).json()).toEqual({
+    operation: "access",
+    input: {
+      ownerId: "owner",
+      method: "GET",
+      path: "/eve/v1/session/room/stream",
+      deletion: false,
+    },
+  });
+});
+
+it("sends only the operation identity to authorize a new session", async () => {
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example.test");
+  const access = vi.fn<typeof fetch>().mockResolvedValue(Response.json(true));
+  vi.stubGlobal("fetch", access);
+  const command = request("/eve/v1/session", "POST");
+  command.headers.delete("x-chatjs-deletion");
+  const send = new Request(command.url, {
+    body: JSON.stringify({
+      operationId: reservationId,
+      message: "private draft",
+    }),
+    headers: command.headers,
+    method: "POST",
+  });
+  expect(await authenticateEveGateway(send)).toMatchObject({
+    attributes: { chatjsReservationId: reservationId },
+  });
+  expect(mocks.mapping).not.toHaveBeenCalled();
+  const [call] = access.mock.calls;
+  expect(await new Request(...call).json()).toEqual({
+    operation: "access",
+    input: {
+      ownerId: "owner",
+      method: "POST",
+      path: "/eve/v1/session",
+      deletion: false,
+      reservationId,
+    },
+  });
 });

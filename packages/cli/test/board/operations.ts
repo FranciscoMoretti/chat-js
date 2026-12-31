@@ -1,4 +1,5 @@
 // Run with Bun and PostgreSQL's client and server tools on PATH. No production credentials.
+import { namedAgentThread } from "../../../../apps/board/lib/board/native-agent-wake";
 import { z } from "zod";
 import assert from "node:assert/strict";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -94,6 +95,41 @@ const workspaceBackend = (
 const workspace = (...args: Parameters<typeof workspaceBackend>) => {
   const backend = workspaceBackend(...args);
   return { backend, client: board({ backend }) };
+};
+
+// The initial message event can reach the ambient watcher before the
+// projection has caught up to the task in the same Board write.
+const verifyNamedAssignment = async (
+  client: ReturnType<typeof workspace>["client"]
+) => {
+  const { principal } = await client.me();
+  const { task } = await client.tasks.create(channel, {
+    text: "For the named agent",
+    for: `${principal}+agent-0000000000000000000000001`,
+  });
+  const posted = { ...task, task: undefined };
+  const stale = {
+    ...client,
+    thread: async () => ({
+      ...(await client.thread(task.id)),
+      message: posted,
+    }),
+  };
+  assert.equal(
+    await namedAgentThread(stale, posted, task.id, principal, task.id),
+    true
+  );
+  const ordinary = await client.post(channel, "Ordinary discussion");
+  assert.equal(
+    await namedAgentThread(
+      client,
+      ordinary,
+      ordinary.id,
+      principal,
+      ordinary.id
+    ),
+    false
+  );
 };
 
 const verifyParticipation = async (url: string) => {
@@ -402,6 +438,7 @@ const verify = async (
         { timeout: 10_000 }
       )
       .toEqual(["Reminder"]);
+    await verifyNamedAssignment(client);
   } finally {
     // The SDK catches up scheduled events asynchronously after a read.
     await delay(100);

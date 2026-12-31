@@ -99,6 +99,7 @@ export const proxy = async (
     !pathname.startsWith("/api/auth/") &&
     !pathname.startsWith("/api/cron/") &&
     pathname !== "/api/health" &&
+    pathname !== "/api/agent/chat" &&
     pathname !== "/api/dev-login" &&
     !pathname.startsWith("/eve/")
   ) {

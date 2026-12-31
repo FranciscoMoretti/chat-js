@@ -24,18 +24,27 @@ export default defineMcpClientConnection({url:"https://papers.example.com/mcp", 
 `,
 };
 
-export const testPortableAgent = (root: string, cli: string) => {
+export const testPortableAgent = (
+  root: string,
+  cli: string,
+  channelUrl: string
+) => {
   it("one authored EVE agent survives attaching, replacing and removing the web app", async () => {
     const original = path.join(root, "research");
     await mkdir(original);
     await writeFile(
       path.join(original, "package.json"),
-      JSON.stringify({ type: "module", dependencies: { eve: "1.10.0" } })
+      JSON.stringify({ type: "module", dependencies: { eve: "1.32.0" } })
     );
     const entry = `import { defineAgent } from "eve";
-export default defineAgent({model:"openai/gpt-5-mini", reasoning:"high", approval: ({toolName})=>toolName==="cite"?"denied":undefined});
+export default defineAgent({model:"openai/gpt-5-mini", reasoning:"high", limits:{sessionUsage:()=>true}, approval: ({toolName})=>toolName==="cite"?"denied":undefined});
+`;
+    const memory = `import { defineMemory } from "eve/memory";
+import { byPrincipal } from "eve/memory/scope";
+export default defineMemory({scope: byPrincipal, provider: { recall: {"turn.started": async () => null} }});
 `;
     const files = {
+      "memory/profile.ts": memory,
       "agent.ts": entry,
       ...capabilities,
       "tools/cite.test.ts": "throw Error('fixture must stay local');",
@@ -76,6 +85,14 @@ export default defineAgent({model:"openai/gpt-5-mini", reasoning:"high", approva
       expect(
         await Bun.file(path.join(dest, "agent/lib/board/model.ts")).exists()
       ).toBe(app === "board");
+      const slot = await readFile(
+        path.join(dest, "agent/memory/profile.ts"),
+        "utf-8"
+      );
+      expect(slot.match(/privateMemory\(/gu)).toHaveLength(1);
+      expect(
+        await readFile(path.join(original, "agent/memory/profile.ts"), "utf-8")
+      ).toBe(memory);
       const recipe = await readFile(
         path.join(dest, "chatjs/agent-recipe.json"),
         "utf-8"
@@ -88,9 +105,17 @@ export default defineAgent({model:"openai/gpt-5-mini", reasoning:"high", approva
         `import assert from "node:assert/strict";
 import { agentOptions } from "./agent.config.ts";
 import cite from "./agent/tools/cite";
+import profile from "./agent/memory/profile";
+const identity = { principalType:"user", principalId:"same", authenticator:"chatjs-gateway", issuer:"chatjs", attributes:{} };
+const scope = (kind) => profile.scope({session:{auth:{current:identity,initiator:identity}},channel:{kind}});
+assert.ok(await scope("channel:eve"));
+assert.equal(await scope("channel:board-threads"),null);
+assert.equal(await scope("channel:slack"),null);
 assert.equal(await cite.execute({title:"Paper"}),"Source: Paper");
 assert.equal(agentOptions.model,"openai/gpt-5-mini");
 assert.equal(agentOptions.reasoning,"high");
+assert.equal(agentOptions.limits.sessionUsage(),true);
+${app === "board" ? 'const { default: worker } = await import("./agent/agent.ts"); assert.equal(worker.limits.sessionUsage(),true);' : ""}
 assert.equal(agentOptions.approval({toolName:"cite"}),"denied");`,
       ]);
       await run(dest, [
@@ -156,6 +181,48 @@ assert.ok(info.skills.includes("literature-review"));`,
         "utf-8"
       )
     ).toBe(capabilities["tools/cite.ts"]);
+    // Attach the actual native distribution, then reuse its authored agent.
+    const eve = ["node", "node_modules/eve/bin/eve.js"];
+    await run(standalone, [...eve, "add", channelUrl, "--yes", "--skip-setup"]);
+    const rootEntry = path.join(standalone, "agent/agent.ts");
+    const binding = `import { defineAgent } from "eve";
+import { agentOptions } from "../agent.config";
+import { withBoardThreads } from "./lib/board-threads/standalone";
+import { research } from "./lib/research";
+export const board = withBoardThreads(agentOptions, research);
+export default defineAgent(board.agent);
+`;
+    await writeFile(rootEntry, binding);
+    const behavior = "agent/lib/research.ts";
+    const authored = 'export const research = {tools: ["cite"]};';
+    await writeFile(path.join(standalone, behavior), authored);
+    await run(standalone, [...eve, "info", "--json"]);
+    const attached = await create("research-reattached", "chat", standalone);
+    expect(await readFile(path.join(attached, behavior), "utf-8")).toBe(
+      authored
+    );
+    await Promise.all(
+      [
+        "agent/channels/board-threads.ts",
+        "agent/lib/board-threads/standalone.ts",
+        "agent/lib/session/session-policy.ts",
+      ].map(async (file) => {
+        expect(await Bun.file(path.join(attached, file)).exists()).toBe(false);
+      })
+    );
+    expect(await readFile(rootEntry, "utf-8")).toBe(binding);
+    await writeFile(rootEntry, `${binding}\nconsole.log("custom");`);
+    expect(create("custom-binding", "chat", standalone)).rejects.toThrow(
+      "Custom Board binding"
+    );
+    await writeFile(rootEntry, binding);
+    await writeFile(
+      path.join(standalone, "agent/lib/board-threads/connection.ts"),
+      "// custom auth"
+    );
+    expect(create("edited-channel", "none", standalone)).rejects.toThrow(
+      "connection.ts changed"
+    );
     await writeFile(
       path.join(board, "agent/lib/cite.ts"),
       "export const cite = () => 'changed';"

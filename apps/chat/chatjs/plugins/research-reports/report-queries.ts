@@ -1,6 +1,6 @@
 import { reportKey } from "@/chatjs/plugins/research-reports/publication";
 import { getOwnedBranchSession } from "@/lib/db/owned-branches";
-import { generatedFileMetadata } from "@/chatjs/shared/chat/generated-files";
+import { generatedFileMetadata } from "@/lib/eve/published-files";
 import { createFileUrl } from "@/lib/file-url";
 
 export const getPublishedReport = async (

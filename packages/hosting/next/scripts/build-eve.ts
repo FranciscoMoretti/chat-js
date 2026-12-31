@@ -8,6 +8,12 @@ const PROCESS_SUCCESS_STATUS = 0;
 
 config({ path: ".env.local", quiet: true });
 
+const buildingWebHost = process.argv.includes("--next-host");
+if (connectAgent && buildingWebHost) {
+  console.log("Connected agent manages its own workflow backend.");
+  process.exit(PROCESS_SUCCESS_STATUS);
+}
+
 console.log(
   `Workflow backend: ${resolveWorkflowWorld() === "vercel" ? "Vercel (managed)" : "PostgreSQL (local/self-hosted)"}`
 );
@@ -27,9 +33,7 @@ if (backendCheck.status !== PROCESS_SUCCESS_STATUS) {
 
 // withEve registers a separate Vercel service that builds and prewarms the
 // worker. Local next start and explicit eve:build still need the worker here.
-const skipWorkerBuild =
-  (connectAgent || process.env.VERCEL === "1") &&
-  process.argv.includes("--next-host");
+const skipWorkerBuild = process.env.VERCEL === "1" && buildingWebHost;
 
 if (!skipWorkerBuild) {
   const result = spawnSync(process.execPath, [workerCli, "build"], {

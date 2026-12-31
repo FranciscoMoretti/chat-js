@@ -4,7 +4,7 @@ import type { AppModelId } from "@/lib/ai/app-model-id";
 
 import { agentConfig } from "@/lib/agent-config";
 import type { ModelData } from "@/lib/ai/model-data";
-import { loadModelCatalog } from "@/lib/ai/model-catalog";
+import { loadChatModels } from "@/lib/ai/chat-catalog";
 import {
   buildWebChatModels,
   getDefaultWebChatModelId,
@@ -33,12 +33,13 @@ const defaultEveWebModelId = (
 const loadDefaultEveWebModelId = async (
   preferredModelId: string
 ): Promise<string> =>
-  defaultEveWebModelId(await loadModelCatalog(), preferredModelId);
+  defaultEveWebModelId(await loadChatModels(), preferredModelId);
 
 const loadEveModelDefinition = async (requestedId?: string) =>
   await loadModel(
     requestedId ?? defaultEveWebModelId,
-    agentConfig.disabledModels
+    agentConfig.disabledModels,
+    loadChatModels
   );
 const resolveEveModel = async (requestedId?: string) =>
   await resolveConfiguredModel(requestedId ?? defaultEveWebModelId);

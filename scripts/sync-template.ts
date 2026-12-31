@@ -3,6 +3,8 @@ import type { WebApplicationId } from "../packages/registry/applications";
 import { syncApplicationIndex } from "../packages/registry/scripts/application-index";
 import { format } from "oxfmt";
 import { parseArgs } from "node:util";
+import { boardChannelItem } from "../packages/registry/native-registry";
+import { createHash } from "node:crypto";
 import { nextHost } from "../packages/web/next-host";
 import {
   cp,
@@ -19,9 +21,7 @@ import { copyDevelopmentSupervisor } from "../packages/cli/src/helpers/copy-deve
 import { parseJsonObject } from "../packages/cli/src/helpers/json-object";
 import { parsePackageJson } from "../packages/cli/src/helpers/package-manifest";
 import path from "node:path";
-import { resolvePackageDirectory } from "../packages/cli/src/helpers/resolve-package-directory";
 import { tmpdir } from "node:os";
-import { vendorPatchedPackage } from "../packages/cli/src/helpers/vendor-patched-package";
 
 const join = (...segments: readonly string[]): string => path.join(...segments);
 const relative = (from: string, to: string): string => path.relative(from, to);
@@ -166,23 +166,6 @@ const applyTemplateTransforms = async (
       recursive: true,
     });
   }
-  // The newer Board workflow package includes the upstream offset optimization.
-  if (product === "chat") {
-    await vendorPatchedPackage({
-      destination,
-      packageDir: await resolvePackageDirectory(
-        "@workflow/world-postgres",
-        join(rootDir, "apps", product)
-      ),
-      packageName: "@workflow/world-postgres",
-      patchPath: join(
-        rootDir,
-        "patches",
-        "workflow-world-postgres@5.1.1.patch"
-      ),
-    });
-  }
-
   await stampTemplateManifest(destination);
 };
 
@@ -387,8 +370,8 @@ const agentTemplateDir = join(
 const copyAgentTemplate = async (destination: string) => {
   await rm(destination, { force: true, recursive: true });
   await Promise.all(
-    ["scaffold", "channels"].map(async (directory) => {
-      // These two trees are authored as ordinary EVE source in the agent workspace.
+    ["scaffold", "channels", "bindings"].map(async (directory) => {
+      // These trees are authored as ordinary EVE source in the agent workspace.
       await cp(
         join(rootDir, "packages", "agent", directory),
         join(destination, directory),
@@ -398,6 +381,28 @@ const copyAgentTemplate = async (destination: string) => {
         }
       );
     })
+  );
+  // The CLI can recognize an unmodified native install without evaluating it
+  // or distributing the optional channel in every generated agent.
+  const channel = await boardChannelItem(
+    async (file) =>
+      await readFile(join(rootDir, "packages/registry", file), "utf-8")
+  );
+  const hashes: Record<string, string> = {};
+  for (const file of channel.files ?? []) {
+    if (
+      file.target?.startsWith("~/agent/") !== true ||
+      file.content === undefined
+    ) {
+      throw new Error("Expected native Board worker source.");
+    }
+    hashes[file.target.slice(2)] = createHash("sha256")
+      .update(file.content.trim())
+      .digest("hex");
+  }
+  await writeFile(
+    join(destination, "board-threads.json"),
+    `${JSON.stringify(hashes, null, 2)}\n`
   );
 };
 

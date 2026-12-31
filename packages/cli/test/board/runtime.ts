@@ -63,7 +63,8 @@ const install = async (
   postgres: boolean,
   eve: readonly string[],
   desktop: boolean,
-  restrictAccess: boolean
+  restrictAccess: boolean,
+  connected: boolean
 ) => {
   await run(registry, ["bun", "run", "build"]);
   await run(cli, ["bun", "run", "build"]);
@@ -81,7 +82,11 @@ const install = async (
   );
   await run(dir, ["bun", "install"], undefined, env);
   const installation = {
-    app: { kind: "board", backend: postgres ? "postgres" : "managed" },
+    app: {
+      kind: "board",
+      ...(connected && { connectAgent: true }),
+      backend: postgres ? "postgres" : "managed",
+    },
     ...(postgres && {
       hosting: { target: "self-hosted" },
       storage: { source: "fs" },
@@ -231,19 +236,22 @@ const start = (cwd: string, env: NodeJS.ProcessEnv) => {
           throw new Error("Board did not exit after SIGTERM");
         }
         await Promise.all(
-          [env.APP_URL, `http://${host}:${env.WORKER_PORT}`].map(
-            async (origin) => {
-              if (origin === undefined) {
-                throw new Error("Missing server origin");
-              }
-              const server = await fetch(origin, {
-                signal: AbortSignal.timeout(1000),
-              }).catch(() => null);
-              if (server) {
-                throw new Error(`Board left a server running at ${origin}`);
-              }
+          [
+            env.APP_URL,
+            ...(env.EVE_INTERNAL_ORIGIN === undefined
+              ? [`http://${host}:${env.WORKER_PORT}`]
+              : []),
+          ].map(async (origin) => {
+            if (origin === undefined) {
+              throw new Error("Missing server origin");
             }
-          )
+            const server = await fetch(origin, {
+              signal: AbortSignal.timeout(1000),
+            }).catch(() => null);
+            if (server) {
+              throw new Error(`Board left a server running at ${origin}`);
+            }
+          })
         );
       }
       if (check.leaked) {
@@ -275,7 +283,14 @@ export const withBoard = async (
     postgres = false,
     modelURL = "http://127.0.0.1:1/v1",
     eve = [],
+    connect,
   }: {
+    connect?: (
+      root: string,
+      cli: string,
+      base: NodeJS.ProcessEnv,
+      board: NodeJS.ProcessEnv
+    ) => Promise<() => Promise<void>>;
     personal?: boolean;
     restrictAccess?: boolean;
     desktop?: boolean;
@@ -310,22 +325,31 @@ export const withBoard = async (
       postgres,
       eve,
       desktop,
-      restrictAccess
+      restrictAccess,
+      !!connect
     );
     const pg = await database(root, base);
+    let stopRemote: (() => Promise<void>) | undefined;
     try {
       const url = `http://${host}:${await freePort()}`;
+      const port = await freePort();
       const config = {
         AUTH_SECRET: secret(),
-        EVE_GATEWAY_SECRET: secret(),
+        ...(!connect && {
+          EVE_GATEWAY_SECRET: secret(),
+          WORKFLOW_POSTGRES_URL: pg.url,
+          AGENT_MODEL: "gpt-5-mini",
+          OPENAI_COMPATIBLE_BASE_URL: modelURL,
+          OPENAI_COMPATIBLE_API_KEY: "fixture",
+        }),
         BOARD_SECRET: secret(),
         BOARD_WORKER_SECRET: secret(),
         AUTH_GITHUB_ID: "fixture",
         AUTH_GITHUB_SECRET: "fixture",
         DATABASE_URL: pg.url,
-        WORKFLOW_POSTGRES_URL: pg.url,
         APP_URL: url,
-        WORKER_PORT: String(await freePort()),
+        WORKER_PORT: String(port),
+        ...(connect && { EVE_INTERNAL_ORIGIN: `http://${host}:${port}` }),
         BOARD_LOCAL: postgres ? "0" : "1",
         ...(restrictAccess && {
           AUTH_ALLOWED_DOMAINS: "company.example",
@@ -333,9 +357,6 @@ export const withBoard = async (
         }),
         BOARD_OWNER_EMAIL: personal ? "" : "dev@localhost",
         BOARD_MEMBER_EMAILS: personal ? "" : "member@example.com",
-        AGENT_MODEL: "gpt-5-mini",
-        OPENAI_COMPATIBLE_BASE_URL: modelURL,
-        OPENAI_COMPATIBLE_API_KEY: "fixture",
       };
       await writeFile(
         pathModule.join(cwd, ".env.local"),
@@ -345,6 +366,7 @@ export const withBoard = async (
       );
       const env = { ...base, ...config };
       await run(cwd, ["bun", "run", "setup"], undefined, env);
+      stopRemote = await connect?.(root, packedCli(root), registryEnv, env);
       let app = start(cwd, env);
       try {
         await app.ready();
@@ -376,6 +398,7 @@ export const withBoard = async (
         await app.stop();
       }
     } finally {
+      await stopRemote?.();
       await pg.stop();
     }
   } finally {

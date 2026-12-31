@@ -1,10 +1,14 @@
-type EveSessionMappingErrorCode =
-  | "unauthenticated"
-  | "identity_pending"
-  | "identity_missing"
-  | "owner_mismatch"
-  | "identity_deleted"
-  | "binding_conflict";
+import { z } from "zod";
+
+export const sessionMappingErrorCode = z.enum([
+  "unauthenticated",
+  "identity_pending",
+  "identity_missing",
+  "owner_mismatch",
+  "identity_deleted",
+  "binding_conflict",
+]);
+type EveSessionMappingErrorCode = z.infer<typeof sessionMappingErrorCode>;
 
 export class EveSessionMappingError extends Error {
   public readonly code: EveSessionMappingErrorCode;

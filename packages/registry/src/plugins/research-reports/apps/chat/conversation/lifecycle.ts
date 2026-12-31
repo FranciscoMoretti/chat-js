@@ -1,9 +1,44 @@
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
-import { reportKey } from "@/chatjs/plugins/research-reports/publication";
-import { generatedKey } from "@/chatjs/shared/chat/generated-key";
+import {
+  maxReportCharacters,
+  reportKey,
+} from "@/chatjs/plugins/research-reports/publication";
+import { z } from "zod";
+import { generatedFileUploader, generatedKey } from "@/lib/eve/published-files";
+import { isFileStorageConfigured } from "@/lib/file-storage";
 import { researchOutput } from "../schemas";
 
+const publication = z.strictObject({
+  callId: z.string().min(1),
+  markdown: z
+    .string()
+    .max(maxReportCharacters)
+    .refine((text) => text.trim().length > 0)
+    .optional(),
+});
+
 export default {
+  async onAccountActivity(scope, payload, signal) {
+    if (scope.isChild) {
+      return "rejected";
+    }
+    const { callId, markdown } = publication.parse(payload);
+    if (!isFileStorageConfigured()) {
+      return "unconfigured";
+    }
+    if (markdown === undefined) {
+      return "allowed";
+    }
+    const upload = generatedFileUploader(
+      scope,
+      signal ?? AbortSignal.timeout(10_000),
+      {
+        idempotencyKey: reportKey(scope.sessionId, callId),
+      }
+    );
+    await upload("report.md", markdown, "text/plain");
+    return "accepted";
+  },
   publishedToolFile({
     branchId,
     sessionId,

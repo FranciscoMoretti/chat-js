@@ -1,6 +1,6 @@
 import type { BoardToolAuthorize } from "@eve/board/channel";
 import { boardCaller } from "./session";
-import { canSettle } from "./profile";
+import { canSettle } from "../../../lib/board/agent-access";
 
 // Never offer deployment-wide discovery, channel administration or watch
 // mutation to the model. Direct answers have one publisher, including files.

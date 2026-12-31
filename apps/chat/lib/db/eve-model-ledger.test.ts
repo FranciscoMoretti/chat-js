@@ -36,6 +36,9 @@ vi.mock("./client", () => {
     });
   return { getDb: () => database };
 });
+vi.mock("../eve/connection-env", () => ({
+  getEveEnv: () => ({ EVE_GATEWAY_SECRET: "test-secret" }),
+}));
 vi.mock("../env", () => ({ env: {} }));
 const { eveModelLedger } = await import("./eve-model-ledger");
 const { registerEveSubagent } = await import("./eve-subagents");
@@ -330,4 +333,82 @@ it("separates maintenance and preserves missing or crash-lost receipts without b
   await expect(
     eveModelLedger.finish(attempt("no-intent"), receipt)
   ).rejects.toThrow("no durable intent");
+});
+
+it("settles only scoped worker evidence across a JSON callback and retries without a second debit", async () => {
+  const { workerLedger, registerWorkerChild, ingestSessionUsage } =
+    await import("../eve/worker-billing");
+  const { chatBilling } = await import("../eve/operations/billing");
+  const sent: string[] = [];
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example.test");
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const message = await new Request(input, init).text();
+      sent.push(message);
+      const { input: payload } = z
+        .strictObject({ operation: z.literal("billing"), input: z.unknown() })
+        .parse(JSON.parse(message));
+      return Response.json(await chatBilling(payload));
+    }
+  );
+  try {
+    const subject = attempt(
+      `eve-model:${crypto.randomUUID()}`,
+      "remote-child",
+      "turn_19"
+    );
+    await registerWorkerChild("owner", "root", "remote-child", "turn_5");
+    await expect(
+      workerLedger.authorize({ ...subject, ownerId: "other" })
+    ).rejects.toThrow("owned");
+    await workerLedger.authorize(subject);
+    await workerLedger.begin(subject);
+    const response = { id: "provider-answer", timestamp: new Date() };
+    await workerLedger.observe?.(subject, response);
+    const evidence = {
+      response,
+      providerMetadata: {
+        ...receipt.providerMetadata,
+        private: { value: "sensitive" },
+      },
+      usage: { ...receipt.usage, raw: { description: "sensitive" } },
+      content: [{ text: "sensitive" }],
+    };
+    await workerLedger.finish(subject, evidence);
+    await workerLedger.finish(subject, evidence);
+    await expect(
+      workerLedger.finish({ ...subject, turnId: "turn_20" }, evidence)
+    ).rejects.toThrow("identity conflict");
+    const event = {
+      type: "call.settled",
+      scope: { turnId: "turn_5" },
+      data: {
+        callId: "fixture",
+        outcome: "completed",
+        output: {
+          kind: "chatjs.tool-result",
+          version: 1,
+          status: "success",
+          output: "sensitive",
+          usage: { costUsd: 0.015 },
+        },
+      },
+    } as const;
+    const session = { id: "root" };
+    await expect(ingestSessionUsage("other", session, event)).rejects.toThrow(
+      "owned conversation"
+    );
+    await ingestSessionUsage("owner", session, event);
+    await ingestEveUsage("owner", "root", event);
+    expect(sent.join("")).not.toContain("sensitive");
+    const totals = await postgres.query(
+      'SELECT sum("chargedCents")::int AS cents,count(*)::int AS calls FROM "EveUsage" WHERE "turnId"=$1 AND "sessionId"=$2',
+      ["turn_5", "root"]
+    );
+    expect(totals.rows).toEqual([{ calls: 2, cents: 2 }]);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });

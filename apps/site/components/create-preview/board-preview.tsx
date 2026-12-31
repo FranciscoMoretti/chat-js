@@ -214,6 +214,12 @@ const PreviewBoardContent = ({
             </h1>
             {multiAgent && (
               <BoardAgentSettings
+                audiences={[
+                  { id: "legacy", name: "Team workspace", kind: "workspace" },
+                  ...(managed
+                    ? []
+                    : [{ id: "m-ada", name: "Ada", kind: "person" as const }]),
+                ]}
                 initial={agents.list()}
                 available
                 request={agents.request}

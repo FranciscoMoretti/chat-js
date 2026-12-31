@@ -72,6 +72,20 @@ export const reserveParticipantUsage = async (sql: Sql, actor: string) => {
   ]);
 };
 
+// Unprompted answers use a separate allowance from explicit requests.
+export const reserveAmbientUsage = async (
+  sql: Sql,
+  workspace: string,
+  thread: string
+) => {
+  const key = `ambient:${workspace}:${thread}`;
+  await reserveUsage(sql, [
+    { key: `${key}:minute`, period: "minute", quantity: 1, max: 3 },
+    { key: `${key}:day`, period: "day", quantity: 1, max: 25 },
+    { key: "ambient:total", period: "day", quantity: 1, max: 100 },
+  ]);
+};
+
 const reserveUsage = async (
   sql: Sql,
   budgets: { key: string; period: string; quantity: number; max: number }[]

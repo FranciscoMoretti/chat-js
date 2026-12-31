@@ -259,9 +259,13 @@ export const StorageOptions = () => {
   );
 };
 
-export const ModelGateway = () => (
+export const ModelGateway = ({
+  label = createCatalog.gateway.label,
+}: {
+  label?: string;
+}) => (
   <div id="agent-gateway" className="mb-5 wrap-anywhere">
-    <h3 className="mb-3 text-sm font-medium">{createCatalog.gateway.label}</h3>
+    <h3 className="mb-3 text-sm font-medium">{label}</h3>
     <ProviderChoices kind="gateway" title={createCatalog.gateway.label} />
   </div>
 );

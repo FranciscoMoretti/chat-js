@@ -8,7 +8,7 @@ import {
   advanceEveUsageCursor,
   getEveUsageCursor,
   recordEveUsage,
-  withManagedUsageReconciliation,
+  withUsageReconciliation,
 } from "../lib/db/eve-billing";
 import { createEveConversation } from "../lib/db/eve-creation";
 import { eveDispatch, eveConversation, eveUsage, user } from "../lib/db/schema";
@@ -83,18 +83,18 @@ const session = async (): Promise<string> => {
   }
   return row.sessionId;
 };
-const tool = (costUsd?: number) => ({
+const tool = (costUsd?: number, line = 0) => ({
   data: {
     outcome: "completed",
     callId: crypto.randomUUID(),
     output: createToolResult("result", costUsd),
   },
-  meta: { id: crypto.randomUUID() },
+  meta: { id: crypto.randomUUID(), position: { line, index: 0 } },
   scope: { turnId: "turn_0" },
   type: "call.settled",
 });
 
-test("settled prefixes are not downloaded again and appended charges are ingested", async () => {
+test("reconciliation checks only the last settled line and charges appended receipts once", async () => {
   const id = await session();
   const events = [tool(0.05)];
   const delivered: string[] = [];
@@ -110,7 +110,8 @@ test("settled prefixes are not downloaded again and appended charges are ingeste
   });
   await reconcileEveUsage(owner, id);
   await reconcileEveUsage(owner, id);
-  events.push(tool(0.02));
+  events.push(tool(0.02, 1));
+  await reconcileEveUsage(owner, id);
   await reconcileEveUsage(owner, id);
   expect(
     transport.stream.mock.calls.map(
@@ -118,12 +119,14 @@ test("settled prefixes are not downloaded again and appended charges are ingeste
         options: { readonly startIndex?: number; readonly follow?: boolean },
       ]) => options.startIndex
     )
-  ).toEqual([0, 1, 1]);
-  expect(delivered).toEqual(
-    events.map(
-      (event: Readonly<{ meta: Readonly<{ id: string }> }>) => event.meta.id
-    )
-  );
+  ).toEqual([0, 0, 0, 1]);
+  expect(delivered).toEqual([
+    events[0].meta.id,
+    events[0].meta.id,
+    events[0].meta.id,
+    events[1].meta.id,
+    events[1].meta.id,
+  ]);
   expect(await getEveUsageCursor(owner, id)).toBe(2);
   const rows = await getDb()
     .select()
@@ -177,7 +180,7 @@ test("missing tool cost blocks cursor advancement until its exact receipt is rec
     }
   });
   await expect(reconcileEveUsage(owner, id)).resolves.toBeUndefined();
-  await withManagedUsageReconciliation(owner, async (_due, unpriced) => {
+  await withUsageReconciliation(owner, async (_due, unpriced) => {
     expect(unpriced.has(id)).toBe(true);
     await Promise.resolve();
   });
@@ -247,7 +250,7 @@ test("unpriced model attempts remain durable while later work continues", async 
     .from(eveUsage)
     .where(eq(eveUsage.eventId, attempt.eventId));
   expect(unpriced.costUsd).toBeNull();
-  await withManagedUsageReconciliation(owner, async (_due, toolSessions) => {
+  await withUsageReconciliation(owner, async (_due, toolSessions) => {
     // Runtime replay can repair tool receipts, not application-owned model intents.
     expect(toolSessions.has(id)).toBe(false);
     await Promise.resolve();

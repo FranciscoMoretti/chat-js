@@ -24,7 +24,7 @@ export const prepareEveFamilyDeletion = async (
     })
   | undefined
 > => {
-  const lifecycle = requireEveDeletionLifecycle();
+  const lifecycle = requireEveDeletionLifecycle(ownerId);
   const family = await retireEveFamilyForDeletion(ownerId, branchId);
   if (!family) {
     return undefined;

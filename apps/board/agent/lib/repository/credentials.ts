@@ -1,3 +1,4 @@
+import { agentBoard } from "../../../lib/board/agent-profile";
 import { authenticatedBoardThread } from "../board/session";
 import { isLocalBoardServer } from "../../../lib/local-board";
 import { verifyGitHubWriter } from "../../../lib/board/github-access";
@@ -16,7 +17,7 @@ import {
   serviceChannels,
   threadServices,
 } from "../../../lib/board/services.ts";
-import { agentBoard } from "../board/vb-tool.ts";
+
 import { stale } from "./tokens";
 
 const GITHUB_MS = 30 * 60_000;

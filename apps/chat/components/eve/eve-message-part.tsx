@@ -25,7 +25,11 @@ export const EveMessagePart = ({
   readonly isReadonly: boolean;
   readonly part: Exclude<ReadonlyEveMessagePart, { type: "interaction" }>;
   readonly compact?: boolean;
-}): React.JSX.Element => {
+}): React.JSX.Element | null => {
+  // Custom EVE data is application state, not a tool result or message text.
+  if (part.type === "data") {
+    return null;
+  }
   if (part.type === "text") {
     return <Response>{part.text}</Response>;
   }

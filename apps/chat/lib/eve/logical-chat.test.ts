@@ -54,6 +54,7 @@ const agent = (
   events: [],
   prewarm: vi.fn<NativeChatAgent["prewarm"]>().mockResolvedValue(),
   newSession: vi.fn<() => void>(),
+  replaceSession: vi.fn<NativeChatAgent["replaceSession"]>(),
   respond: async () => await Promise.reject(new Error("unused")),
   resume: vi.fn<NativeChatAgent["resume"]>().mockResolvedValue(),
   send: async () => await Promise.reject(new Error("unused")),

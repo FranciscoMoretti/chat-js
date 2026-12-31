@@ -30,12 +30,14 @@ const tables = [
   "workflow_steps",
   "workflow_hooks",
   "workflow_waits",
+  "workflow_lock_calls",
 ];
 await installEvePostgresResourceFence(query);
 await installEvePostgresQueueFence(query, task);
 afterAll(async () => {
   try {
-    // Drain the six independent payload deletes before run deletion or pool closure.
+    await query`delete from workflow.workflow_run_delivery_leases where run_id in ${query(runIds)}`;
+    // Drain independent payload deletes before run deletion or pool closure.
     const deletions = await Promise.allSettled(
       tables.map(
         async (table) =>
@@ -69,6 +71,8 @@ const fixture = async (parent?: string): Promise<string> => {
   await query`insert into workflow.workflow_steps(step_id, run_id, step_name, status, attempt) values (${crypto.randomUUID()}, ${id}, 'fixture', 'completed', 1)`;
   await query`insert into workflow.workflow_hooks(hook_id, run_id, token, owner_id, project_id, environment) values (${crypto.randomUUID()}, ${id}, ${id}, 'fixture', 'fixture', 'test')`;
   await query`insert into workflow.workflow_waits(wait_id, run_id, status) values (${crypto.randomUUID()}, ${id}, 'completed')`;
+  await query`insert into workflow.workflow_lock_calls(run_id, correlation_id, scope, key, concurrency, lease_ttl_ms, closed_reason)
+    values (${id}, 'call', 'fixture', 'key', 1, 1000, 'released')`;
   return id;
 };
 
@@ -101,6 +105,41 @@ test("purge requires fences, removes every native payload table, isolates other 
   expect(await purgeEvePostgresSessionPayloads(query, input)).toEqual(receipt);
   await expect(
     query`insert into workflow.workflow_events(id, run_id, type) values (${crypto.randomUUID()}, ${root}, 'step_completed')`
+  ).rejects.toMatchObject({ code: "55000" });
+});
+
+test("a deferred child delivery blocks deletion until the worker releases its lease", async () => {
+  const root = await fixture();
+  const child = await fixture(root);
+  const input = { sessionId: root, taskIdentifier: task };
+  const defer = async () => {
+    await query`insert into workflow.workflow_run_delivery_leases(run_id, owner_job_id, deferred)
+      values (${child}, 1, '[{"input":"private fixture"}]'::jsonb)`;
+  };
+  await defer();
+  const purge = async () => {
+    const inventory = await fenceEvePostgresSession(query, root);
+    await purgeEvePostgresQueue(query, { ...input, runIds: inventory.runIds });
+    return await purgeEvePostgresSessionPayloads(query, input);
+  };
+  await expect(purge()).rejects.toThrow("delivery");
+  expect(
+    await query`select id from workflow.workflow_runs where id = ${root}`
+  ).toHaveLength(1);
+  await query`delete from workflow.workflow_run_delivery_leases where run_id = ${child}`;
+  const receipt = await purge();
+  expect(receipt.runIds).toEqual([root, child].toSorted());
+  await expect(defer()).rejects.toMatchObject({ code: "55000" });
+});
+
+test("an open Workflow lock blocks fencing until its owner closes it", async () => {
+  const id = await fixture();
+  await query`update workflow.workflow_lock_calls set closed_reason = null where run_id = ${id}`;
+  await expect(fenceEvePostgresSession(query, id)).rejects.toThrow("locks");
+  await query`update workflow.workflow_lock_calls set closed_reason = 'released' where run_id = ${id}`;
+  await fenceEvePostgresSession(query, id);
+  await expect(
+    query`update workflow.workflow_lock_calls set closed_reason = null where run_id = ${id}`
   ).rejects.toMatchObject({ code: "55000" });
 });
 

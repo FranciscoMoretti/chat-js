@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Board } from "@vercel/board";
 import { vb } from "@vercel/board/cli";
 import { z } from "zod";
-import { agentProfile } from "../../../lib/local-board.ts";
+
 import { channel } from "../../../lib/project.ts";
 
 // Run vb as the agent profile in the function so Board can sync typing and reads to Slack.
@@ -15,17 +15,6 @@ export const inputSchema = z.object({
       'vb\'s arguments, one per item, as you\'d type them after vb: ["read", "42"], ["reply", "42", "on it", "--attach", "~/shot.png"], ["label", "42", "kind=bug"], ["channels", "workspace"].'
     ),
 });
-
-/** The agent can read, post, react and label in this workspace's channels. */
-export const AGENT_CAN = {
-  [`${channel()}/`]: ["read", "post", "react", "label"],
-} as const;
-
-/**
- * Give the agent an assignable identity with narrower permissions than the deployment.
- */
-export const agentBoard = (board: Board): Board =>
-  board.as(agentProfile, { can: AGENT_CAN });
 
 /** Only a canonical post to a channel in our namespace starts a thread unambiguously. */
 export const directTurnRefusals = (args: readonly string[]) =>

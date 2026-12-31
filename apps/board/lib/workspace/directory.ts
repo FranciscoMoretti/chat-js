@@ -69,14 +69,44 @@ export const workspaceDirectory = async (
     nativeDirectEnabled() &&
     member.workspace.id === legacyId &&
     humanProfile !== undefined;
-  const ownerId = admitted.find(({ email }) => emailKey(email) === owner)?.id;
+
   // Upgrade existing directories before showing any names for the first time.
   const handles = await reserveHandles(
     member.workspace.id,
     admitted.filter((person) => person.handle === null)
   );
+  const { id: space } = member.workspace;
+  const ownerId = admitted.find(
+    (person) => emailKey(person.email) === owner
+  )?.id;
   const agents =
-    member.workspace.id === legacyId ? await listAgentDirectory(legacyId) : [];
+    ownerId === undefined ? [] : await listAgentDirectory(legacyId);
+  const visible = agents.map((agent) => {
+    if (agent.createdBy !== ownerId) {
+      return null;
+    }
+    const shared = agent.sharedWith.includes(space);
+    const personal =
+      direct &&
+      humanProfile !== undefined &&
+      (agent.createdBy === member.user.id ||
+        agent.sharedWith.includes(humanProfile));
+    if (!shared && !personal) {
+      return null;
+    }
+    const profile = agentProfileHandle(agent.id);
+    const enabled = nativeAgentsEnabled() && !agent.paused && !agent.deleted;
+    return {
+      actor: `${principal}+${profile}`,
+      handle: agent.handle,
+      available: enabled && shared,
+      name: agent.name,
+      kind: "agent" as const,
+      ...(direct &&
+        humanProfile !== undefined &&
+        enabled && { direct: directChannel(humanProfile, profile) }),
+    };
+  });
   return [
     {
       actor: `${principal}+${agentProfile}`,
@@ -84,25 +114,7 @@ export const workspaceDirectory = async (
       handle: agentProfile,
       kind: "agent",
     },
-    ...agents.map((agent) => {
-      const profile = agentProfileHandle(agent.id);
-      const available =
-        nativeAgentsEnabled() &&
-        !agent.paused &&
-        !agent.deleted &&
-        agent.createdBy === ownerId;
-      const named = {
-        actor: `${principal}+${profile}`,
-        handle: agent.handle,
-        available,
-        name: agent.name,
-        kind: "agent" as const,
-        ...(direct &&
-          humanProfile !== undefined &&
-          available && { direct: directChannel(humanProfile, profile) }),
-      };
-      return named;
-    }),
+    ...visible.filter((agent) => agent !== null),
     ...admitted.map(({ id, name, profile, handle }) => {
       const claimed = handle ?? handles.get(id);
       if (claimed === undefined) {

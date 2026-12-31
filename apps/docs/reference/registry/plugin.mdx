@@ -49,6 +49,7 @@ interface PluginItemOptions {
     description?: string;
     runtimeAuth?: "vercel-oidc";
   }[];
+  requiresGateway?: true;
   requiresStorage?: true;
   uiBase?: "base" | "radix" | "ui-sdk";
   version?: string;
@@ -75,6 +76,7 @@ interface PluginItemOptions {
 | `uiBase` | Restrict the item to a specific UI base. Omit it if your files work across bases. |
 | `dependencies`, `registryDependencies` | List npm packages and other installable registry items respectively. Use absolute item URLs to avoid requiring a namespace. |
 | `requiresPlugins` | List plugin IDs that must be installed. Declare installable dependencies separately. |
+| `requiresGateway` | Set to `true` when the [application calls a model](/reference/plugin-api#storage-and-installation) independently of its worker. |
 | `requiresStorage`, `envRequirements` | Require persistent storage or server environment variables. Omit these fields when neither is needed. |
 | `databaseSchemas` | The builder discovers [`database/tables.ts`](/reference/plugin-api#storage-and-installation). List additional schema files by their installed paths under `chatjs/plugins/<id>/`. |
 | `sessionAuthenticator` | Name the authenticator for a [native session profile](/reference/slots/worker#native-session-profiles). |

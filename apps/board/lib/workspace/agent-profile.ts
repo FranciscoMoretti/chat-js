@@ -11,6 +11,7 @@ export const agentProfileFields = z.strictObject({
     .transform((value) => value || null)
     .nullable(),
   paused: z.boolean(),
+  sharedWith: z.array(z.string().min(1).max(80)).max(200).default([]),
 });
 export const existingAgent = z.strictObject({
   id: z.uuid(),

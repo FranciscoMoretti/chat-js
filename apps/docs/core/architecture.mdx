@@ -3,25 +3,27 @@ title: Architecture
 description: "Learn how ChatJS combines an EVE agent, optional web UI, messaging channels and hosting, and decide where to add a new capability."
 ---
 
-Every ChatJS project starts with **one EVE worker**. You can run it on its own, connect it to messaging services, or give it a web application. The CLI assembles the selected source files in your project. You own the result.
+One EVE worker can serve multiple applications and messaging channels. Each web starter runs its own worker by default. You can also run an agent on its own or connect an application to a compatible worker. The CLI assembles the selected source files in your project. You own the result.
 
 ## How a request reaches the agent
 
 ```mermaid
 flowchart TD
-    accTitle: Two ways to reach the same worker
-    accDescr: An application server reaches the worker through the EVE HTTP channel. A messaging service reaches the same worker through its own channel.
-    App[App server] --> HTTP[EVE HTTP channel]
+    accTitle: Separate channels on one worker
+    accDescr: Chat, Board and a messaging service each reach one worker through a separate channel.
+    Chat[Chat server] --> HTTP[EVE HTTP channel]
+    Board[Board server] --> Threads[Board threads channel]
     Service[Messaging service] --> Channel[Service channel]
     HTTP --> Worker[EVE worker]
+    Threads --> Worker
     Channel --> Worker
     Worker --> Model[Model provider]
     Worker --> Tools[Available tools]
 ```
 
-Your application server can check access and send requests through the [EVE HTTP channel](/reference/file-conventions#eve-worker). The app decides which session to use and what the user sees.
+Chat authenticates accounts through the EVE HTTP channel. [Board threads](/plugins/board-threads) delivers mentions through a separate channel. Board checks workspace access and publishes the reply to the original thread. The applications can share execution while keeping their databases, credentials and conversation histories separate.
 
-For example, Board's optional [Multi-Agent plugin](/plugins/multi-agent) uses separate sessions of that worker for named agent profiles.
+An application decides who can invite an agent into a conversation. The agent decides which resources it can use there. Sharing an agent grants permission to interact with it. The owner’s private instructions, memory, files and credentials stay outside the shared conversation. Scope the session to the conversation and agent, and check access again when a tool runs or a reply leaves the worker.
 
 Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 
@@ -50,7 +52,7 @@ ChatJS is designed for the developer who will maintain the project after the fir
 4. **Start with a concrete problem.** A direct function call is often enough. Introduce a [slot](/core/composition#slots) when an application needs a specific place for extensions to contribute.
 5. **Keep the first install and the next change easy.** Start with the features you need. You should be able to customize a layout today and install a plugin later without giving up those edits.
 6. **Account for the cost of dependencies.** Weigh the code a library saves against what you will have to learn, configure, debug and upgrade. Keep optional dependencies with the features that use them.
-7. **Author the agent independently.** Applications integrate with your EVE agent, channels connect to it, and hosting runs it. You should be able to change any of the three without rewriting the agent’s core behavior. An integration changes behavior only for sessions it owns. Other channels keep the agent’s configured model and tool policy. If the integration cannot verify a session it owns, stop the operation instead of falling back to broader permissions.
+7. **Author the agent independently.** Applications reach your EVE agent through native channels and scoped integrations. Hosting runs the worker. You should be able to change any of the three without rewriting the agent’s core behavior. An integration changes behavior only for sessions it owns. Other channels keep the agent’s configured model and tool policy. If the integration cannot verify a session it owns, stop the operation instead of falling back to broader permissions.
 
 ## Native capabilities and application plugins
 

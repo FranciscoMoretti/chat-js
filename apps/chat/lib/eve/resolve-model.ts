@@ -53,9 +53,10 @@ const getEveModelDefinition = (
 type ModelSelection = string | ((models: readonly ModelData[]) => string);
 const loadEveModelDefinition = async (
   requestedId: ModelSelection,
-  disabledModels: readonly string[]
+  disabledModels: readonly string[],
+  loadCatalog = loadModelCatalog
 ): Promise<EveModelDefinition> => {
-  const models = await loadModelCatalog();
+  const models = await loadCatalog();
   return getEveModelDefinition(
     typeof requestedId === "string" ? requestedId : requestedId(models),
     models,
@@ -101,15 +102,17 @@ export const resolveConfiguredModel = async (
   contextWindow?: { override?: string; fallback: number }
 ): Promise<SessionModel> => {
   const resolved = await resolveEveModel(selection, agentConfig.disabledModels);
-  if (!contextWindow) {
+  const override = (
+    contextWindow?.override ?? process.env.AGENT_MODEL_CONTEXT_WINDOW_TOKENS
+  )?.trim();
+  if (!contextWindow && (override === undefined || override === "")) {
     return resolved;
   }
-  const override = contextWindow.override?.trim();
   const tokens =
     override !== undefined && override !== ""
       ? Number(override)
-      : (resolved.modelContextWindowTokens ?? contextWindow.fallback);
-  if (!Number.isSafeInteger(tokens) || tokens < 1) {
+      : (resolved.modelContextWindowTokens ?? contextWindow?.fallback);
+  if (tokens === undefined || !Number.isSafeInteger(tokens) || tokens < 1) {
     throw new Error("Model context window must be a positive integer.");
   }
   return { ...resolved, modelContextWindowTokens: tokens };

@@ -1,0 +1,1 @@
+ALTER TABLE "BoardWakeReceipt" ADD COLUMN "routing" jsonb;

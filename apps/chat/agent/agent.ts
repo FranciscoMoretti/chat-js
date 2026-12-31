@@ -1,7 +1,8 @@
-import { defineDynamic } from "eve/models";
+import { bindSessionPolicy } from "../lib/eve/session-policy";
 import { defineAgent } from "eve";
 import { agentOptions } from "../agent.config";
 import { projectAgent } from "../lib/eve/project-agent";
+import { allowSessionTool } from "./lib/chat/session-profile";
 import { chatModel } from "./lib/chat/model";
 import { agentModel } from "../lib/agent-config";
 import { configureWorkflowEnvironment } from "../lib/eve/environment";
@@ -11,12 +12,10 @@ configureWorkflowEnvironment(process.env);
 
 export default defineAgent(
   projectAgent(
-    {
-      ...agentOptions,
-      model: defineDynamic(
-        async (ctx) => (await chatModel(ctx, agentModel)) ?? agentModel
-      ),
-    },
+    bindSessionPolicy(agentOptions, {
+      allowTool: allowSessionTool,
+      model: async (ctx) => (await chatModel(ctx, agentModel)) ?? agentModel,
+    }),
     { workflow: { world: resolveWorkflowWorld() } }
   )
 );

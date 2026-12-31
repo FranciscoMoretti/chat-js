@@ -12,7 +12,11 @@ import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { uiBases } from "./ui-bases";
 import { selectUiSources } from "./ui-implementations";
 import { registryItemForUi } from "./ui-registry";
-import { nativeRegistryItem, nativeRegistry } from "./native-registry";
+import {
+  boardChannelItem,
+  nativeRegistryItem,
+  nativeRegistry,
+} from "./native-registry";
 
 const JSON_INDENTATION = 2;
 const SUCCESS_EXIT_CODE = 0;
@@ -77,7 +81,14 @@ const nativeGroups = await Promise.all(
     return native ? [versionedRegistryItem(native)] : [];
   })
 );
-const portableItems = nativeGroups.flat();
+const portableItems = [
+  ...nativeGroups.flat(),
+  versionedRegistryItem(
+    await boardChannelItem(
+      async (file) => await readFile(path.join(cwd, file), "utf-8")
+    )
+  ),
+];
 
 await rm(path.join(cwd, "dist"), { force: true, recursive: true });
 await mkdir(path.join(cwd, "dist/source"), { recursive: true });

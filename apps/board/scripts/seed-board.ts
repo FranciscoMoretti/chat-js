@@ -1,5 +1,5 @@
 import { board } from "@vercel/board";
-import { agentBoard } from "../agent/lib/board/vb-tool.ts";
+import { agentBoard } from "../lib/board/agent-profile.ts";
 import {
   boardPrincipalId,
   agentProfile,

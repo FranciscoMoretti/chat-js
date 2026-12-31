@@ -9,7 +9,8 @@ export type ToolAvailability = (
 ) => boolean;
 
 export const installedToolAvailabilityMiddleware = (
-  session: Parameters<ToolAvailability>[0]
+  session: Parameters<ToolAvailability>[0],
+  appStorageReady?: boolean
 ): LanguageModelMiddleware => {
   const unavailable = new Set(
     Object.entries(availability).flatMap(
@@ -30,7 +31,8 @@ export const installedToolAvailabilityMiddleware = (
         tools: params.tools?.filter(
           (tool: { readonly name: string }) =>
             !unavailable.has(tool.name) &&
-            missingToolConfiguration(tool.name).length === 0
+            missingToolConfiguration(tool.name, process.env, appStorageReady)
+              .length === 0
         ),
       }),
   };

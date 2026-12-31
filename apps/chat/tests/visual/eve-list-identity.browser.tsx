@@ -54,6 +54,7 @@ const userMessage: EveMessage = {
   role: "user",
 };
 const assistantParts: EveMessage["parts"] = [
+  { type: "data", kind: "progress", value: "Internal progress event" },
   {
     state: "done",
     text: "Revenue grew this quarter.",
@@ -170,6 +171,7 @@ test("EVE messages render streamed content and file parts", async () => {
       )
     ).toBeLessThan(2);
     expect(container.textContent).toContain("Revenue grew this quarter.");
+    expect(container.textContent).not.toContain("Internal progress event");
     expect(container.querySelectorAll('[data-testid="response"]')).toHaveLength(
       responseCountBeforeStream
     );

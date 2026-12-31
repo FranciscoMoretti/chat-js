@@ -661,6 +661,13 @@ test("tools can read image inputs without receiving mutable state or raw storage
       "readToolImages"
     )
   ).toBe("needs-review");
+  const [channel] = inventoryFiles(["lib/eve/channel-files.ts"], []);
+  expect(crossingStatus(adapter, channel, false, [], "requestToolFile")).toBe(
+    "server-integration"
+  );
+  expect(crossingStatus(tool, channel, false, [], "requestToolFile")).toBe(
+    "needs-review"
+  );
   for (const name of [
     "downloadFile",
     "createFileId",
@@ -669,7 +676,7 @@ test("tools can read image inputs without receiving mutable state or raw storage
   ]) {
     expect(crossingStatus(tool, storage, false, [], name)).toBe("needs-review");
     expect(crossingStatus(adapter, storage, false, [], name)).toBe(
-      "server-integration"
+      "needs-review"
     );
     expect(
       crossingStatus(

@@ -146,6 +146,22 @@ const noSources: NonNullable<InstallationSelection["registrySources"]> = [];
 const registryKey = (sources: readonly RegistrySource[]) =>
   ["external-registry-catalogs", sources.map(registryDiscoveryUrl)] as const;
 
+// Keep an unfinished local edit available when switching back, but don't
+// block exporting a connection that never sends model settings to the worker.
+const modelInput = (
+  selection: InstallationSelection | null,
+  resolution: InstallationContextValue["resolution"],
+  draft?: string
+) => {
+  const invalidModel =
+    resolution?.infrastructure.channelOnly === true ? undefined : draft;
+  return {
+    invalidModel,
+    model:
+      invalidModel ?? selection?.agent?.model ?? resolution?.defaultModel ?? "",
+  };
+};
+
 export const InstallationProvider = ({
   catalog: builtInCatalog,
   children,
@@ -198,7 +214,7 @@ export const InstallationProvider = ({
   // Get Code must agree with a link copied as soon as the dialog opens.
   const isPresetPending = appPreset !== savedPreset || requestedUi !== savedUi;
   const [presetUndo, setPresetUndo] = useState<PresetUndo>();
-  const [invalidModel, setInvalidModel] = useState<string>();
+  const [invalidModelDraft, setInvalidModelDraft] = useState<string>();
   const imported = useMemo(() => {
     const query = new URLSearchParams();
     if (appPreset !== null) {
@@ -247,7 +263,7 @@ export const InstallationProvider = ({
           app,
           restore: () => {
             setPresetUndo(undefined);
-            setInvalidModel(invalidModel);
+            setInvalidModelDraft(invalidModelDraft);
             const restored = setParams(previous);
             startTransition(async () => {
               setAppPreset(previous.app);
@@ -280,7 +296,7 @@ export const InstallationProvider = ({
       appPreset,
       inactive,
       params.inactive,
-      invalidModel,
+      invalidModelDraft,
       setAppPreset,
       setParams,
       setRequestedUi,
@@ -404,7 +420,7 @@ export const InstallationProvider = ({
         return false;
       }
       if (next) {
-        setInvalidModel(undefined);
+        setInvalidModelDraft(undefined);
       }
       if (next?.paused === true) {
         toast.info("Saved the previous gateway’s model settings", {
@@ -415,11 +431,11 @@ export const InstallationProvider = ({
     },
     [installation, inactive, catalogs, saveInstallation]
   );
-  const model =
-    invalidModel ??
-    activeSelection?.agent?.model ??
-    resolution?.defaultModel ??
-    "";
+  const { invalidModel, model } = modelInput(
+    activeSelection,
+    resolution,
+    invalidModelDraft
+  );
   const value = useMemo<InstallationContextValue>(
     () => ({
       isPresetPending,
@@ -440,7 +456,7 @@ export const InstallationProvider = ({
             { scope: "agent", label: "Factory template" }
           )
         ) {
-          setInvalidModel(undefined);
+          setInvalidModelDraft(undefined);
         }
       },
       ui: activeUi,
@@ -452,7 +468,7 @@ export const InstallationProvider = ({
         }
         if (input && !agentModelId.safeParse(input).success) {
           setPresetUndo(undefined);
-          setInvalidModel(input);
+          setInvalidModelDraft(input);
           return;
         }
         if (
@@ -464,7 +480,7 @@ export const InstallationProvider = ({
             },
           })
         ) {
-          setInvalidModel(undefined);
+          setInvalidModelDraft(undefined);
         }
       },
       channels: projectChannels,
@@ -574,7 +590,7 @@ export const InstallationProvider = ({
           saveInstallation(next.selection, { inactive: next.inactive }) &&
           next.resetGateway
         ) {
-          setInvalidModel(undefined);
+          setInvalidModelDraft(undefined);
         }
       },
       addRegistry: (source, newCatalog) => {

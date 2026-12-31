@@ -62,19 +62,7 @@ vi.mock("../agent-config", () => ({
 
 const completion = (principalId: string) => {
   const turn = accountTurn(
-    {
-      id: "session",
-      parent: undefined,
-      auth: {
-        initiator: {
-          principalId,
-          principalType: "user",
-          authenticator: "chatjs-gateway",
-          attributes: {},
-        },
-        current: null,
-      },
-    },
+    { ownerId: principalId, sessionId: "session", isChild: false },
     "turn"
   );
   if (!turn) {
@@ -185,22 +173,11 @@ it("returns valid suggestions despite a failed receipt write", async () => {
   );
 });
 
-it("does not bind paid suggestions to a service, guest or changed account", () => {
-  const owner = {
-    principalId: "owner",
-    principalType: "user",
-    attributes: {},
-    authenticator: "chatjs-gateway",
-  } as const;
-  const root = { id: "session", parent: undefined };
-  for (const auth of [
-    {
-      initiator: { ...owner, principalType: "service" as const },
-      current: null,
-    },
-    { initiator: { ...owner, authenticator: "guest" }, current: null },
-    { initiator: owner, current: { ...owner, principalId: "other" } },
-  ]) {
-    expect(accountTurn({ ...root, auth }, "turn")).toBeNull();
-  }
+it("does not bind paid suggestions to a child session", () => {
+  expect(
+    accountTurn(
+      { ownerId: "owner", sessionId: "session", isChild: true },
+      "turn"
+    )
+  ).toBeNull();
 });

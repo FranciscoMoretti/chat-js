@@ -1,10 +1,7 @@
-import { z } from "zod";
+import { githubSenderSchema } from "../../chatjs/shared/board/thread-protocol.ts";
+import type { z } from "zod";
 
-export const githubSender = z.object({
-  id: z.number().int().positive(),
-  login: z.string().regex(/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/u),
-});
-export type GitHubSender = z.infer<typeof githubSender>;
+export type GitHubSender = z.infer<typeof githubSenderSchema>;
 
 interface Trigger {
   by: { principal: string; profile: string | null };
@@ -23,7 +20,7 @@ const importedCaller = (
 ) => {
   if (author.platform === "github") {
     const id = /^github:user:(?<id>\d+)$/u.exec(profile)?.groups?.id;
-    const user = githubSender.safeParse({
+    const user = githubSenderSchema.safeParse({
       id: Number(id),
       login: author.name,
     });
@@ -64,5 +61,5 @@ export const senderFrom = (
   if (attributes?.githubSender === undefined) {
     return null;
   }
-  return githubSender.parse(JSON.parse(String(attributes.githubSender)));
+  return githubSenderSchema.parse(JSON.parse(String(attributes.githubSender)));
 };

@@ -24,7 +24,7 @@ test("Chat and standalone starters target the registry EVE version, Board meets 
     standalone.dependencies.eve,
   ];
   expect(new Set(versions).size).toBe(1);
-  expect(boardPackage.dependencies.eve).toBe("1.28.0");
+  expect(boardPackage.dependencies.eve).toBe("1.32.0");
   expect(boardPackage.dependencies["@eve/board"]).toBe("0.7.0");
 });
 
@@ -60,7 +60,7 @@ test("Board projects separate required, local and registry items and reject inco
   expect(capabilities.required).toEqual(["channel/board"]);
   for (const id of [
     "channel/board",
-    "tool/agent",
+    "tool/ask_question",
     "@acme/custom",
     "https://example.com/tool.json",
     "channel/web",
@@ -87,9 +87,7 @@ test("Board can run a native worker without Factory while retaining its channel 
   expect(capabilities.required).toEqual(["channel/board"]);
   expect(capabilities.native).toEqual(["memory/file"]);
   expect(agentCapability("board", "tool/bash").kind).toBe("native");
-  expect(() =>
-    installationSelectionSchema.parse({ ...selection, eve: ["tool/agent"] })
-  ).toThrow("tool/agent");
+  expect(agentCapability("board", "tool/agent").kind).toBe("native");
   expect(() =>
     installationSelectionSchema.parse({
       ...selection,

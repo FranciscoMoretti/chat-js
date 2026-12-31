@@ -56,7 +56,7 @@ The authentication form and sign-out handler share one owner. `chat-js sync` war
 | `board/agent-runtime.ts` | `default` | Board | provide | Named agent routing, profile configuration and EVE wake path (`BoardAgentRuntime`) |
 | `conversation/uploads.ts` | `default` | Chat | provide | Attachment handling |
 
-Keep `conversation/lifecycle.ts` and `billing.ts` free of web routers and Next.js request helpers. EVE also loads these entries.
+Keep `conversation/lifecycle.ts` and `billing.ts` free of web routers and Next.js request helpers. A local EVE worker can load these operations in-process. A connected worker calls the Chat application.
 
 List the entry files you ship in the descriptor. Your router owns its namespace and tRPC infers procedure types through the app’s call to `mergeRouters`. For example, this router exposes `trpc.project.list`.
 
@@ -119,6 +119,8 @@ Use `registryDependencies` for registry items to install, including a specific U
 
 Use `dependencies` for npm packages. Use `requiresApp` or `requiresCapabilities` for the mounts a starter supports. A tool's `requiresTools` checks registered behavior. The presence of an exclusive entry such as `billing.ts` selects its provider. Installing a provider cannot add a missing host mount.
 
+Set `requiresGateway: true` on a plugin variant that calls the application's configured model gateway. For example, Board generates AI Titles locally even when an independent worker answers mentions. This requirement makes the app validate its own gateway credentials. It never grants access to the worker’s credentials. Omit it when only the worker calls the model.
+
 Review `chat-js add <item> --dry-run` for dependency paths and slot owners. Use `chat-js status` for installed files, edits and registrations, and `chat-js remove <plugin> --dry-run` for retained files. Installation, credentials and permission to act are separate checks.
 
 Export plugin-owned Drizzle tables from `src/database/tables.ts` or `apps/<app>/database/tables.ts`. The registry builder adds the installed path to `databaseSchemas` once. List additional modules explicitly. A plugin’s `configuration-schema.ts` validates settings and has no effect on database registration.
@@ -161,7 +163,7 @@ The Board starter owns `agent/extensions/board.ts`. One `board/agent-runtime.ts`
 - `resolve(event)` returns actor IDs. A shared message includes the mentions, reply status, default-agent mention, assignee and whether work can continue. A direct message or ready task has one eligible recipient. Return an empty array to decline. Board filters inactive and unknown actors, prevents redirection of direct messages and tasks, and binds session addresses and channel grants.
 - `configure({ name, instructions, model })` returns instructions and a model ID for an authorized profile. Return `null` for the model to use the project default. Keep both callbacks synchronous and free of side effects. Board can evaluate them more than once. A failure stops the operation. The host validates model support and limits tool access to task settlement.
 
-Board rechecks authorization before execution. Without the provider, named agents cannot run. The default worker and independently connected clients remain available.
+Only the creator’s direct messages receive private profile instructions. Other audiences receive an empty `instructions` value. Board rechecks access for the current sender, profile and conversation. Individual grants allow direct messages only. Team grants enable mentions and task settlement. See [agent sharing](/plugins/multi-agent#choose-who-can-interact). Without the provider, named agents cannot run. The default worker and independently connected clients remain available.
 
 The Board agent runtime entry (`board/agent-runtime.ts`) and the `BoardAgentSettings` and `BoardSidebarAgents` slots first shipped in CLI `1.0.0-beta.21` and registry `0.2.0-beta.29`. Use the matching Board starter for your release. An ordinary Eve Board extension needs only its native `agent/extensions/` entry.
 

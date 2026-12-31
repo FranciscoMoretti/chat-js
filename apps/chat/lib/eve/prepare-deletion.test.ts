@@ -10,8 +10,10 @@ const mocks = vi.hoisted(() => ({
   provider: vi.fn(),
   retire: vi.fn(),
 }));
-vi.mock("../env", () => ({
-  env: { WORKFLOW_POSTGRES_URL: "postgresql://localhost/fixture" },
+vi.mock("./connection-env", () => ({
+  getEveEnv: () => ({
+    WORKFLOW_POSTGRES_URL: "postgresql://localhost/fixture",
+  }),
 }));
 vi.mock("./lifecycle/provider", () => ({
   createEveLifecycleProvider: mocks.provider,

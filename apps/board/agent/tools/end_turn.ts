@@ -3,7 +3,7 @@ import { defineDynamic } from "eve";
 import { defineTool } from "eve/tools";
 import { noReply } from "eve/tools/no_reply";
 import { z } from "zod";
-import { directReply } from "../lib/board/direct-reply";
+import { directReply } from "../../chatjs/shared/board/direct-reply";
 
 const endTurn = defineTool({
   ...noReply,

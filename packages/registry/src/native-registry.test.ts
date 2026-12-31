@@ -7,7 +7,8 @@ import path from "node:path";
 
 import { toolDefinitionSchema } from "../metadata";
 import { registry } from "../registry";
-import { nativeRegistryItem } from "../native-registry";
+import { connectedBoardFiles } from "../shared-items";
+import { boardChannelItem, nativeRegistryItem } from "../native-registry";
 
 test("portable distributions reuse implementation source and exclude app contributions", async () => {
   const portable = await Promise.all(
@@ -127,4 +128,26 @@ test("native authoring preserves EVE identifiers and ignores publisher-local pat
   expect(nativeRegistryItem(item, sources)?.files).toMatchObject([
     { target: `~/${target}`, content: sources.get(target) },
   ]);
+});
+
+test("Board threads installs as plain EVE source with a single channel entry", async () => {
+  const item = await boardChannelItem(
+    async (file) =>
+      await Bun.file(path.join(import.meta.dir, "..", file)).text()
+  );
+  expect(item.meta).toBeUndefined();
+  expect(item.registryDependencies).toBeUndefined();
+  expect(item.files?.map((file) => file.target)).toEqual([
+    ...connectedBoardFiles.map(
+      (file) => `~/agent/lib/board-threads/${path.basename(file)}`
+    ),
+    "~/agent/lib/board-threads/standalone.ts",
+    "~/agent/lib/session/session-policy.ts",
+    "~/agent/channels/board-threads.ts",
+  ]);
+  const error = await boardChannelItem(
+    () => 'import {privateKey} from "@/lib/account";'
+  ).catch((error_: unknown) => error_);
+  expect(error).toBeInstanceOf(Error);
+  expect(String(error)).toContain("dependency");
 });

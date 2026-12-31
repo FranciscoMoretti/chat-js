@@ -1,7 +1,30 @@
+import { connectedBoardFiles, boardDependencies } from "./shared-items";
 import type { RegistryItem } from "shadcn/schema";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { auditDependencies } from "@chat-js/registry-validation/ownership";
 import { toolDefinitionSchema } from "./metadata";
+
+const checkedNativeItem = (item: RegistryItem) => {
+  const result = registryItemSchema.parse(item);
+  const files = result.files ?? [];
+  if (new Set(files.map((file) => file.target)).size !== files.length) {
+    throw new Error(`${item.name}: duplicate native installation target.`);
+  }
+  const diagnostics = auditDependencies(
+    result,
+    new Map(files.map((file) => [file.path, file.content ?? ""])),
+    {
+      inheritedPackages: [],
+      localImportPrefixes: [],
+    }
+  );
+  if (diagnostics.length > 0) {
+    throw new Error(
+      diagnostics.map((diagnostic) => diagnostic.message).join("\n")
+    );
+  }
+  return result;
+};
 
 /** A distribution view of the same capability, excluding application contributions. */
 export const nativeRegistryItem = (
@@ -67,10 +90,7 @@ export const nativeRegistryItem = (
       content: `export { ${tool.toolExport} as default } from "../lib/chatjs/${definition.id}/tool";\n`,
     });
   }
-  if (new Set(files.map((file) => file.target)).size !== files.length) {
-    throw new Error(`${item.name}: duplicate native installation target.`);
-  }
-  const result = registryItemSchema.parse({
+  return checkedNativeItem({
     name: item.name,
     type: "registry:item",
     title: item.title,
@@ -81,20 +101,46 @@ export const nativeRegistryItem = (
     }),
     files,
   });
-  const diagnostics = auditDependencies(
-    result,
-    new Map(files.map((file) => [file.path, file.content])),
-    {
-      inheritedPackages: [],
-      localImportPrefixes: [],
-    }
+};
+
+// Native EVE installs the same channel modules as Chat, using only relative imports.
+export const boardChannelItem = async (
+  read: (file: string) => string | Promise<string>
+) => {
+  const files = await Promise.all(
+    [...connectedBoardFiles, "shared/board/standalone.ts"].map(
+      async (file) => ({
+        path: `src/${file}`,
+        type: "registry:file" as const,
+        target: `~/agent/lib/board-threads/${file.split("/").at(-1)}`,
+        content: await read(`src/${file}`),
+      })
+    )
   );
-  if (diagnostics.length > 0) {
-    throw new Error(
-      diagnostics.map((diagnostic) => diagnostic.message).join("\n")
-    );
-  }
-  return result;
+  return checkedNativeItem({
+    name: "board-threads",
+    title: "Board threads",
+    description:
+      "Answer direct Board mentions. Bind the channel to your agent in agent/agent.ts.",
+    type: "registry:item",
+    dependencies: ["eve", ...boardDependencies],
+    files: [
+      ...files,
+      {
+        path: "src/shared/session/session-policy.ts",
+        target: "~/agent/lib/session/session-policy.ts",
+        type: "registry:file",
+        content: await read("src/shared/session/session-policy.ts"),
+      },
+      {
+        path: "entrypoints/channels/board-threads.ts",
+        target: "~/agent/channels/board-threads.ts",
+        type: "registry:file",
+        content:
+          'import agent, { board } from "../agent";\nexport default board.channel(agent);\n',
+      },
+    ],
+  });
 };
 
 export const nativeRegistry = (items: RegistryItem[]) =>

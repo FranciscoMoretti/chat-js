@@ -46,7 +46,10 @@ export const applySetupPreset = (
   preset: SetupPreset
 ): InstallationSelection => {
   const { target, database, workflows, storage } = preset;
-  const app = applicationForTarget(project.app?.kind ?? "chat", { target });
+  const app = {
+    ...project.app,
+    ...applicationForTarget(project.app?.kind ?? "chat", { target }),
+  };
   const plan = resolveInfrastructure({ app, hosting: { target } });
   if (!plan.web) {
     return {

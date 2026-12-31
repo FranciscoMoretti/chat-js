@@ -15,17 +15,21 @@ import { nativeAgentsEnabled } from "./native-agents";
 import { parseDirectAgentProfile } from "./direct";
 import { legacyId } from "./policy";
 
-const rowsFor = async (workspace: string) =>
+const rowsFor = async (workspace: string, creator?: string) =>
   await getDb()
     .select()
     .from(boardAgents)
     .where(
-      and(eq(boardAgents.workspace, workspace), eq(boardAgents.deleted, false))
+      and(
+        eq(boardAgents.workspace, workspace),
+        eq(boardAgents.deleted, false),
+        creator === undefined ? undefined : eq(boardAgents.createdBy, creator)
+      )
     )
     .orderBy(boardAgents.createdAt);
 
-export const listAgentProfiles = async (workspace: string) => {
-  const rows = await rowsFor(workspace);
+export const listAgentProfiles = async (workspace: string, creator: string) => {
+  const rows = await rowsFor(workspace, creator);
   return rows.map((row) => savedAgent.parse(row));
 };
 
@@ -36,6 +40,7 @@ export const listAgentDirectory = async (workspace: string) =>
       createdBy: boardAgents.createdBy,
       handle: boardAgents.handle,
       name: boardAgents.name,
+      sharedWith: boardAgents.sharedWith,
       paused: boardAgents.paused,
       deleted: boardAgents.deleted,
     })
@@ -70,6 +75,7 @@ export const saveAgentProfile = async (
         and(
           eq(boardAgents.workspace, workspace),
           eq(boardAgents.id, existing.id),
+          eq(boardAgents.createdBy, member.user.id),
           eq(boardAgents.revision, existing.revision),
           eq(boardAgents.deleted, false)
         )
@@ -128,6 +134,7 @@ export const deleteAgentProfile = async (
       and(
         eq(boardAgents.workspace, member.workspace.id),
         eq(boardAgents.id, existing.id),
+        eq(boardAgents.createdBy, member.user.id),
         eq(boardAgents.revision, existing.revision),
         eq(boardAgents.deleted, false)
       )
@@ -137,7 +144,10 @@ export const deleteAgentProfile = async (
 };
 
 // A revoked owner or paused profile loses access before another model call or Board write.
-export const activeAgentProfile = async (profile: string) => {
+export const activeAgentProfile = async (
+  profile: string,
+  audience: string = legacyId
+) => {
   if (!nativeAgentsEnabled()) {
     return null;
   }
@@ -148,7 +158,15 @@ export const activeAgentProfile = async (profile: string) => {
     return direct ? handle.endsWith(direct.agentKey) : handle === profile;
   });
   const row = matches.length === 1 ? matches[0] : undefined;
-  if (row === undefined || row.paused || row.createdBy === null) {
+  return row ? await authorizedAgent(row, direct, audience) : null;
+};
+
+const authorizedAgent = async (
+  row: typeof boardAgents.$inferSelect,
+  direct: ReturnType<typeof parseDirectAgentProfile>,
+  audience: string
+) => {
+  if (row.paused || row.createdBy === null) {
     return null;
   }
   const [account] = await getDb()
@@ -163,7 +181,44 @@ export const activeAgentProfile = async (profile: string) => {
     return null;
   }
   const membership = await workspaceFor(account, legacyId);
-  return membership?.role === "owner" ? savedAgent.parse(row) : null;
+  if (membership?.role !== "owner") {
+    return null;
+  }
+  const agent = savedAgent.parse(row);
+  if (direct) {
+    const [creator] = await getDb()
+      .select()
+      .from(boardAccounts)
+      .where(eq(boardAccounts.userId, row.createdBy));
+    if (creator === undefined || !audience.endsWith(direct.humanKey)) {
+      return null;
+    }
+    const owns = creator.handle === audience;
+    if (
+      !owns &&
+      !agent.sharedWith.includes(audience) &&
+      !agent.sharedWith.includes(legacyId)
+    ) {
+      return null;
+    }
+    if (owns) {
+      return agent;
+    }
+  } else {
+    if (!agent.sharedWith.includes(audience)) {
+      return null;
+    }
+    const space =
+      audience === legacyId
+        ? membership
+        : await workspaceFor(account, audience);
+    if (space?.role !== "owner") {
+      return null;
+    }
+  }
+  // Private instructions are only for the creator's own DM. Never send
+  // them to the model in a shared thread, even on the creator's turn.
+  return { ...agent, instructions: "" };
 };
 
 export const nativeAuthorActive = async (profile: string | null) => {

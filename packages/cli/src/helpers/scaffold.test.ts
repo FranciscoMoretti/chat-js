@@ -188,8 +188,8 @@ describe("scaffoldFromTemplate", (): void => {
       existsSync(pathModule.join(destination, "guest/agent/sandbox.ts"))
     ).toBe(false);
   });
-  it("ships the workflow patch archive and the published EVE dependency", async (): Promise<void> => {
-    const destination = makeTempDir("chat-app-patched-runtimes");
+  it("installs EVE and the PostgreSQL workflow adapter from published packages", async (): Promise<void> => {
+    const destination = makeTempDir("chat-app-runtimes");
     await scaffoldFromTemplate(destination);
     const manifestSource = await readFile(
       pathModule.join(destination, "package.json"),
@@ -199,32 +199,8 @@ describe("scaffoldFromTemplate", (): void => {
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(manifestValue);
-    expect(manifest.dependencies.eve).toBe("1.10.0");
-    expect(
-      await Bun.file(
-        pathModule.join(
-          destination,
-          "vendor",
-          "chat-js-eve-0.80.1-chatjs.4.tgz"
-        )
-      ).exists()
-    ).toBe(false);
-    const archives = {
-      "@workflow/world-postgres": "workflow-world-postgres-5.1.1.tgz",
-    };
-
-    await Promise.all(
-      Object.entries(archives).map(async ([packageName, archiveName]) => {
-        expect(manifest.dependencies[packageName]).toBe(
-          `file:vendor/${archiveName}`
-        );
-        expect(
-          await Bun.file(
-            pathModule.join(destination, "vendor", archiveName)
-          ).exists()
-        ).toBe(true);
-      })
-    );
+    expect(manifest.dependencies.eve).toBe("1.32.0");
+    expect(manifest.dependencies["@workflow/world-postgres"]).toBe("5.9.0");
   });
   it("omits test suites and runner dependencies while preserving application source", async (): Promise<void> => {
     const destination = makeTempDir("maintainer-boundary");

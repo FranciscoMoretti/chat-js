@@ -55,6 +55,7 @@ const crossesBoardBoundary = (file: string, target: string) => {
   const worker = file.startsWith("agent/");
   return (
     ((domain || worker) && /(?:^|\/)app\/api\//u.test(local)) ||
+    (worker && /^lib\/(?:db|workspace)\//u.test(local)) ||
     (domain && local.startsWith("agent/"))
   );
 };

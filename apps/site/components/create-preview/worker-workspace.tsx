@@ -5,6 +5,7 @@ import {
   databaseChoices,
 } from "../../../../packages/registry/infrastructure";
 import { modelIdIssue } from "../../../../packages/registry/agent-configuration";
+import { workflowLabels } from "./setup-guidance";
 import { hostingChoices } from "../create-interfaces";
 import { IntegrationChecklist } from "./integration-checklist";
 import { useState } from "react";
@@ -89,9 +90,9 @@ export const Worker = () => {
   const plan = resolveInfrastructure(selection);
   const summary = [
     hostingChoices[plan.target].label,
-    { local: "Local disk", postgres: "PostgreSQL", vercel: "Vercel Workflow" }[
-      plan.workflows
-    ],
+    plan.workflows === "vercel"
+      ? "Vercel Workflow"
+      : workflowLabels[plan.workflows],
     plan.database && databaseChoices[plan.database].label,
     plan.redis && "Redis",
   ]

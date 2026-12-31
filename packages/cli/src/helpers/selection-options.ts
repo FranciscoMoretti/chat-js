@@ -12,11 +12,11 @@ import {
 const fields = {
   ...createCatalog,
   connectAgent: {
-    label: "the connection to an existing Chat worker",
+    label: "the connection to an existing worker",
     kind: "toggle",
     schema: z.boolean(),
     description:
-      "Connect Chat to a separately running Chat-compatible EVE worker.",
+      "Connect Chat or Board to a running EVE worker with its matching integration.",
   },
   boardBackend: {
     kind: "single",

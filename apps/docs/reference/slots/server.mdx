@@ -7,13 +7,14 @@ Chat calls lifecycle contributions from `conversation/lifecycle.ts`. The callbac
 
 ## Slot contracts
 
-The CLI orders installed contributions by plugin ID. Chat invokes the project provider first, then the lifecycle contributions. The app can change this order in `integrations/chat/server.ts`. An absent callback does nothing. A failed transaction callback stops the operation and rolls back its writes. Keep network calls outside those transactions.
+The CLI orders installed contributions by plugin ID. Chat invokes the project provider first, then the lifecycle contributions. The app can change this order in `integrations/chat/server.ts`. An absent callback does nothing unless a worker explicitly requests a missing activity handler. A failed transaction callback stops the operation and rolls back its writes. Keep network calls outside those transactions.
 
 | Chat callback | Composition and authority |
 | --- | --- |
 | `resolveCreationChatId` | Under the owner lock, before reservation or replay, return an existing chat ID or `undefined`. Two claims fail the request. |
 | `onCreate` | Run only for a new logical chat in the owner's reservation transaction. Verify membership before writing. |
 | `afterCreate` | Run once per request for the first bound root after the response. Recovery can repeat it. Check ownership again before writing. A manual title wins. |
+| `onAccountActivity` | Dispatch to the one installed lifecycle with the requested plugin ID after verifying the account and root branch. Missing or duplicate handlers fail the call. See [worker activity](#worker-activity). |
 | `afterBranch` | Run for each bound fork, including comparisons. Recovery can repeat it. Leave the root title alone. |
 | `publishedToolFile` | For shared or copied tool results, return a candidate file key from `{ branchId, sessionId, name, callId, output }` or decline with `undefined`. Keep this synchronous and free of side effects. Chat omits the attachment on competing claims and checks the owner’s active branch reference. Downloads recheck access. |
 | `historyFilter` | Combine restrictions with AND alongside the owner and cursor checks. Return `undefined` to add no restriction. |
@@ -71,6 +72,14 @@ Chat binds these operations to the owner, branch and original fallback title of 
 
 The write rechecks ownership, branch state, fallback text and pending status. An empty suggestion leaves the title pending. A manual rename wins even if its text matches the fallback. The first accepted suggestion wins across retries and competing contributions. Neither suggesting a title nor settling the fallback changes chat recency. See [AI Titles](/plugins/ai-titles) for an example.
 
+## Worker activity
+
+For a Chat plugin that needs app data during a native EVE hook, call `await sendAccountActivity(session, pluginId, payload, signal)` from `@/lib/eve/activity`. Use the session supplied by EVE and your installed plugin ID. Send only the JSON data the operation needs. The abort signal is optional.
+
+Implement `onAccountActivity(scope, payload, signal)` in `conversation/lifecycle.ts`. Chat supplies `ownerId`, `branchId`, the root `sessionId`, `pluginId` and `isChild` after checking the live binding. Validate the payload and return JSON or nothing. Check the result in the hook. A child may read project instructions, but Search and Gallery reject child output. Reject child activity unless your operation explicitly supports it.
+
+This callback runs outside a transaction and errors propagate to the hook. Recheck mutable access when writing. Preserve event IDs and make retries safe. Search buffers failed updates for retry. Projects clears old instructions and stops the turn on failure. Follow-up Suggestions claims a completed turn before spending and isolates errors from the answer.
+
 ## Database access
 
 For plugin data in Chat and Board, import `getDb` from `@/lib/db/client` in server query or action modules (`queries.ts`, `actions.ts` or names ending in `-queries.ts` or `-actions.ts`). Chat also allows this import in `conversation/lifecycle.ts`, `conversation/projects.ts` and [maintenance commands](#maintenance-commands).
@@ -81,9 +90,11 @@ When a slot supplies `tx`, use it for every read and write in that transaction. 
 
 ## Owner-scoped branch data
 
-On Chat, take `ownerId` from an authenticated session or trusted lifecycle context. Use `@/lib/db/owned-branches` in server or worker code. A public link grants no access. A branch ID identifies one exact branch, even when several branches share a logical chat.
+On Chat, take `ownerId` from an authenticated session or trusted lifecycle context. Use `@/lib/db/owned-branches` in server code. Route worker reads and writes through [worker activity](#worker-activity). A public link grants no access. A branch ID identifies one exact branch, even when several branches share a logical chat.
 
 For a worker hook, check `isAccountSession(session)` from `@/lib/eve/session-identity` before handling account events. `resolveAccountBranch(session, signal)` from `@/lib/eve/account-branch` verifies the persisted initiator and resolves the root branch. A child cannot claim its parent's creation reservation.
+
+Use a separate random credential for each server-to-server channel. Keep it distinct from Chat credentials. Authenticate each request and check its scope separately.
 
 For account-bound publication, use `currentAccountOwner(session)` from `@/lib/eve/session-identity`. It returns the owner ID only for a root session whose current user matches the initiating account. A missing current identity returns `null`. Capture the owner and session at request time, compare them again at settlement and verify access to the destination on write.
 
@@ -200,7 +211,7 @@ Default-export a `UsageBilling` object from `billing.ts`. Sync allows at most on
 
 Core owns durable usage evidence, per-turn rounding, `chargedCents`, and reconciliation. The plugin owns balance storage and spending policy. Guest Chat sessions do not enter account usage billing. Locking the core user row keeps receipt ingestion serialized even when no billing table exists.
 
-The [Credits plugin](/plugins/credits) uses this contract. Native EVE imports the billing entry directly. Keep routers and Next.js request helpers in the server entry. Billing installation does not backfill old usage automatically. Newly reconciled receipts can still settle an existing turn's unpaid total.
+The [Credits plugin](/plugins/credits) uses this contract. Chat selects metering in the account turn policy. A connected worker submits accounting evidence to Chat through its authenticated callback. The app resolves the payer and performs all ledger writes. Keep routers and Next.js request helpers in the server entry. Billing installation does not backfill old usage automatically. Newly reconciled receipts can still settle an existing turn's unpaid total.
 
 ## Scheduled cleanup
 
@@ -237,7 +248,7 @@ Default-export an authentication integration from `auth/provider.ts`. Core adds 
 | Need | Contract |
 | --- | --- |
 | Upload an attachment | Validate the request and authenticate its owner first. `uploadOwnedAttachment` from `@/lib/eve/upload-attachment` reserves a fresh key and serializes the write with cleanup. Construct the draft using `draftAttachment` and `attachmentDigest` from `@/lib/eve/draft`. |
-| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/shared/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Finish reading inside the `withConversationFile` callback to retain the deletion lock. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
+| Publish or import a file | Declare `@chatjs/generated-files`. Use `eveGeneratedFileUploader` or `withConversationFile` from `@/chatjs/shared/chat/generated-files`. Before opening a sandbox to publish an existing file, call `authorizeConversationFileAccess(context)` from the same module. It checks the current caller, initiator and root branch. Pass the native tool context. Chat rechecks the installed tool and bound session, then copies up to 32 MiB under its deletion lock. Uploads reuse their file ID on replay of the same session, tool, call and upload position. Connected deployments must accept the base64-encoded request and response sizes. `isFileStorageConfigured` from `@/lib/file-storage` checks adapter requirements without exposing provider settings. |
 | Check agent configuration | Call `assertAgentConfigured()` from `@/lib/eve/readiness` before a server batch. It checks configuration locally. Snapshot requests can still fail, so handle individual errors. |
 | Display a shared transcript | Call `readSharedTranscript(branchId, timeoutMs)` from `@/lib/conversations/shared-transcript`. It checks the public grant and returns projected messages. Treat `null` as unavailable. |
 | Stream page data | `makeQueryClient` from `@/trpc/query-client` creates an isolated cache with the host’s serialization settings. Dehydrate only the queries intended for that page. |
@@ -265,4 +276,4 @@ Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchem
 | Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
 | Generate a title after creation | Check `title.isPending()` before calling `await title.resolveModel()`. Chat selects its configured title model and handles provider reasoning. Write through `title.suggest(text)`, which checks ownership and the original title again. |
 | Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
-| Meter a completed account turn | In an EVE hook call `accountTurn(session, turnId)` from `@/lib/eve/model-accounting`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |
+| Meter a completed account turn | In `onAccountActivity`, call `accountTurn(scope, turnId)` from `@/lib/eve/model-accounting`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |

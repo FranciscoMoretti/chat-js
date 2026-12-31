@@ -11,8 +11,10 @@ const mocks = vi.hoisted(() => ({
   resources: vi.fn(),
   retire: vi.fn(),
 }));
-vi.mock("../env", () => ({
-  env: { WORKFLOW_POSTGRES_URL: "postgresql://localhost/fixture" },
+vi.mock("./connection-env", () => ({
+  getEveEnv: () => ({
+    WORKFLOW_POSTGRES_URL: "postgresql://localhost/fixture",
+  }),
 }));
 vi.mock("../db/eve-deletion", () => ({
   completeEveConversationDeletion: mocks.complete,

@@ -42,9 +42,10 @@ const reasoningLabels = {
 const AgentConnection = () => {
   const { installation, update } = useInstallation();
   const app = installation?.app;
-  if (!installation || (app && app.kind !== "chat")) {
+  if (!installation || app?.kind === "none") {
     return null;
   }
+  const board = app?.kind === "board";
   const existing = app?.connectAgent === true;
   return (
     <fieldset className="mb-8 grid gap-3">
@@ -64,23 +65,41 @@ const AgentConnection = () => {
           id="agent-new"
           value="new"
           title="Create an agent"
-          caption="Run EVE with your Chat app."
+          caption={
+            board ? "Run EVE with Board." : "Run EVE with your Chat app."
+          }
           icon="cpu"
         />
         <ProviderTile
           id="agent-existing"
           value="existing"
           title="Connect an existing agent"
-          caption="Run Chat without starting a worker."
+          caption={
+            board
+              ? "Send mentions to a running worker."
+              : "Run Chat without starting a worker."
+          }
           icon="plug"
         />
       </RadioGroup>
-      {existing && (
+      {existing && board && (
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Use a trusted worker with Chat’s integration and the same database.
-          Set <code>EVE_INTERNAL_ORIGIN</code> and{" "}
-          <code>EVE_GATEWAY_SECRET</code> on the server. Match the settings
-          below to the running worker. Changes here won’t update it.
+          Install Board threads on a standalone EVE or Chat worker. Board sends
+          direct mentions by default and receives text replies. The agent
+          decides which tools to share. Tools are off by default. Set{" "}
+          <code>EVE_INTERNAL_ORIGIN</code> on Board,{" "}
+          <code>BOARD_APP_ORIGIN</code> on the worker and a dedicated{" "}
+          <code>BOARD_WORKER_SECRET</code> on both. Changes here won’t update
+          the running worker.
+        </p>
+      )}
+      {existing && !board && (
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          Use a trusted worker with Chat’s integration. Set{" "}
+          <code>EVE_INTERNAL_ORIGIN</code> on Chat and{" "}
+          <code>CHAT_APP_ORIGIN</code> on the worker. Share{" "}
+          <code>EVE_GATEWAY_SECRET</code> between them. Changes here won’t
+          update the running worker.
         </p>
       )}
     </fieldset>
@@ -99,7 +118,7 @@ export const AgentConfiguration = ({
     return <InvalidInstallation />;
   }
   const agent = installation.agent ?? defaultAgentConfiguration;
-  const { web } = resolution.infrastructure;
+  const { web, channelOnly, appGateway } = resolution.infrastructure;
   const modelHelp = web
     ? "Use a model ID from the selected gateway."
     : "EVE uses Vercel AI Gateway for this standalone worker.";
@@ -115,60 +134,66 @@ export const AgentConfiguration = ({
             icon={<AgentCategoryIcon category="model" />}
           >
             <AgentConnection />
-            {web && <ModelGateway />}
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="agent-model-id">Model ID</FieldLabel>
-                <Input
-                  id="agent-model-id"
-                  placeholder="Provider default"
-                  value={cleared ? "" : model}
-                  onBlur={() => {
-                    setCleared(false);
-                  }}
-                  maxLength={200}
-                  aria-invalid={invalidModel !== undefined}
-                  aria-describedby="agent-model-id-description"
-                  onChange={(event) => {
-                    setCleared(event.target.value === "");
-                    setModel(event.target.value);
-                  }}
-                />
-                <FieldDescription id="agent-model-id-description">
-                  {invalidModel === undefined ? modelHelp : modelIdIssue}
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="agent-reasoning">
-                  Reasoning effort
-                </FieldLabel>
-                <select
-                  id="agent-reasoning"
-                  className="border-input bg-background focus-visible:outline-ring h-9 w-full rounded-md border px-2.5 text-sm focus-visible:outline-2"
-                  value={agent.reasoning}
-                  onChange={(event) => {
-                    const level = agentReasoningLevels.find(
-                      (value) => value === event.target.value
-                    );
-                    if (level !== undefined) {
-                      update({
-                        ...installation,
-                        agent: { ...agent, reasoning: level },
-                      });
-                    }
-                  }}
-                >
-                  {agentReasoningLevels.map((level) => (
-                    <option key={level} value={level}>
-                      {reasoningLabels[level]}
-                    </option>
-                  ))}
-                </select>
-                <FieldDescription>
-                  Use a level supported by your selected model.
-                </FieldDescription>
-              </Field>
-            </div>
+            {(appGateway || (web && !channelOnly)) && (
+              <ModelGateway
+                label={channelOnly ? "Board plugin gateway" : undefined}
+              />
+            )}
+            {!channelOnly && (
+              <div className="grid gap-5 md:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="agent-model-id">Model ID</FieldLabel>
+                  <Input
+                    id="agent-model-id"
+                    placeholder="Provider default"
+                    value={cleared ? "" : model}
+                    onBlur={() => {
+                      setCleared(false);
+                    }}
+                    maxLength={200}
+                    aria-invalid={invalidModel !== undefined}
+                    aria-describedby="agent-model-id-description"
+                    onChange={(event) => {
+                      setCleared(event.target.value === "");
+                      setModel(event.target.value);
+                    }}
+                  />
+                  <FieldDescription id="agent-model-id-description">
+                    {invalidModel === undefined ? modelHelp : modelIdIssue}
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="agent-reasoning">
+                    Reasoning effort
+                  </FieldLabel>
+                  <select
+                    id="agent-reasoning"
+                    className="border-input bg-background focus-visible:outline-ring h-9 w-full rounded-md border px-2.5 text-sm focus-visible:outline-2"
+                    value={agent.reasoning}
+                    onChange={(event) => {
+                      const level = agentReasoningLevels.find(
+                        (value) => value === event.target.value
+                      );
+                      if (level !== undefined) {
+                        update({
+                          ...installation,
+                          agent: { ...agent, reasoning: level },
+                        });
+                      }
+                    }}
+                  >
+                    {agentReasoningLevels.map((level) => (
+                      <option key={level} value={level}>
+                        {reasoningLabels[level]}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldDescription>
+                    Use a level supported by your selected model.
+                  </FieldDescription>
+                </Field>
+              </div>
+            )}
           </ConfigurationSection>
         }
       >

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   issueGuestCredential,
@@ -329,4 +330,45 @@ test("the scoped channel rejects ambiguous commands before billing and leaves va
   expect(store.reserve).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ inputCharacters: 5 })
   );
+});
+
+test("connected admission checks the app policy and cannot return an account identity", async () => {
+  const { authenticateProfile, authorizeProfileCommand } =
+    await import("./profile-auth");
+  const token = issueGuestCredential(claims());
+  const send = () =>
+    request(token, "session/session-owned", { message: "hello" });
+  vi.stubEnv("CHAT_APP_ORIGIN", "https://chat.example");
+  const transport = vi.fn(async (_url: URL, init: RequestInit) => {
+    if (typeof init.body !== "string") {
+      throw new TypeError("Missing body");
+    }
+    const { input } = z
+      .object({ input: z.unknown() })
+      .parse(JSON.parse(init.body));
+    return Response.json(await authorizeProfileCommand(input));
+  });
+  vi.stubGlobal("fetch", transport);
+  try {
+    expect(await authenticateProfile(send())).toMatchObject({
+      principalType: "guest",
+    });
+    expect(store.reserve).toHaveBeenCalled();
+    config.restrictAccess = true;
+    expect(await authenticateProfile(send())).toBeNull();
+    transport.mockResolvedValueOnce(
+      Response.json({
+        authenticator: "chatjs-gateway",
+        attributes: {},
+        subject: "owner",
+        principalId: "owner",
+        issuer: "chatjs",
+        principalType: "user",
+      })
+    );
+    expect(await authenticateProfile(send())).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

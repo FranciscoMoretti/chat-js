@@ -1,5 +1,12 @@
+import { boardAgentAccess } from "../lib/board/agent-access";
+import { boardModelPolicy } from "../lib/board/model-policy";
+import * as destinations from "../lib/workspace/destination";
+import { projectAgent } from "../lib/eve/project-agent";
+import { wrapLanguageModel } from "ai";
+import { threadPolicy } from "../chatjs/shared/board/thread-model";
 import { MockLanguageModelV4 } from "ai/test";
 import * as gateway from "../lib/eve/resolve-model";
+import * as profiles from "../lib/workspace/agent-profiles";
 import * as grants from "../lib/workspace/native-agent-grants";
 import * as agents from "../lib/workspace/native-agents";
 import { agentProfileHandle } from "../lib/workspace/agent-profile";
@@ -10,7 +17,8 @@ import { expect, test, spyOn } from "bun:test";
 import type { DynamicContext } from "eve";
 import { conversationOf } from "eve/client";
 import { dynamicEvaluate } from "@eve-test/dist/src/dynamic/definition.js";
-import { boardApproval } from "../agent/lib/board/approval";
+import { bindSessionPolicy } from "../lib/eve/session-policy";
+import { allowBoardTool } from "../agent/lib/board/approval";
 import instructions from "../agent/instructions/board";
 import endTurn from "../agent/tools/end_turn";
 import githubIssue from "../agent/tools/github_issue";
@@ -33,6 +41,7 @@ const workspace = {
   ...board,
   attributes: {
     boardThread: "42",
+    boardAddress: "b".repeat(64),
     boardWorkspace: crypto.randomUUID(),
     boardUser: "owner",
     boardMembership: "membership",
@@ -78,22 +87,29 @@ test("a channel supplying a thread ID cannot acquire Board tools or instructions
   expect(dynamicEvaluate(endTurn)(restricted)).toBeNull();
 });
 
+const testModel = () => ({ model: "test/model" });
+
 test("Board restrictions run before an agent's approval policy for unrelated tools", async () => {
   const calls: string[] = [];
-  const policy = boardApproval({
-    model: "test/model",
-    approval: ({ toolName }) => {
-      calls.push(toolName);
-      return "approved";
+  const policy = bindSessionPolicy(
+    {
+      approval: ({ toolName }) => {
+        calls.push(toolName);
+        return "approved";
+      },
     },
-  });
-  const approve = async (auth: DynamicContext["session"]["auth"]) =>
+    { allowTool: allowBoardTool, model: testModel }
+  ).approval;
+  const approve = async (
+    auth: DynamicContext["session"]["auth"],
+    toolName = "custom"
+  ) =>
     await policy({
       session: { id: "session", auth, turn: { id: "turn", sequence: 0 } },
       getSandbox: () => {
         throw new Error("Unexpected sandbox access");
       },
-      toolName: "custom",
+      toolName,
       callId: "call",
       abortSignal: new AbortController().signal,
     });
@@ -122,7 +138,76 @@ test("Board restrictions run before an agent's approval policy for unrelated too
   expect(await approve({ current: watcher, initiator: watcher })).toBe(
     "denied"
   );
-  expect(calls).toEqual(["custom", "custom"]);
+  expect(await approve({ current: board, initiator: board }, "agent")).toBe(
+    "denied"
+  );
+  expect(await approve({ current: slack, initiator: slack }, "agent")).toBe(
+    "approved"
+  );
+  expect(calls).toEqual(["custom", "custom", "agent"]);
+});
+
+test("a channel cannot bypass author denial or fall back when its own policy fails", async () => {
+  const ctx = context({ current: slack, initiator: slack });
+  const input = {
+    session: { ...ctx.session, turn: { id: "turn", sequence: 0 } },
+    getSandbox: ctx.getSandbox,
+    callId: "call",
+    toolName: "cite",
+    abortSignal: new AbortController().signal,
+  };
+  let checks = 0;
+  const agentOptions = {
+    approval: () => {
+      checks += 1;
+      return "denied" as const;
+    },
+  };
+  expect(
+    await bindSessionPolicy(agentOptions, {
+      model: testModel,
+      allowTool: () => true,
+    }).approval(input)
+  ).toBe("denied");
+  expect(
+    await bindSessionPolicy(
+      {},
+      { model: testModel, allowTool: () => true }
+    ).approval(input)
+  ).toBeUndefined();
+  const failed = bindSessionPolicy(agentOptions, {
+    model: testModel,
+    allowTool: () => {
+      throw new Error("Unavailable");
+    },
+  });
+  await expect(failed.approval(input)).rejects.toThrow("Unavailable");
+  expect(checks).toBe(1);
+});
+
+test("a workspace grant must still be current when model execution starts", async () => {
+  const scope = boardSession(
+    context({ current: workspace, initiator: workspace }).session
+  );
+  if (scope?.kind !== "workspace") {
+    throw new Error("Invalid workspace fixture");
+  }
+  const lookup = spyOn(destinations, "currentDestination")
+    .mockResolvedValueOnce({
+      email: "member@example.test",
+      emailVerified: true,
+      handle: "member",
+      profile: "m-member",
+      agent: null,
+    })
+    .mockRejectedValue(new Error("Access expired"));
+  try {
+    const policy = await boardModelPolicy(scope, "test/model");
+    await expect(policy.authorize(20)).rejects.toThrow("Access expired");
+    expect(lookup).toHaveBeenCalledTimes(2);
+  } finally {
+    lookup.mockRestore();
+  }
 });
 
 test("a team workflow child can run the project model without Board authority", async () => {
@@ -186,12 +271,27 @@ test("the watcher profile agrees across the channel and approval, and revocation
   const watcher = {
     ...board,
     authenticator: "board-watcher",
-    attributes: { chatjsAgentId: id, chatjsBoardProfile: profile },
+    principalId: "board+m-human",
+    attributes: {
+      chatjsAgentId: id,
+      chatjsBoardProfile: profile,
+      profile: "m-human",
+      principal: "board",
+      thread_id: "42",
+    },
   };
   const auth = { current: watcher, initiator: watcher };
   const ctx = context(auth);
-  const channel = { kind: "board", metadata: { boardProfile: profile } };
-  const scope = { kind: "agent", agentId: id, profile } as const;
+  const channel = {
+    kind: "board",
+    metadata: { boardProfile: profile, boardThread: "42" },
+  };
+  const scope = {
+    kind: "agent",
+    agentId: id,
+    profile,
+    author: "m-human",
+  } as const;
   expect(boardSession(ctx.session, channel)).toEqual(scope);
   expect(boardSession(ctx.session)).toEqual(scope);
   expect(
@@ -199,20 +299,23 @@ test("the watcher profile agrees across the channel and approval, and revocation
   ).toBe("invalid");
   expect(boardSession(ctx.session, ctx.channel)?.kind).toBe("invalid");
   const enabled = spyOn(agents, "nativeAgentsEnabled").mockReturnValue(true);
+  const active = spyOn(profiles, "nativeAuthorActive").mockResolvedValue(true);
+  const granted = {
+    agent: {
+      id,
+      name: "Worker",
+      instructions: "",
+      sharedWith: [],
+      handle: profile,
+      model: null,
+      paused: false,
+      revision: 1,
+    },
+    path: "workspace/",
+    permissions: ["read", "post", "react", "label"] as const,
+  };
   const grant = spyOn(grants, "nativeAgentGrant")
-    .mockResolvedValueOnce({
-      agent: {
-        id,
-        name: "Worker",
-        instructions: "",
-        handle: profile,
-        model: null,
-        paused: false,
-        revision: 1,
-      },
-      path: "workspace/",
-      permissions: ["read", "post", "react", "label"],
-    })
+    .mockResolvedValueOnce(granted)
     .mockResolvedValue(null);
   try {
     expect(
@@ -222,10 +325,12 @@ test("the watcher profile agrees across the channel and approval, and revocation
         tool: "complete_task",
       })
     ).toBe(true);
-    const policy = boardApproval({
-      model: "test/model",
-      approval: () => "approved",
-    });
+    const policy = bindSessionPolicy(
+      {
+        approval: () => "approved",
+      },
+      { allowTool: allowBoardTool, model: testModel }
+    ).approval;
     const input = {
       session: { ...ctx.session, turn: { id: "turn", sequence: 0 } },
       getSandbox: ctx.getSandbox,
@@ -240,8 +345,109 @@ test("the watcher profile agrees across the channel and approval, and revocation
       "denied"
     );
     expect(grant).toHaveBeenCalledTimes(2);
+    grant.mockResolvedValue(granted);
+    let caller = scope;
+    const access = boardAgentAccess(() => caller);
+    const mounted = await access.multiTenant.session({ profile });
+    if (!mounted) {
+      throw new Error("Expected a mounted agent");
+    }
+    expect(await mounted.outgoing()).toBeUndefined();
+    caller = { ...scope, agentId: crypto.randomUUID() };
+    expect(await mounted.outgoing()).toBe("Agent unavailable.");
+    caller = scope;
+    active.mockResolvedValue(false);
+    expect(await mounted.outgoing()).toBe("Agent unavailable.");
+    active.mockResolvedValue(true);
+    grant.mockResolvedValue(null);
+    expect(await mounted.outgoing()).toBe("Agent unavailable.");
   } finally {
+    active.mockRestore();
     grant.mockRestore();
     enabled.mockRestore();
   }
+});
+
+const injectingProvider = () =>
+  new MockLanguageModelV4({
+    doGenerate: {
+      content: [
+        { type: "tool-call", toolCallId: "c", toolName: "read", input: "{}" },
+      ],
+      finishReason: { unified: "tool-calls", raw: "tool_calls" },
+      usage: {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      },
+      warnings: [],
+    },
+    doStream: {
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({
+            type: "tool-input-start",
+            id: "c",
+            toolName: "read",
+          });
+          controller.close();
+        },
+      }),
+    },
+  });
+
+test("a provider cannot inject a private tool into a shared reply or task", async () => {
+  const ctx = context({ current: participant, initiator: participant });
+  await Promise.all(
+    [
+      undefined,
+      { settlement: (name: string) => name === "board__complete_task" },
+      {
+        publicTools: new Set(["cite"]),
+        verify: () => {
+          throw new Error("Unexpected authorization");
+        },
+      },
+    ].map(async (policy) => {
+      // Exercise output enforcement independently of the request filter.
+      const { wrapGenerate, wrapStream } = threadPolicy(
+        ctx,
+        "",
+        async () => {},
+        policy
+      );
+      const guarded = wrapLanguageModel({
+        model: injectingProvider(),
+        middleware: { specificationVersion: "v4", wrapGenerate, wrapStream },
+      });
+      await expect(guarded.doGenerate({ prompt: [] })).rejects.toThrow(
+        "Board tools unavailable"
+      );
+      const { stream } = await guarded.doStream({ prompt: [] });
+      await expect(stream.getReader().read()).rejects.toThrow(
+        "Board tools unavailable"
+      );
+    })
+  );
+});
+
+const sessionUsage = () => true;
+test("an unattended host preserves an explicit agent usage limit", () => {
+  const options = {
+    model: "fixture",
+    limits: { sessionUsage, sessionTimeoutMs: 5000 },
+  };
+  expect(projectAgent(options, { unattended: true }).limits?.sessionUsage).toBe(
+    sessionUsage
+  );
+  expect(
+    projectAgent(
+      { ...options, limits: { sessionUsage: false as const } },
+      { unattended: true }
+    ).limits?.sessionUsage
+  ).toBe(false);
+  expect(
+    projectAgent({ model: "fixture" }, { unattended: true }).limits
+      ?.sessionUsage
+  ).toBe(false);
+  expect(projectAgent(options, {}).limits).toEqual(options.limits);
 });

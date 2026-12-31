@@ -1,0 +1,115 @@
+---
+title: Board threads
+description: "Connect Board to a standalone EVE agent or a Chat worker. Choose what the agent shares and verify that replies return to the right thread."
+---
+
+Board threads lets an existing agent answer direct mentions in Board. You can also invite it to participate in specific threads without a mention. Board decides who can start a turn and where the reply goes. The agent author chooses which instructions and tools are safe to share. By default, the agent receives thread text and has no tools on Board turns.
+
+Choose this setup for text replies. Keep Board’s own worker for repository tools, demo mode or [named agents](/plugins/multi-agent). To give an independent agent read and post access to selected channels, use [Board grants](/deployment/board#connect-an-independent-agent) instead.
+
+## Install the channel
+
+Choose one installation path for the worker.
+
+### Standalone EVE
+
+In a single-agent EVE project, install the native item from your registry. Replace the example origin with the server hosting the registry build’s `dist/r` directory.
+
+```bash
+eve add https://your-registry.example/r/eve/board-threads.json
+```
+
+Keep your model and tool policy in `agent.config.ts`. In a standalone ChatJS project, use the existing `agentOptions` export. In a native EVE project, you can move your options into the same file and export them as `agentOptions`.
+
+```ts
+// agent.config.ts
+export const agentOptions = { model: "openai/gpt-5-mini" };
+```
+
+In `agent/agent.ts`, attach the channel and keep the named `board` export. The installed `agent/channels/board-threads.ts` checks that the root agent uses both the restricted model and approval policy before mounting.
+
+```ts
+import { defineAgent } from "eve";
+import { agentOptions } from "../agent.config";
+import { withBoardThreads } from "./lib/board-threads/standalone";
+
+export const board = withBoardThreads(agentOptions);
+export default defineAgent(board.agent);
+```
+
+This binding supports a static AI Gateway model ID or an AI SDK model implementing `LanguageModelV4`. Keep your existing model configuration for other channels. If you already select models dynamically, review that policy before composing a custom binding. Secure any other channels separately. The pairing secret authorizes only Board requests.
+
+If you plan to reuse this source with [`create --from-agent`](/cli/create), keep the binding above and a literal model ID. The CLI recognizes the matching registry version’s files and leaves the connection in the original project. You can optionally import one named sharing configuration from `agent/lib/` as shown below. The new project keeps that module. You choose whether to share it again.
+
+### Chat
+
+In your Chat project, install the plugin. It connects the same channel to Chat’s session profile and configured model.
+
+```bash
+bunx chat-js@beta add board-threads
+```
+
+## Share agent behavior
+
+For example, a research agent can share its citation style and an existing `agent/tools/cite.ts` tool. Keep that choice in the agent project. No Board setting can add tools.
+
+```ts
+// agent/lib/research.ts
+export const research = {
+  instructions: "Cite every claim.",
+  tools: ["cite"],
+};
+```
+
+In standalone EVE, add `import { research } from "./lib/research";` after the other imports and use `withBoardThreads(agentOptions, research)`. In Chat, pass it to `boardParticipation(research)` in `chatjs/plugins/board-threads/auth/session-profile.ts`. You can also use `research.instructions` in an ordinary EVE instructions file.
+
+Share only tools whose implementation, description, input schema and model-facing results are safe for everyone in the thread. A citation formatter that uses only its input is a good fit. A lookup that uses the owner’s private credentials is unsafe. Tools run inside the trusted worker and must enforce their own data access rules. The agent’s existing approval policy still applies.
+
+## Connect Board
+
+Redeploy the worker after configuring the binding and environment. Create the Board project in a separate directory. In Create, choose Board and select **Agent → Connect an existing agent**, or run the CLI from the parent directory.
+
+```bash
+bunx chat-js@beta create team-board --app board --connect-agent --yes
+```
+
+Board needs its own database, sign-in settings, `AUTH_SECRET` and `BOARD_SECRET`. Keep the worker’s model credentials, gateway secret and workflow configuration on the worker. If you install AI Titles or Follow-up Suggestions, choose a separate gateway for Board’s own model calls and configure its credentials on Board. Use HTTPS origins without paths, or HTTP on loopback for local development.
+
+| Server | Variable | Value |
+| --- | --- | --- |
+| Worker | `BOARD_APP_ORIGIN` | The Board server origin where the worker can reach `/api/board-agent`. |
+| Board | `EVE_INTERNAL_ORIGIN` | The worker origin serving `/eve/v1/board-threads/*` and `/eve/v1/health`. |
+| Both | `BOARD_WORKER_SECRET` | The same dedicated secret. Generate it once with `openssl rand -hex 32`. |
+
+Keep the secret server-side. Never reuse the Board service token, Chat gateway secret or a sign-in secret. Pair one Board deployment with one worker. Connect only services you trust to process the supplied thread text.
+
+## Allow replies without a mention
+
+By default, only a direct mention starts a turn. To let the agent answer follow-ups in a particular thread, set `BOARD_AMBIENT_THREADS` on the Board server and restart it. List exact `workspace:thread` pairs separated by commas. Use `legacy` for the original team workspace or the workspace UUID for another workspace. For example, this setting allows replies in thread 42 in the original workspace and one thread in a private workspace.
+
+```dotenv
+BOARD_AMBIENT_THREADS=legacy:42,8abc50c9-d949-4742-a9f3-a8cd3b557e67:msg_example
+```
+
+Only a current member’s reply in a listed thread can start this kind of turn. Root posts, scheduled messages, agents and imported participants cannot. The worker receives text, has no tools on that turn and can stay quiet. An ambient answer stays on Board. Even a silent turn uses the worker’s model. Board permits three ambient model calls per minute and 25 per day in each thread, with a total of 100 per day across the deployment. Direct mentions have a separate policy.
+
+To revoke access, remove the pair and restart every Board instance. Board checks the grant before dispatch, model calls and publication. Revoking a grant leaves prior messages in place.
+
+## Verify the connection
+
+Start the worker, then run [Board setup](/core/board#create-a-workspace). Run `bun run eve:check` in Board to verify both EVE readiness and the authenticated Board channel. Check Board’s `/api/health` and post `@agent Summarize this thread`. Expect one text reply. An ordinary post outside a granted thread should stay quiet. If the worker also serves Chat, send a separate Chat message and check that its response stays in Chat.
+
+Board sends a bounded excerpt of the thread. Each Board, workspace and thread has a separate session. Members of the same workspace can continue the thread together. External participants get separate sessions. Board checks the saved delivery receipt before model calls, before releasing a shared tool call and when publishing a reply. A private reply requires current membership. Board turns use the worker’s provider budget outside Chat account billing.
+
+The worker builds Board model input from the session’s text deliveries and final replies. Only explicitly shared instructions and model-facing text or JSON from completed shared calls in the current turn can supplement it. Private instructions, recalled memory, files and raw tool results stay out of that input. Before you share a worker, verify [private memory](/core/agent#private-memory) on every slot. A Board turn must make zero provider calls, including after the reply. Filtering the model input alone cannot prevent capture. On a native EVE worker, return `null` from each slot’s scope for shared sessions.
+
+## Failure and removal
+
+If readiness fails, check the worker deployment, both origins and the shared secret. Board never starts a replacement worker. Check the callback route separately if a mention starts but no reply appears.
+
+To disconnect, stop new deliveries, finish outstanding turns and remove `chatjs.connectAgent` in Board’s `package.json`. Configure Board’s own worker and rebuild. Then disconnect the worker.
+
+- In Chat, run `bunx chat-js@beta remove board-threads`.
+- In standalone EVE, restore `export default defineAgent(agentOptions)` and remove the Board imports and named export. Remove the installed `agent/channels/board-threads.ts` and `agent/lib/board-threads/` files. Remove `agent/lib/session/session-policy.ts` if no other channel uses it. Preserve any local edits first. Run `eve info` to check discovery.
+
+Redeploy the worker and rotate the pairing secret. Published Board messages stay in Board. Worker sessions do not migrate between deployments.

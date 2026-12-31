@@ -17,6 +17,7 @@ vi.mock("@/app.config", () => ({
   application: { dependencies },
 }));
 vi.mock("@/lib/eve/worker-dependencies", () => ({
+  workerChannel: null,
   workerDependencies: { database, board: backend },
 }));
 vi.mock("@/lib/eve/connection-env", () => ({

@@ -1,4 +1,6 @@
-import { env } from "@/lib/env";
+import { connectAgent } from "./worker-host";
+import { getEveEnv } from "./connection-env";
+import { env as appEnv } from "@/lib/env";
 
 import { resolveWorkflowWorld } from "./world-config";
 
@@ -8,6 +10,11 @@ const localPostgres = (url: URL): boolean =>
   loopback.has(url.hostname);
 
 export const localDeletionAvailable = (): boolean => {
+  const env = getEveEnv();
+  // A connected worker must prove compatibility before Chat revokes access.
+  if (connectAgent) {
+    return Boolean(env.EVE_INTERNAL_ORIGIN && env.EVE_GATEWAY_SECRET);
+  }
   if (resolveWorkflowWorld(env) === "vercel") {
     return false;
   }
@@ -25,7 +32,9 @@ export const localDeletionAvailable = (): boolean => {
 };
 
 export const localCleanupAvailable = (): boolean => {
+  const env = getEveEnv();
   if (
+    connectAgent ||
     env.NODE_ENV !== "development" ||
     !env.EVE_GATEWAY_SECRET ||
     !localDeletionAvailable()
@@ -33,7 +42,7 @@ export const localCleanupAvailable = (): boolean => {
     return false;
   }
   try {
-    return localPostgres(new URL(env.DATABASE_URL));
+    return localPostgres(new URL(appEnv.DATABASE_URL));
   } catch {
     return false;
   }

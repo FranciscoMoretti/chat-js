@@ -1,3 +1,4 @@
+import { agentAudiences } from "@/lib/workspace/agent-audiences";
 import { agentConfig } from "@/lib/agent-config";
 import {
   EveModelUnavailableError,
@@ -21,9 +22,12 @@ export const GET = async (request: Request) => {
   if (!mayManageAgents(member)) {
     return new Response(null, { status: 403 });
   }
-  return Response.json(await listAgentProfiles(member.workspace.id), {
-    headers: { "cache-control": "private, no-store" },
-  });
+  return Response.json(
+    await listAgentProfiles(member.workspace.id, member.user.id),
+    {
+      headers: { "cache-control": "private, no-store" },
+    }
+  );
 };
 
 export const POST = async (request: Request) => {
@@ -46,7 +50,9 @@ export const POST = async (request: Request) => {
     );
   }
   const { existing, ...fields } = input.data;
-  const profiles = existing ? await listAgentProfiles(member.workspace.id) : [];
+  const profiles = existing
+    ? await listAgentProfiles(member.workspace.id, member.user.id)
+    : [];
   const current = profiles.find(
     (profile) =>
       profile.id === existing?.id && profile.revision === existing.revision
@@ -77,6 +83,13 @@ export const POST = async (request: Request) => {
         { error: "The model catalog is unavailable. Try again." },
         { status: 503 }
       );
+    }
+  }
+  if (fields.sharedWith.length) {
+    const audiences = await agentAudiences(member.user);
+    const allowed = new Set(audiences.map(({ id }) => id));
+    if (fields.sharedWith.some((id) => !allowed.has(id))) {
+      return new Response(null, { status: 403 });
     }
   }
   const result = await saveAgentProfile(member, fields, existing);

@@ -5,6 +5,7 @@ export default definePluginItem({
   dependencies: ["@tanstack/react-query", "drizzle-orm", "lucide-react"],
   registryDependencies: ["button"],
   uiBase: "base",
+  requiresGateway: true,
   apps: {
     chat: {
       description: "Durable follow-up suggestions for completed answers",

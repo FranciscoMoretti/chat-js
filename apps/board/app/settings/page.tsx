@@ -17,6 +17,7 @@ import { sync } from "@/lib/board/sync";
 import { BoardPlugins } from "@/providers/board-plugins";
 import { BoardAgentSettings } from "@/integrations/board/slots";
 import { nativeAgentsEnabled } from "@/lib/workspace/native-agents";
+import { agentAudiences } from "@/lib/workspace/agent-audiences";
 import { listAgentProfiles } from "@/lib/workspace/agent-profiles";
 import { WorkspaceForm } from "./workspace-form";
 
@@ -114,8 +115,13 @@ const Settings = async ({ searchParams }: Props) => {
         {active.capabilities.watcher && active.role === "owner" && (
           <BoardAgentSettings
             available={nativeAgentsEnabled()}
+            audiences={
+              nativeAgentsEnabled() ? await agentAudiences(account) : []
+            }
             initial={
-              nativeAgentsEnabled() ? await listAgentProfiles(active.id) : []
+              nativeAgentsEnabled()
+                ? await listAgentProfiles(active.id, account.id)
+                : []
             }
           />
         )}

@@ -87,7 +87,7 @@ const directTargets = (
     {
       profile,
       can: { [message.channel]: ["read", "post", "react"] as const },
-      sessionAddress: `${agent.id}:direct:${direct.human}:${message.re ?? message.id}`,
+      sessionAddress: `${legacyId}:${agent.id}:direct:${direct.human}:${message.re ?? message.id}`,
       authAttributes: { chatjsAgentId: agent.id, chatjsBoardProfile: profile },
     },
   ];
@@ -150,7 +150,7 @@ export const nativeTargets = async (
     return {
       profile,
       can: { [prefix]: ["read", "post", "react", "label"] as const },
-      sessionAddress: `${agent.id}:${thread}`,
+      sessionAddress: `${legacyId}:${agent.id}:${thread}`,
       authAttributes: { chatjsAgentId: agent.id, chatjsBoardProfile: profile },
     };
   });
@@ -161,17 +161,34 @@ export const resolveBoardMatch: BoardTargetResolver = async (match) => {
   if (!nativeAgentsEnabled() || !runtime) {
     return [];
   }
+  const message = match.kind === "task" ? match.task : match.message;
   if (
-    match.kind === "message" &&
-    (match.message.by.principal !== match.self.actor ||
-      !(await nativeAuthorActive(match.message.by.profile)))
+    message.deleted ||
+    message.by.principal !== match.self.actor ||
+    message.by.actor !== `${match.self.actor}+${message.by.profile}` ||
+    !(await nativeAuthorActive(message.by.profile))
   ) {
     return [];
+  }
+  if (match.kind === "message" && message.re !== null) {
+    const root = await match.thread();
+    if (
+      root.deleted ||
+      root.id !== message.re ||
+      root.channel !== message.channel
+    ) {
+      return [];
+    }
   }
   const directory = await listAgentDirectory(legacyId);
   return await nativeTargets(
     match,
-    directory.filter((agent) => !agent.deleted),
+    directory.filter(
+      (agent) =>
+        !agent.deleted &&
+        (parseDirectChannel(message.channel) !== null ||
+          agent.sharedWith.includes(legacyId))
+    ),
     `${channel()}/`,
     runtime.resolve
   );
