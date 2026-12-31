@@ -301,7 +301,13 @@ test("an unresolved retry uses the saved dispatch intent after a project change"
   expect(dispatch).toHaveBeenCalledTimes(1);
 });
 
-test("the extraction migration retains pending recovery context before dropping initialProjectId", async () => {
+test("the extraction migration retains pending recovery context before dropping initialProjectId", async ({
+  onTestFinished,
+}) => {
+  await postgres.exec("BEGIN");
+  onTestFinished(async () => {
+    await postgres.exec("ROLLBACK");
+  });
   const projectId = crypto.randomUUID();
   await postgres.exec(
     'ALTER TABLE "EveConversation" ADD COLUMN "initialProjectId" uuid'

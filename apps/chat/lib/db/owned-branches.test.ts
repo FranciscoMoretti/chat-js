@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
 vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
@@ -51,6 +51,16 @@ beforeAll(async () => {
     VALUES ('${chatId}','${branchId}','${chatId}','owner','${branchId}','Test','branch','bound','public');
   `);
 }, 30_000);
+beforeEach(async () => {
+  await postgres.exec(`
+    DELETE FROM "ImageGalleryEntry";
+    DELETE FROM "EveFileReference";
+    DELETE FROM "EveStoredFile";
+    UPDATE "EveChat" SET "activeBranchId"=NULL;
+    DELETE FROM "EveConversation" WHERE "sessionId"='active';
+    UPDATE "EveConversation" SET state='bound';
+  `);
+});
 afterAll(async () => {
   await postgres.close();
 });
@@ -85,12 +95,7 @@ test("the transaction resolves the exact branch and rolls back plugin writes on 
   expect(await listImages("owner", filter)).toMatchObject({ items: [] });
 });
 
-test("recovery checks the binding, keeps favorites and pages by receipt date even after replay", async ({
-  onTestFinished,
-}) => {
-  onTestFinished(async () => {
-    await postgres.exec('DELETE FROM "ImageGalleryEntry"');
-  });
+test("recovery checks the binding, keeps favorites and pages by receipt date even after replay", async () => {
   const at = "2022-05-18T12:00:00Z";
   const older = Array.from({ length: 25 }, (_, i) => ({
     ...image,

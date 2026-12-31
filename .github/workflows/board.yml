@@ -79,7 +79,7 @@ jobs:
         run: bun packages/cli/test/board/research.ts
       - name: Board desktop
         if: matrix.suite == 'workspace' || matrix.suite == 'all'
-        run: xvfb-run -a bun packages/cli/test/board/desktop.ts
+        run: bash .github/scripts/board-network.sh xvfb-run -a bun packages/cli/test/board/desktop.ts
       - name: Self-hosted Postgres Board
         if: github.event_name != 'pull_request'
         env:

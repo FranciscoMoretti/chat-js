@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 const postgres = new PGlite();
@@ -48,9 +48,25 @@ beforeAll(async () => {
       ('${chatId}', '${branchId}', '${chatId}', 'owner', '${branchId}', 'Test', 'branch', 'bound');
   `);
 }, 30_000);
+beforeEach(async () => {
+  await postgres.exec(`
+    DELETE FROM "EveFollowup";
+    UPDATE "EveChat" SET "activeBranchId"=NULL;
+    UPDATE "EveConversation" SET state='bound';
+  `);
+});
 afterAll(async () => {
   await postgres.close();
 });
+
+const seedRootSuggestions = async () => {
+  await claimEveFollowup("owner", "root", "turn", "completion");
+  await finishEveFollowup("owner", chatId, "completion", [
+    "Next?",
+    "Why?",
+    "How?",
+  ]);
+};
 
 it("admits one generation across concurrent completion callbacks and replay", async () => {
   const claims = await Promise.all([
@@ -62,13 +78,13 @@ it("admits one generation across concurrent completion callbacks and replay", as
     await claimEveFollowup("owner", "root", "turn", "completion")
   ).toBeNull();
   expect(await getEveFollowup("owner", chatId, "completion")).toBeNull();
+  await finishEveFollowup("owner", chatId, "completion", ["Next?"]);
+  expect(await getEveFollowup("owner", branchId, "completion")).toEqual([
+    "Next?",
+  ]);
 });
 it("persists exact-turn output for reload and native branches, isolated by owner", async () => {
-  await finishEveFollowup("owner", chatId, "completion", [
-    "Next?",
-    "Why?",
-    "How?",
-  ]);
+  await seedRootSuggestions();
   expect(await getEveFollowup("owner", branchId, "completion")).toEqual([
     "Next?",
     "Why?",
@@ -94,6 +110,7 @@ it("persists exact-turn output for reload and native branches, isolated by owner
   ).toBeNull();
 });
 it("does not collide when another branch reuses a turn number", async () => {
+  await seedRootSuggestions();
   expect(
     await claimEveFollowup("owner", "branch", "turn", "branch-completion")
   ).toBe(chatId);
@@ -110,12 +127,7 @@ it("does not collide when another branch reuses a turn number", async () => {
   ]);
 });
 it("cleans only deleted-session suggestions when the logical chat survives", async () => {
-  await claimEveFollowup("owner", "root", "turn", "completion");
-  await finishEveFollowup("owner", chatId, "completion", [
-    "Next?",
-    "Why?",
-    "How?",
-  ]);
+  await seedRootSuggestions();
   await claimEveFollowup("owner", "branch", "turn", "branch-completion");
   await finishEveFollowup("owner", chatId, "branch-completion", [
     "Branch next?",
@@ -146,6 +158,7 @@ it("cleans only deleted-session suggestions when the logical chat survives", asy
   expect(afterLateFinish.rows).toEqual([]);
 });
 it("fences new claims and reads after deletion begins", async () => {
+  await seedRootSuggestions();
   await postgres.exec(
     `UPDATE "EveConversation" SET state = 'deleting' WHERE "chatId" = '${chatId}'`
   );

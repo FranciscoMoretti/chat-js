@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { wrapEveModel } from "@/lib/eve/model-ledger";
@@ -88,9 +88,22 @@ beforeAll(async () => {
     VALUES ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'owner', '00000000-0000-4000-8000-000000000001', 'Test', 'root', 'bound');
   `);
 }, 30_000);
+beforeEach(async () => {
+  await postgres.exec(`
+    DELETE FROM "EveUsage";
+    DELETE FROM "EveSubagentSession";
+    UPDATE "UserCredit" SET credits=100;
+  `);
+});
 afterAll(async () => {
   await postgres.close();
 });
+
+const settleRootAttempt = async (eventId: string) => {
+  const call = attempt(eventId);
+  await eveModelLedger.begin(call);
+  await eveModelLedger.finish(call, receipt);
+};
 
 it("requires an owned bound conversation before recording a model attempt", async () => {
   await expect(
@@ -99,6 +112,8 @@ it("requires an owned bound conversation before recording a model attempt", asyn
   await expect(
     eveModelLedger.begin(attempt("unbound", "missing"))
   ).rejects.toThrow("owned");
+  const rejected = await postgres.query('SELECT * FROM "EveUsage"');
+  expect(rejected.rows).toEqual([]);
 });
 
 it("writes before invoking the mock provider, rounds once, and ignores replayed model events", async () => {
@@ -154,6 +169,9 @@ it("writes before invoking the mock provider, rounds once, and ignores replayed 
 });
 
 it("settles each distinct descendant attempt against the root turn and reingests receipts once", async () => {
+  // The descendant pushes the root turn's total from $0.008 to $0.012.
+  await settleRootAttempt("root-1");
+  await settleRootAttempt("root-2");
   await registerEveSubagent("owner", "root", "child", "turn_1");
   await registerEveSubagent("owner", "child", "grandchild", "turn_7");
   const call = attempt("child-call", "grandchild", "turn_0");
@@ -186,6 +204,7 @@ it("settles each distinct descendant attempt against the root turn and reingests
 });
 
 it("keeps independent tool receipts billable alongside model receipts and replay", async () => {
+  await settleRootAttempt("model-before-tool");
   /* oxlint-disable no-await-in-loop -- Replay the same call after its first durable charge. */
   for (const _line of [0, 1]) {
     await ingestEveUsage("owner", "root", {
@@ -206,13 +225,19 @@ it("keeps independent tool receipts billable alongside model receipts and replay
   }
   /* oxlint-enable no-await-in-loop */
   const rows = await postgres.query(
-    'SELECT "costUsd" FROM "EveUsage" WHERE "eventId" = $1',
+    'SELECT "costUsd", "chargedCents" FROM "EveUsage" WHERE "eventId" = $1',
     ["eve-tool:root:paid-call"]
   );
-  expect(rows.rows).toEqual([{ costUsd: "0.020000000000" }]);
+  expect(rows.rows).toEqual([{ costUsd: "0.020000000000", chargedCents: 2 }]);
+  const balance = await postgres.query(
+    `SELECT credits FROM "UserCredit" WHERE "userId" = 'owner'`
+  );
+  expect(balance.rows).toEqual([{ credits: 97 }]);
 });
 
 it("preserves receipt evidence across enrichment and rejects conflicting replay", async () => {
+  // The first $0.004 receipt already paid the rounded cent for this turn.
+  await settleRootAttempt("prior-receipt");
   const call = attempt("immutable-receipt");
   const response = {
     id: "response-id",

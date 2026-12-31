@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 const postgres = new PGlite();
 vi.mock("./client", () => ({ getDb: () => drizzle(postgres) }));
@@ -34,6 +34,11 @@ beforeAll(async () => {
     VALUES ('${chat}','${conversation}','${chat}','owner','${conversation}','Fallback','session','bound');
   `);
 }, 30_000);
+beforeEach(async () => {
+  await postgres.exec(
+    `UPDATE "EveChat" SET title='Fallback', "titleStatus"=DEFAULT; UPDATE "EveConversation" SET state='bound'`
+  );
+});
 afterAll(async () => {
   await postgres.close();
 });
@@ -70,9 +75,7 @@ test("title enrichment is owner scoped, settles once, and preserves chat recency
   );
 });
 test("a manual rename wins against an in-flight title generation even when it matches the fallback", async () => {
-  await postgres.exec(
-    `UPDATE "EveChat" SET title='Fallback', "titleStatus"='manual'`
-  );
+  await postgres.exec(`UPDATE "EveChat" SET "titleStatus"='manual'`);
   expect(
     await replaceEveRootFallbackTitle(
       "owner",
@@ -86,9 +89,7 @@ test("a manual rename wins against an in-flight title generation even when it ma
   ).toBe(false);
 });
 test("retired conversations cannot start or finish title enrichment", async () => {
-  await postgres.exec(
-    `UPDATE "EveChat" SET title='Fallback', "titleStatus"='pending'; UPDATE "EveConversation" SET state='deleting'`
-  );
+  await postgres.exec(`UPDATE "EveConversation" SET state='deleting'`);
   expect(await isEveRootTitlePending("owner", conversation, "Fallback")).toBe(
     false
   );
@@ -106,9 +107,6 @@ test("retired conversations cannot start or finish title enrichment", async () =
 });
 
 test("without title enrichment, creation settles the fallback without changing recency", async () => {
-  await postgres.exec(
-    `UPDATE "EveChat" SET title='Fallback', "titleStatus"='pending'; UPDATE "EveConversation" SET state='bound'`
-  );
   const before = await postgres.query('SELECT "updatedAt" FROM "EveChat"');
   await runChatAfterCreate({
     ownerId: "other",

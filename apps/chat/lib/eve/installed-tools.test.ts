@@ -2,7 +2,7 @@ import type { DynamicContext } from "eve";
 import { defineDynamic } from "eve/tools";
 import type * as EveTools from "eve/tools";
 import { testDynamicContext } from "../../tests/helpers/eve-dynamic-context";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import type { eveImageContext } from "./image-context";
 import "@/agent/tools/installed";
@@ -45,6 +45,10 @@ vi.mock("../../integrations/tools/execution", () => ({ tools: definitions }));
 vi.mock("./turn-tools", () => ({
   filterEveTools: <Tools>(tools: Tools): Tools => tools,
 }));
+
+beforeEach(() => {
+  state.update.mockClear();
+});
 
 test("installed and custom definitions retain their native policies and concrete definitions", async () => {
   const result = await resolveInstalled(

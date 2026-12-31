@@ -113,7 +113,6 @@ it("keeps a real proxy dispatch unknown after response loss, with no second nati
   expect(mocks.eveRequest).toHaveBeenCalledTimes(1);
 });
 it("replays the exact successful proxy binding and rejects changed intent before native dispatch", async () => {
-  mocks.eveRequest.mockClear();
   mocks.eveRequest.mockResolvedValue(
     Response.json({ sessionId: "native", deliveryId: "native-delivery" })
   );
@@ -134,6 +133,7 @@ it("replays the exact successful proxy binding and rejects changed intent before
 });
 
 beforeEach(async () => {
+  mocks.eveRequest.mockReset();
   await postgres.exec('UPDATE "EveWorkspace" SET "activeOperationId" = NULL');
 });
 vi.mock("@/lib/eve/reconcile-workspace-turn", () => ({

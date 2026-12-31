@@ -6,7 +6,15 @@ import { z } from "zod";
 import { PGlite } from "@electric-sql/pglite";
 import type { SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
@@ -85,8 +93,17 @@ beforeAll(async () => {
     // oxlint-disable-next-line eslint/no-await-in-loop -- Apply ordered schema/history migrations and create each chat before its conversation foreign-key row; preview repair depends on the exact retained migration journal.
     await postgres.exec(migration);
   }
+}, DATABASE_SETUP_TIMEOUT_MS);
+beforeEach(async () => {
   await postgres.exec(
-    `insert into "user" (id, name, email) values ('alice', 'Alice', 'alice@example.test'), ('bob', 'Bob', 'bob@example.test')`
+    `delete from "EveFileReference";
+     delete from "EveStoredFile";
+     delete from "EveSearchText";
+     delete from "EveConversation";
+     delete from "EveWorkspace";
+     delete from "EveChat";
+     delete from "user";
+     insert into "user" (id, name, email) values ('alice', 'Alice', 'alice@example.test'), ('bob', 'Bob', 'bob@example.test')`
   );
   await postgres.query(
     `insert into "EveChat" (id, "ownerId", title) values ($1, 'alice', 'Weekend notes'), ($2, 'alice', 'Saffron cooking'), ($3, 'bob', 'Private saffron')`,
@@ -99,7 +116,22 @@ beforeAll(async () => {
     `insert into "EveConversation" ("workspaceId", id, "chatId", "ownerId", "firstMessage", "operationId", "sessionId", state) values ($2, $1::uuid, $2, 'alice', '', $1::uuid, $1::text, 'bound'), ($4, $3::uuid, $4, 'alice', '', $3::uuid, $3::text, 'bound'), ($6, $5::uuid, $6, 'bob', '', $5::uuid, $5::text, 'bound')`,
     [branch, chat, titleBranch, titleChat, otherBranch, otherChat]
   );
-}, DATABASE_SETUP_TIMEOUT_MS);
+  await indexEveSearchText(
+    { ownerId: "alice", branchId: branch, sessionId: branch },
+    [
+      { key: "user", text: "Try saffron in the rice." },
+      {
+        key: "assistant",
+        text: "Toast the saffron gently before adding broth.",
+      },
+    ]
+  );
+  await indexEveSearchText(
+    { ownerId: "bob", branchId: otherBranch, sessionId: otherBranch },
+    [{ key: "secret", text: "saffron private recipe" }]
+  );
+});
+
 it("maintenance pages across owners and skips unbound rows without duplicates", async ({
   onTestFinished,
 }) => {
@@ -178,21 +210,7 @@ it("rejects malformed database rows before returning search results or cursors",
 it("finds message-only matches, boosts titles, highlights excerpts and deduplicates chats", async () => {
   await indexEveSearchText(
     { ownerId: "alice", branchId: branch, sessionId: branch },
-    [
-      { key: "user", text: "Try saffron in the rice." },
-      {
-        key: "assistant",
-        text: "Toast the saffron gently before adding broth.",
-      },
-    ]
-  );
-  await indexEveSearchText(
-    { ownerId: "alice", branchId: branch, sessionId: branch },
     [{ key: "user", text: "Try saffron in the rice." }]
-  );
-  await indexEveSearchText(
-    { ownerId: "bob", branchId: otherBranch, sessionId: otherBranch },
-    [{ key: "secret", text: "saffron private recipe" }]
   );
   const result = await searchEveConversations("alice", { search: "saffron" });
   expect(result.items.map((item) => item.id)).toEqual([titleChat, chat]);
@@ -295,11 +313,8 @@ it("routes title matches to the active bound branch and falls back when it retir
   }
 });
 
-it("keeps the title boost while selecting the branch and excerpt with matching text", async () => {
-  const matchingBranch = "00000000-0000-4000-8000-000000000007";
-  await postgres.exec(
-    'insert into "EveWorkspace" (id,"ownerId") select id,"ownerId" from "EveChat" on conflict do nothing'
-  );
+const matchingBranch = "00000000-0000-4000-8000-000000000007";
+const seedTitleMatch = async () => {
   await postgres.query(
     `insert into "EveConversation" ("workspaceId", id, "chatId", "ownerId", "firstMessage", "operationId", "sessionId", state)
      values ($2, $1::uuid, $2, 'alice', '', $1::uuid, $1::text, 'bound')`,
@@ -309,6 +324,10 @@ it("keeps the title boost while selecting the branch and excerpt with matching t
     { ownerId: "alice", branchId: matchingBranch, sessionId: matchingBranch },
     [{ key: "matching", text: "Saffron cooking with rice." }]
   );
+};
+
+it("keeps the title boost while selecting the branch and excerpt with matching text", async () => {
+  await seedTitleMatch();
   const result = await searchEveConversations("alice", { search: "saff" });
   expect(result.items[0]).toMatchObject({
     branchId: matchingBranch,
@@ -326,6 +345,7 @@ it.each([
 ])(
   "preserves full matches and query syntax when highlighting %s",
   async (search, excerpt) => {
+    await seedTitleMatch();
     const result = await searchEveConversations("alice", { search });
     expect(result.items.some((item) => item.excerpt.includes(excerpt))).toBe(
       true

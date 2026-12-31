@@ -7,6 +7,7 @@ import type { ElectronApplication, Page } from "playwright";
 import { expect } from "playwright/test";
 import postgres from "postgres";
 import { z } from "zod";
+import { verifyBoardNavigation } from "../../../../apps/site/tests/board-journey.mts";
 
 const origin = process.argv.at(-1);
 assert.ok(origin !== undefined && new URL(origin).hostname === "127.0.0.1");
@@ -167,6 +168,7 @@ const verifyNotifications = async (
     class Alert extends EventTarget {
       static permission = "granted";
       static requestPermission() {
+        document.documentElement.dataset.permissionRequested = "true";
         return this.permission;
       }
       constructor(title: string) {
@@ -185,18 +187,22 @@ const verifyNotifications = async (
     }
     Object.defineProperty(window, "Notification", { value: Alert });
   });
-  await page.goto(`${origin}/settings`);
-  // The server renders an enabled button before React attaches its click handler.
   const enable = page.getByRole("button", { name: "Enable notifications" });
-  await expect
-    .poll(
-      async () => await enable.evaluate((button) => typeof button.onclick),
-      {
-        timeout,
-      }
-    )
-    .toBe("function");
+  await verifyBoardNavigation(page, async () => {
+    await page.goto(`${origin}/settings`);
+    // The button can be visible even when its client script failed to load.
+    await expect
+      .poll(
+        async () => await enable.evaluate((button) => typeof button.onclick),
+        { timeout }
+      )
+      .toBe("function");
+  });
   await enable.click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-permission-requested",
+    "true"
+  );
   await page.getByRole("button", { name: "Disable notifications" }).waitFor();
   const events = page.waitForResponse(
     (response) => response.url() === `${origin}/api/workspace/board/events`

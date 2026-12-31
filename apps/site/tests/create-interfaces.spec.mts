@@ -1119,6 +1119,14 @@ test("Factory template edits survive sharing and configure the generated worker"
   await expect(reasoning).toHaveValue("low");
   await expect(memory).toBeChecked();
   await model.fill("invalid model ID");
+  // Committing the Board link must not replace the editor under the cursor.
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("ui") === "board" &&
+      url.searchParams.get("tab") === "agent"
+  );
+  await expect(model).toBeFocused();
+  await expect(model).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: /^Selected ·/u }).click();
   await expect(model).toHaveCount(0);
   await getCode.click();
@@ -1127,7 +1135,11 @@ test("Factory template edits survive sharing and configure the generated worker"
   ).toBeDisabled();
   await page.getByRole("button", { name: "Edit model", exact: true }).click();
   await expect(model).toBeFocused();
+  await expect(model).toHaveValue("invalid model ID");
   await expect(model).toHaveAttribute("aria-invalid", "true");
+  await uiVerify.snapshot(
+    "Board agent with an invalid model after switching apps"
+  );
 
   await expect(page.getByRole("switch", { name: "Factory agent" })).toHaveCount(
     0
