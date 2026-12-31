@@ -186,7 +186,17 @@ const verifyNotifications = async (
     Object.defineProperty(window, "Notification", { value: Alert });
   });
   await page.goto(`${origin}/settings`);
-  await page.getByRole("button", { name: "Enable notifications" }).click();
+  // The server renders an enabled button before React attaches its click handler.
+  const enable = page.getByRole("button", { name: "Enable notifications" });
+  await expect
+    .poll(
+      async () => await enable.evaluate((button) => typeof button.onclick),
+      {
+        timeout,
+      }
+    )
+    .toBe("function");
+  await enable.click();
   await page.getByRole("button", { name: "Disable notifications" }).waitFor();
   const events = page.waitForResponse(
     (response) => response.url() === `${origin}/api/workspace/board/events`
