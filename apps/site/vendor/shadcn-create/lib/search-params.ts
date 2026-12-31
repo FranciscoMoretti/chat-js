@@ -283,7 +283,12 @@ export function useDesignSystemSearchParams(options: Options = {}) {
   })
 
   const params = React.useMemo(
-    () => resolvePresetParams(rawParams, searchParams),
+    () => {
+      // Both the host and iframe navigate on scene changes. An optimistic
+      // query replay can otherwise reopen the previous thread or drop a draft.
+      const item = searchParams.get("item") ?? designSystemSearchParams.item.defaultValue
+      return resolvePresetParams({ ...rawParams, item }, searchParams)
+    },
     [rawParams, searchParams]
   )
 

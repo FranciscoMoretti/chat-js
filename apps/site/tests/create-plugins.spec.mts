@@ -277,6 +277,40 @@ test("Image Gallery opens a sample Library and returns to the previous scene", a
   await expect(libraryScene).toHaveCount(0);
   await expect(library).toBeHidden();
   await expect(draft).toHaveValue("Keep this draft");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("item") === "preview"
+  );
+
+  // Visiting Board without choosing a scene should preserve Chat's return tab.
+  await toggle.check();
+  await expect(libraryScene).toHaveAttribute("aria-selected", "false");
+  await libraryScene.click();
+  await expect(library).toBeVisible();
+  await page.getByRole("tab", { name: "Interface", exact: true }).click();
+  const picker = page.getByRole("radiogroup", { name: "Web interface" });
+  await picker.getByText("Board", { exact: true }).click();
+  await expect(
+    preview.getByRole("button", { name: "Search Board", exact: true })
+  ).toBeVisible();
+  await picker.getByText("Chat", { exact: true }).click();
+  await expect(library).toBeVisible();
+  await page
+    .getByRole("tab", { name: "Features", exact: true })
+    .first()
+    .click();
+  await toggle.uncheck();
+  await expect(libraryScene).toHaveCount(0);
+  await expect(
+    scenes.getByRole("tab", { name: "New chat", exact: true })
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    preview.getByRole("heading", {
+      name: "How can I help you today?",
+      exact: true,
+    })
+  ).toBeVisible();
+  await expect(draft).toBeVisible();
+  await uiVerify.snapshot("New chat after leaving the Library through Board");
 });
 
 test("sample Library preview on mobile", async ({
