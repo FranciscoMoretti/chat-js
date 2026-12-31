@@ -1,30 +1,23 @@
-import { Schema } from "@world-postgres-test/dist/drizzle/index.js";
+import { createClient } from "@world-postgres-test/dist/drizzle/index.js";
 import { createStreamer } from "@world-postgres-test/dist/streamer.js";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 
 import { Pool } from "pg";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 
 import { env } from "../lib/env";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 assertEveTestDatabase(env.DATABASE_URL);
 const pool = new Pool({ connectionString: env.DATABASE_URL, max: 3 });
-const queries: string[] = [];
-const database = drizzle(pool, {
-  logger: {
-    logQuery(query): void {
-      queries.push(query);
-    },
-  },
-  schema: Schema,
-});
-const streamer = createStreamer(pool, database);
+// Use the provider's Drizzle client even when the app has a separate install.
+const streamer = createStreamer(pool, createClient(pool));
 const runId = `resume-fixture-${crypto.randomUUID()}`;
 afterAll(async () => {
   await streamer.close();
-  await database.delete(Schema.streams).where(eq(Schema.streams.runId, runId));
+  await pool.query(
+    "DELETE FROM workflow.workflow_stream_chunks WHERE run_id = $1",
+    [runId]
+  );
   await pool.end();
 });
 const encoder = new TextEncoder();
@@ -45,6 +38,11 @@ const fixture = async (
   return name;
 };
 
+// pg accepts both raw SQL and prepared query objects. The spy infers only
+// the last overload of Pool.query.
+const queryText = (query: string | { text: string }) =>
+  typeof query === "string" ? query : query.text;
+
 const read = async (name: string, index: number) => {
   const stream = await streamer.streams.get(runId, name, index);
   const result: string[] = [];
@@ -60,9 +58,12 @@ test("resume excludes consumed payloads in SQL, including an at-tail read", asyn
     "y".repeat(100_000),
     "suffix",
   ]);
-  queries.length = 0;
+  const querySpy = vi.spyOn(pool, "query");
   expect(await read(name, 2)).toEqual(["suffix"]);
-  const selected = queries.filter((query) => query.startsWith("select"));
+  const selected = querySpy.mock.calls
+    .map(([query]) => queryText(query))
+    .filter((query) => query.startsWith("select"));
+  querySpy.mockRestore();
   const payloadReads = selected.filter(
     (query) => query.includes('"data"') && query.includes("order by")
   );

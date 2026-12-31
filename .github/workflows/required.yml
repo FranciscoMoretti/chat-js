@@ -101,7 +101,7 @@ jobs:
             const unaffected = !merge && results.playwright?.outputs?.affected === "false";
             for (const name of ["Playwright", "Playwright fixtures"]) check(name, unaffected);
             for (const suite of ["packed-install", "registry", "ui-sdk"]) check(`CLI Scaffold Fast (${suite})`);
-            for (const suite of merge ? ["all"] : ["worker", "agents", "workspace"]) check(`Installed Board (${suite})`);
+            for (const suite of merge ? ["all"] : ["worker", "agents", "workspace", "shared"]) check(`Installed Board (${suite})`);
             if (merge) {
               for (const app of ["chat", "create", "docs", "registry"]) check(`uiverify-${app}`);
               check("Board plugin lifecycle");

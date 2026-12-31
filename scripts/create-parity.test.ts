@@ -920,7 +920,7 @@ test("an existing agent is a web application choice shared by Create, CLI and re
     eve: ["extension/board"],
   });
   const chatWeb = resolveInstallationSelection(
-    { app, plugins: [], gateway: "openai-compatible" },
+    { app, plugins: [], tools: [], gateway: "openai-compatible" },
     catalog
   );
   expect(chatWeb.infrastructure.appGateway).toBe(false);
@@ -928,8 +928,10 @@ test("an existing agent is a web application choice shared by Create, CLI and re
     setupRequirements(chatWeb).flatMap((entry) => entry.variables)
   ).not.toContain("OPENAI_COMPATIBLE_API_KEY");
   expect(
-    resolveInstallationSelection({ app, plugins: ["ai-titles"] }, catalog)
-      .infrastructure.appGateway
+    resolveInstallationSelection(
+      { app, plugins: ["ai-titles"], tools: [] },
+      catalog
+    ).infrastructure.appGateway
   ).toBe(true);
   expect(cli.app).toEqual(selected.app);
   expect(selected.app).toEqual({ kind: "chat", connectAgent: true });
