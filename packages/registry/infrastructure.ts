@@ -1,3 +1,4 @@
+import type { PluginDefinition } from "./metadata";
 import { channelNeedsRedis } from "./project-channels";
 import { z } from "zod";
 import { applications } from "./applications";
@@ -101,21 +102,63 @@ const validateServices = (
   return { issues, canChooseWorkflows };
 };
 
-export const resolveInfrastructure = (selection: {
-  readonly app?: z.infer<typeof appSelectionSchema>;
-  readonly hosting?: ProjectHosting;
-  readonly storage?: { readonly source: string };
-  readonly channels?: readonly string[];
-}) => {
+export type AppPlugins = readonly Pick<PluginDefinition, "requiresGateway">[];
+const workerServices = (
+  app: App,
+  plugins: AppPlugins,
+  selectableWorkflows: boolean,
+  selfHosted: boolean,
+  hosting?: ProjectHosting,
+  channels?: readonly string[]
+) => {
+  if (app.kind !== "none" && app.connectAgent) {
+    const board = app.kind === "board";
+    return {
+      channelOnly: board,
+      appGateway: plugins.some((plugin) => plugin.requiresGateway === true),
+      appSecrets: board
+        ? ["AUTH_SECRET", "BOARD_SECRET", "BOARD_WORKER_SECRET"]
+        : ["AUTH_SECRET", "EVE_GATEWAY_SECRET"],
+      workflows: "external",
+      redis: false,
+    } as const;
+  }
+  const localWorkflows = selectableWorkflows
+    ? (hosting?.workflows ?? "local")
+    : "postgres";
+  const workflows = selfHosted ? localWorkflows : "vercel";
+  return {
+    channelOnly: false,
+    appGateway: applications[app.kind].web,
+    appSecrets: ["AUTH_SECRET", "EVE_GATEWAY_SECRET"],
+    workflows,
+    redis: channelNeedsRedis(channels),
+  } as const;
+};
+
+export const resolveInfrastructure = (
+  selection: {
+    readonly app?: z.infer<typeof appSelectionSchema>;
+    readonly hosting?: ProjectHosting;
+    readonly storage?: { readonly source: string };
+    readonly channels?: readonly string[];
+  },
+  plugins: AppPlugins = []
+) => {
   const app = selection.app ?? { kind: "chat" };
   const services = servicesFor(app);
   const { hosting } = selection;
   const target = hosting?.target ?? "vercel";
   const selfHosted = target === "self-hosted";
-  const localWorkflows = services.selectableWorkflows
-    ? (hosting?.workflows ?? "local")
-    : "postgres";
-  const workflows = selfHosted ? localWorkflows : "vercel";
+  const worker = workerServices(
+    app,
+    plugins,
+    services.selectableWorkflows,
+    selfHosted,
+    hosting,
+    selection.channels
+  );
+  const { workflows } = worker;
   const needsDatabase = services.database || workflows === "postgres";
   const provider = fileStorage(selection.storage?.source, selfHosted);
   const storage = services.files && !services.managed ? provider : undefined;
@@ -129,8 +172,8 @@ export const resolveInfrastructure = (selection: {
   return {
     app,
     target,
+    ...worker,
     selfHosted,
-    workflows,
     canChooseWorkflows,
     backend: "backend" in app ? app.backend : undefined,
     includedStorage: services.managed?.storageLabel,
@@ -151,7 +194,6 @@ export const resolveInfrastructure = (selection: {
     issues,
     database: needsDatabase ? (hosting?.database ?? "postgres") : undefined,
     sandbox: services.sandbox,
-    redis: channelNeedsRedis(selection.channels),
     web: applications[app.kind].web,
   } as const;
 };

@@ -14,7 +14,8 @@ export const pluginSlots = (plugin: PluginDefinition) =>
 
 // Create, planning and sync must reject the same target set, before any source is installed.
 export const validatePluginContributions = (
-  plugins: readonly PluginDefinition[]
+  plugins: readonly PluginDefinition[],
+  app?: { kind: string; connectAgent?: boolean }
 ) => {
   const byFile = new Map<string, PluginDefinition[]>();
   const owners = new Map<string, string>();
@@ -51,6 +52,15 @@ export const validatePluginContributions = (
       );
     }
     for (const { file, exclusive } of pluginRoutes(plugin)) {
+      if (
+        app?.kind === "board" &&
+        app.connectAgent === true &&
+        file === "board/agent-runtime.ts"
+      ) {
+        throw new Error(
+          `${plugin.id} needs Board’s own worker for named agents. Create an agent in Board or remove this plugin.`
+        );
+      }
       const contributors = byFile.get(file) ?? [];
       contributors.push(plugin);
       byFile.set(file, contributors);

@@ -322,11 +322,11 @@ const advanceEveUsageCursor = async (
 };
 
 /**
- * Serialize managed fallback sweeps across deployments, without locking credit debits.
+ * Serialize fallback sweeps across deployments, without locking credit debits.
  * @param {string} ownerId - Registered owner whose dedicated reconciliation lock fences the sweep.
  * @param {(sweepDue: boolean, unpricedSessions: Readonly<ReadonlySet<string>>) => Promise<void>} reconcile - Recovery callback receiving sweep eligibility and the current unpriced session identities.
  */
-const withManagedUsageReconciliation = async (
+const withUsageReconciliation = async (
   ownerId: string,
   reconcile: (
     sweepDue: boolean,
@@ -401,5 +401,5 @@ export {
   advanceEveUsageCursor,
   getEveUsageCursor,
   recordEveUsage,
-  withManagedUsageReconciliation,
+  withUsageReconciliation,
 };

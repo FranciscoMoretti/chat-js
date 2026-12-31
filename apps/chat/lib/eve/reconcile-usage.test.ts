@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { SessionStreamEvent } from "eve/client";
 import { reconcileEveOwnerUsage } from "./reconcile-usage";
-import type { withManagedUsageReconciliation } from "@/lib/db/eve-billing";
+import type { withUsageReconciliation } from "@/lib/db/eve-billing";
 
 const mocks = vi.hoisted(() => ({
   advanceChild: vi.fn(),
@@ -12,13 +12,11 @@ const mocks = vi.hoisted(() => ({
   cursor: vi.fn(),
   env: {
     EVE_INTERNAL_ORIGIN: "http://worker.local",
-    VERCEL: "",
-    VERCEL_ENV: "preview",
   },
   events: new Map<string, SessionStreamEvent[]>(),
   ingest: vi.fn(),
-  managed: vi.fn<typeof withManagedUsageReconciliation>(),
-  positions: vi.fn(),
+  sweep: vi.fn<typeof withUsageReconciliation>(),
+  advance: vi.fn(),
   read: vi.fn<(sessionId: string) => Promise<void>>(),
   recover: vi.fn(),
   retire: vi.fn(),
@@ -41,19 +39,15 @@ vi.mock("../db/eve-usage-bindings", () => ({
   listEveUsageBindings: mocks.bindings,
 }));
 vi.mock("../db/eve-billing", () => ({
-  advanceEveUsageCursor: vi.fn(),
+  advanceEveUsageCursor: mocks.advance,
   getEveUsageCursor: mocks.cursor,
-  withManagedUsageReconciliation: mocks.managed,
+  withUsageReconciliation: mocks.sweep,
 }));
 vi.mock("@/lib/eve/connection-env", () => ({ getEveEnv: () => mocks.env }));
-vi.mock("../env", () => ({
-  env: mocks.env,
-}));
-vi.mock("./stream-positions", () => ({
-  getEveStreamPositions: mocks.positions,
-}));
 vi.mock("./readiness", () => ({ assertAgentConfigured: vi.fn() }));
-vi.mock("./activity", () => ({ ingestEveActivity: vi.fn() }));
+vi.mock("../db/owned-chats", () => ({
+  recordEveConversationActivity: vi.fn(),
+}));
 vi.mock("./usage", () => ({ ingestEveUsage: mocks.ingest }));
 vi.mock("eve/client", () => ({
   Client: class {
@@ -61,13 +55,13 @@ vi.mock("eve/client", () => ({
       attach: (sessionId: string) => {
         const state = { streamIndex: 0 };
         return {
+          id: sessionId,
           state,
           async *stream(options: {
             readonly startIndex: number;
           }): AsyncGenerator<SessionStreamEvent, void> {
             mocks.streamOptions(options);
             await mocks.read(sessionId);
-            state.streamIndex = options.startIndex;
             for (const event of mocks.events.get(sessionId) ?? []) {
               if (event.meta.position.line < options.startIndex) {
                 continue;
@@ -86,15 +80,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.events.clear();
   mocks.ingest.mockResolvedValue(true);
-  mocks.env.VERCEL = "";
   mocks.children.mockResolvedValue([]);
   mocks.cursor.mockResolvedValue(0);
-  mocks.positions.mockResolvedValue(new Map());
+  mocks.sweep.mockImplementation(async (_owner, reconcile) => {
+    await reconcile(true, new Set());
+  });
   mocks.bindings.mockResolvedValue(
     Array.from({ length: 8 }, (_value, index) => ({
       sessionId: String(index),
       state: "bound",
-      usageStreamIndex: 0,
     }))
   );
 });
@@ -146,62 +140,93 @@ it("stops scheduling on failure and waits for in-flight billing reads", async ()
   expect(mocks.read).toHaveBeenCalledTimes(4);
 });
 
-it("rejects uncertain ownership bindings before reading any stream", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "owned", state: "bound" },
-    { id: "old-branch", sessionId: null, state: "uncertain" },
-  ]);
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
-    context: {
-      stage: "unresolved_binding",
-      branchId: "old-branch",
-      state: "uncertain",
-    },
-  });
-  expect(mocks.read).not.toHaveBeenCalled();
-  expect(mocks.positions).not.toHaveBeenCalled();
+it.each([true, false])(
+  "rejects uncertain ownership before reading streams (sweep due: %s)",
+  async (due) => {
+    mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
+      await reconcile(due, new Set());
+    });
+    mocks.bindings.mockResolvedValue([
+      { sessionId: "owned", state: "bound" },
+      { id: "old-branch", sessionId: null, state: "uncertain" },
+    ]);
+    await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+      context: {
+        stage: "unresolved_binding",
+        branchId: "old-branch",
+        state: "uncertain",
+      },
+    });
+    expect(mocks.read).not.toHaveBeenCalled();
+  }
+);
+
+const usageEvent = (line: number, index = 0): SessionStreamEvent => ({
+  type: "model.settled",
+  data: { runId: "run", outcome: "failed" },
+  scope: { turnId: "turn_0" },
+  meta: {
+    at: "2026-09-28T00:00:00Z",
+    position: { line, index },
+    endOfLine: true,
+  },
 });
 
-it("skips only streams whose exact position matches the durable billing cursor", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "settled", state: "bound", usageStreamIndex: 10 },
-    { sessionId: "appended", state: "bound", usageStreamIndex: 10 },
-    { sessionId: "missing", state: "bound", usageStreamIndex: 0 },
-  ]);
-  mocks.positions.mockResolvedValue(
-    new Map([
-      ["settled", 10],
-      ["appended", 11],
-    ])
-  );
+it("rejects silent cancellation before advancing a partially read stream", async () => {
+  const controller = new AbortController();
+  const timeout = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockReturnValueOnce(controller.signal);
+  try {
+    mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
+    mocks.events.set("root", [usageEvent(0)]);
+    mocks.ingest.mockImplementationOnce(() => {
+      controller.abort(new Error("usage read timed out"));
+      return true;
+    });
+    await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
+      "usage read timed out"
+    );
+    expect(mocks.advance).not.toHaveBeenCalled();
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+it("skips every event on the overlap line and bills new events once", async () => {
+  mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
+  mocks.cursor.mockResolvedValue(10);
+  const appended = usageEvent(10);
+  mocks.events.set("root", [usageEvent(9), usageEvent(9, 1), appended]);
   await reconcileEveOwnerUsage("owner");
-  expect(
-    mocks.read.mock.calls.map(([id]: Readonly<[sessionId: string]>) => id)
-  ).toEqual(["appended", "missing"]);
+  expect(mocks.ingest).toHaveBeenCalledExactlyOnceWith(
+    "owner",
+    "root",
+    appended
+  );
+  expect(mocks.advance).toHaveBeenCalledExactlyOnceWith("owner", "root", 11);
 });
 
-it("refuses a stream shorter than its durable billing cursor", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "rewound", state: "bound", usageStreamIndex: 10 },
-  ]);
-  mocks.positions.mockResolvedValue(new Map([["rewound", 9]]));
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
-    "shorter than its durable billing cursor"
-  );
-  expect(mocks.read).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  "rejects shortened root streams (replaying: %s)",
+  async (replay) => {
+    mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
+    mocks.cursor.mockResolvedValue(10);
+    mocks.events.set("root", [usageEvent(8)]);
+    mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
+      await reconcile(true, new Set(replay ? ["root"] : []));
+    });
+    await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+      context: { stage: "stream_rewound", sessionId: "root", cursor: 10 },
+    });
+    expect(mocks.advance).not.toHaveBeenCalled();
+  }
+);
 
-it("fails closed when authoritative stream positions cannot be read", async () => {
-  mocks.positions.mockRejectedValue(new Error("world unavailable"));
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
-    "world unavailable"
-  );
-  expect(mocks.read).not.toHaveBeenCalled();
-});
 it("finishes interrupted commands before selecting usage streams", async () => {
   mocks.recover.mockImplementation(() => {
     mocks.bindings.mockResolvedValue([
-      { sessionId: "recovered", state: "bound", usageStreamIndex: 0 },
+      { sessionId: "recovered", state: "bound" },
     ]);
   });
   await reconcileEveOwnerUsage("owner");
@@ -215,52 +240,49 @@ it("does not admit new work when recovery remains unavailable", async () => {
   );
   expect(mocks.bindings).not.toHaveBeenCalled();
 });
-it("resumes managed reads at the persisted billing cursor without following live work", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "session", state: "bound", usageStreamIndex: 17 },
-  ]);
+it("resumes reads at the persisted billing cursor without following live work", async () => {
+  mocks.bindings.mockResolvedValue([{ sessionId: "session", state: "bound" }]);
   mocks.cursor.mockResolvedValue(17);
+  mocks.events.set("session", [usageEvent(16)]);
   await reconcileEveOwnerUsage("owner");
   expect(mocks.streamOptions).toHaveBeenCalledWith(
-    expect.objectContaining({ follow: false, startIndex: 17 })
+    expect.objectContaining({ follow: false, startIndex: 16 })
   );
 });
 
-it("reconciles only the target during a managed owner cooldown, then sweeps when due", async () => {
-  mocks.env.VERCEL = "1";
-  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+it("reconciles only the target during a owner cooldown, then sweeps when due", async () => {
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
     await reconcile(false, new Set());
   });
   await reconcileEveOwnerUsage("owner", "target");
   expect(mocks.read.mock.calls).toEqual([["target"]]);
-  expect(mocks.bindings).not.toHaveBeenCalled();
+  expect(mocks.bindings).toHaveBeenCalledWith("owner", false);
   mocks.read.mockClear();
-  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
     await reconcile(true, new Set());
   });
   await reconcileEveOwnerUsage("owner", "target");
   expect(mocks.read).toHaveBeenCalledTimes(8);
 });
 
-it("does not bypass managed reconciliation failures", async () => {
-  mocks.env.VERCEL = "1";
-  mocks.managed.mockRejectedValue(new Error("Unpriced usage"));
+it("does not bypass reconciliation failures", async () => {
+  mocks.sweep.mockRejectedValue(new Error("Unpriced usage"));
   await expect(reconcileEveOwnerUsage("owner", "target")).rejects.toThrow(
     "Unpriced usage"
   );
 });
-it("rate-limits unpriced history, then replays it when the managed sweep is due", async () => {
-  mocks.env.VERCEL = "1";
+it("rate-limits unpriced history, then replays it when the sweep is due", async () => {
   mocks.bindings.mockResolvedValue([
-    { sessionId: "failed-attempt", state: "bound", usageStreamIndex: 20 },
+    { sessionId: "failed-attempt", state: "bound" },
   ]);
   mocks.cursor.mockResolvedValue(20);
-  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+  mocks.events.set("failed-attempt", [usageEvent(19)]);
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
     await reconcile(false, new Set(["failed-attempt"]));
   });
   await reconcileEveOwnerUsage("owner", "failed-attempt");
   expect(mocks.read).not.toHaveBeenCalled();
-  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
     await reconcile(true, new Set(["failed-attempt"]));
   });
   await reconcileEveOwnerUsage("owner", "failed-attempt");
@@ -270,16 +292,9 @@ it("rate-limits unpriced history, then replays it when the managed sweep is due"
 });
 
 it("reconciles child tails even when the root cursor is unchanged and preserves original event identity", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "root", state: "bound", usageStreamIndex: 20 },
-  ]);
+  mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
   mocks.cursor.mockResolvedValue(20);
-  mocks.positions.mockResolvedValue(
-    new Map([
-      ["root", 20],
-      ["child", 3],
-    ])
-  );
+  mocks.events.set("root", [usageEvent(19)]);
   mocks.children.mockResolvedValue([
     {
       rootSessionId: "root",
@@ -288,30 +303,24 @@ it("reconciles child tails even when the root cursor is unchanged and preserves 
       usageStreamIndex: 2,
     },
   ]);
-  const event: SessionStreamEvent = {
-    type: "model.settled",
-    data: { runId: "run", outcome: "failed" },
-    scope: { turnId: "turn_0" },
-    meta: {
-      at: "2026-09-28T00:00:00Z",
-      position: { line: 2, index: 0 },
-      endOfLine: true,
-    },
-  };
-  mocks.events.set("child", [event]);
+  const event = usageEvent(2);
+  mocks.events.set("child", [usageEvent(1), event]);
   await reconcileEveOwnerUsage("owner");
   expect(mocks.read.mock.calls).toEqual([["root"], ["child"]]);
-  expect(mocks.ingest).toHaveBeenCalledWith("owner", "child", event, {
-    sessionId: "root",
-    turnId: "turn_4",
-  });
+  expect(mocks.ingest).toHaveBeenCalledExactlyOnceWith(
+    "owner",
+    "child",
+    event,
+    {
+      sessionId: "root",
+      turnId: "turn_4",
+    }
+  );
   expect(mocks.advanceChild).toHaveBeenCalledWith("owner", "child", 3);
 });
 
 it("admits work without advancing child progress when a completed child charge remains unknown", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "root", state: "bound", usageStreamIndex: 0 },
-  ]);
+  mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
   mocks.children.mockResolvedValue([
     {
       rootSessionId: "root",
@@ -347,9 +356,7 @@ it("admits work without advancing child progress when a completed child charge r
   expect(mocks.advanceChild).not.toHaveBeenCalled();
 });
 it("settles newly discovered descendants before admitting the next turn", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "root", state: "bound", usageStreamIndex: 0 },
-  ]);
+  mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
   mocks.children.mockResolvedValue([
     {
       rootSessionId: "root",
@@ -384,66 +391,46 @@ it("settles newly discovered descendants before admitting the next turn", async 
   await reconcileEveOwnerUsage("owner");
   expect(mocks.read.mock.calls).toEqual([["root"], ["child"], ["grandchild"]]);
 });
-it("skips settled research history with one owner-wide child lookup", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "root", state: "bound", usageStreamIndex: 20 },
-    { sessionId: "other", state: "bound", usageStreamIndex: 5 },
-  ]);
+it("rejects a child with no owned root before reading streams", async () => {
   mocks.children.mockResolvedValue([
-    {
-      rootSessionId: "root",
-      rootTurnId: "turn",
-      sessionId: "child",
-      usageStreamIndex: 3,
-    },
+    { rootSessionId: null, sessionId: "orphan" },
   ]);
-  mocks.positions.mockResolvedValue(
-    new Map([
-      ["root", 20],
-      ["other", 5],
-      ["child", 3],
-    ])
-  );
-  await reconcileEveOwnerUsage("owner");
-  expect(mocks.children).toHaveBeenCalledExactlyOnceWith("owner");
-  expect(mocks.positions).toHaveBeenCalledExactlyOnceWith([
-    "root",
-    "other",
-    "child",
-  ]);
+  await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+    context: { stage: "missing_root", sessionId: "orphan" },
+  });
   expect(mocks.read).not.toHaveBeenCalled();
 });
 
-it("rejects a rewound child even when its parent is settled", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "root", state: "bound", usageStreamIndex: 20 },
-  ]);
-  mocks.children.mockResolvedValue([
-    {
-      rootSessionId: "root",
-      rootTurnId: "turn",
-      sessionId: "child",
-      usageStreamIndex: 3,
-    },
-  ]);
-  mocks.positions.mockResolvedValue(
-    new Map([
-      ["root", 20],
-      ["child", 2],
-    ])
-  );
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
-    "child stream is shorter"
-  );
-  expect(mocks.read).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  "rejects shortened child streams (replaying: %s)",
+  async (replay) => {
+    mocks.bindings.mockResolvedValue([{ sessionId: "root", state: "bound" }]);
+    mocks.children.mockResolvedValue([
+      {
+        rootSessionId: "root",
+        rootTurnId: "turn",
+        sessionId: "child",
+        usageStreamIndex: 3,
+      },
+    ]);
+    mocks.events.set("child", [usageEvent(1)]);
+    mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
+      await reconcile(true, new Set(replay ? ["root"] : []));
+    });
+    await expect(reconcileEveOwnerUsage("owner")).rejects.toMatchObject({
+      context: { stage: "child_stream_rewound", sessionId: "child", cursor: 3 },
+    });
+    expect(mocks.advanceChild).not.toHaveBeenCalled();
+    expect(mocks.advance).not.toHaveBeenCalled();
+  }
+);
 
 it.each([false, true])(
   "admits unrelated work without rereading deletion history (retirement receipt exists: %s)",
   async (alreadyRetired) => {
     mocks.bindings.mockResolvedValue([
-      { sessionId: "deleting", state: "deleting", usageStreamIndex: 20 },
-      { sessionId: "active", state: "bound", usageStreamIndex: 0 },
+      { sessionId: "deleting", state: "deleting" },
+      { sessionId: "active", state: "bound" },
     ]);
     mocks.children.mockResolvedValueOnce([
       {
@@ -452,7 +439,6 @@ it.each([false, true])(
         usageStreamIndex: 3,
       },
     ]);
-    mocks.positions.mockResolvedValue(new Map([["active", 1]]));
     mocks.retire.mockImplementation(
       async (ids: readonly string[], settle: (id: string) => Promise<void>) => {
         if (!alreadyRetired) {
@@ -473,40 +459,43 @@ it.each([false, true])(
         "deleting"
       );
     }
-    expect(mocks.positions.mock.calls).toEqual([[["active"]], [[]]]);
     expect(mocks.read.mock.calls).toEqual([["active"]]);
   }
 );
 
-it("keeps new work fenced if deletion usage cannot be settled", async () => {
-  mocks.bindings.mockResolvedValue([
-    { sessionId: "deleting", state: "deleting", usageStreamIndex: 20 },
-  ]);
-  mocks.retire.mockRejectedValue(
-    new Error("Deletion usage remains unresolved")
-  );
-  await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
-    "Deletion usage remains unresolved"
-  );
-  expect(mocks.positions).not.toHaveBeenCalled();
-  expect(mocks.read).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  "keeps work fenced if deletion usage cannot settle (sweep due: %s)",
+  async (due) => {
+    mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
+      await reconcile(due, new Set());
+    });
+    mocks.bindings.mockResolvedValue([
+      { sessionId: "deleting", state: "deleting" },
+    ]);
+    mocks.retire.mockRejectedValue(
+      new Error("Deletion usage remains unresolved")
+    );
+    await expect(reconcileEveOwnerUsage("owner")).rejects.toThrow(
+      "Deletion usage remains unresolved"
+    );
+    expect(mocks.read).not.toHaveBeenCalled();
+  }
+);
 
-it("attributes a failed managed sweep to the failing read after the others drain", async () => {
-  mocks.env.VERCEL = "1";
-  mocks.managed.mockImplementationOnce(async (_owner, reconcile) => {
+it("attributes a failed sweep to the failing read after the others drain", async () => {
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
     await reconcile(true, new Set());
   });
   mocks.bindings.mockResolvedValue([
-    { id: "first", sessionId: "broken", state: "bound", usageStreamIndex: 17 },
+    { id: "first", sessionId: "broken", state: "bound" },
     {
       id: "second",
       sessionId: "healthy",
       state: "bound",
-      usageStreamIndex: 20,
     },
   ]);
   mocks.cursor.mockResolvedValueOnce(17).mockResolvedValueOnce(20);
+  mocks.events.set("healthy", [usageEvent(19)]);
   mocks.read
     .mockRejectedValueOnce(new Error("lost stream"))
     .mockResolvedValueOnce(undefined);

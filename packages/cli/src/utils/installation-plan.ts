@@ -328,7 +328,7 @@ export const planInstallation = async (
           )
         )),
   ];
-  validatePluginContributions(targetPlugins);
+  validatePluginContributions(targetPlugins, app);
   await checkNativeTools(cwd, targetPlugins, targetTools, {
     fresh: options.fresh,
     toolSources: Object.fromEntries(toolSources),

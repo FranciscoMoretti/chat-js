@@ -100,6 +100,9 @@ const erasePayloadInventory = async (
   await query`delete from workflow.workflow_invocations where run_id in ${query(receipt.runIds)}`;
   await query`delete from workflow.workflow_snapshots where run_id in ${query(receipt.runIds)}`;
   await query`delete from workflow.workflow_start_hook_admissions where run_id in ${query(receipt.runIds)}`;
+  // Run-scoped calls are closed before fencing. Shared lock keys retain
+  // Workflow's monotonic fencing tokens across different sessions.
+  await query`delete from workflow.workflow_lock_calls where run_id in ${query(receipt.runIds)}`;
   await query`delete from workflow.workflow_runs where id in ${query(receipt.runIds)}`;
 };
 /**

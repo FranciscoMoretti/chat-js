@@ -35,6 +35,16 @@ const runAfter = async (
 export const composeChat = (
   integrations: readonly ChatRegistration[]
 ): Required<ChatServerIntegration> => ({
+  onAccountActivity: async (scope, payload, signal) => {
+    const matches = integrations.filter(
+      (entry) => entry.pluginId === scope.pluginId
+    );
+    const handler = matches[0]?.onAccountActivity;
+    if (matches.length !== 1 || !handler) {
+      throw new Error("No unique activity handler for this plugin.");
+    }
+    return await handler(scope, payload, signal);
+  },
   publishedToolFile: (input): string | undefined => {
     let key: string | undefined;
     for (const entry of integrations) {

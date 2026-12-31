@@ -10,11 +10,12 @@ export const nativeAgentGrant = async (profile: string) => {
     if (!nativeDirectEnabled()) {
       return null;
     }
-    const [agent, human] = await Promise.all([
-      activeAgentProfile(profile),
-      nativeDirectHuman(direct.humanKey),
-    ]);
-    if (!agent || human === null) {
+    const human = await nativeDirectHuman(direct.humanKey);
+    if (human === null) {
+      return null;
+    }
+    const agent = await activeAgentProfile(profile, human);
+    if (!agent) {
       return null;
     }
     return {

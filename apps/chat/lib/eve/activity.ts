@@ -1,14 +1,31 @@
-import { recordEveConversationActivity } from "../db/owned-chats";
-import type { SessionEvent } from "eve/client";
+import { callChatApp } from "./call-chat-app";
+import { accountOwner } from "./session-identity";
+import type { AccountSession } from "./session-identity";
 
-/** Hook commit time, never progress arrival time, determines conversation activity. */
-export const ingestEveActivity = async (
-  ownerId: string,
-  sessionId: string,
-  event: Readonly<Pick<SessionEvent, "type">>,
-  at: Date
-): Promise<void> => {
-  if (event.type === "delivery.consumed" || event.type === "turn.settled") {
-    await recordEveConversationActivity(ownerId, sessionId, at);
+/** Send only the plugin's data. Chat resolves ownership and the live branch. */
+export const sendAccountActivity = async (
+  session: AccountSession,
+  pluginId: string,
+  payload: unknown,
+  signal?: AbortSignal
+): Promise<unknown> => {
+  const ownerId = accountOwner(session);
+  if (ownerId === null) {
+    throw new Error("Account activity requires a verified user.");
   }
+  return await callChatApp(
+    "activity",
+    {
+      kind: "plugin",
+      pluginId,
+      ownerId,
+      sessionId: session.parent?.rootSessionId ?? session.id,
+      isChild: Boolean(session.parent),
+      reservationId: session.parent
+        ? undefined
+        : session.auth.initiator?.attributes.chatjsReservationId,
+      payload,
+    },
+    signal
+  );
 };

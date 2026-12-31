@@ -14,7 +14,7 @@ test("EVE installs and discovers portable capabilities", async () => {
   const root = path.resolve(import.meta.dir, "..");
   const files = new Map<string, string>([
     ...(await Promise.all(
-      ["registry", "deep-research"].map(
+      ["registry", "deep-research", "board-threads"].map(
         async (name) =>
           [
             `/${name}.json`,
@@ -96,7 +96,7 @@ test("EVE installs and discovers portable capabilities", async () => {
     );
     await run(directory, ["bun", "install"]);
     const eve = path.join(directory, "node_modules/eve/bin/eve.js");
-    for (const id of ["fetch", "deep-research"]) {
+    for (const id of ["fetch", "deep-research", "board-threads"]) {
       // oxlint-disable-next-line no-await-in-loop -- Both installer operations mutate the same project's dependency graph.
       await run(directory, [
         "node",
@@ -122,6 +122,16 @@ test("EVE installs and discovers portable capabilities", async () => {
         expect(installed).toBe(file.content);
       }
     }
+    await writeFile(
+      path.join(directory, "agent/agent.ts"),
+      `
+import { defineAgent } from "eve"
+import { withBoardThreads } from "./lib/board-threads/standalone"
+const options = { model: "openai/gpt-5-mini", defaultTools: false }
+export const board = withBoardThreads(options)
+export default defineAgent(board.agent)
+`
+    );
     await run(directory, ["bunx", "--no-install", "tsc", "--noEmit"]);
     const info = Bun.spawn(["node", eve, "info", "--json"], {
       cwd: directory,

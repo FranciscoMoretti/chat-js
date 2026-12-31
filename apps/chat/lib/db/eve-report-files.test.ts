@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const postgres = new PGlite();
 const database = drizzle(postgres);
 vi.mock("./client", () => ({ getDb: () => database }));
+vi.mock("@/lib/config", () => ({ config: { attachments: { maxBytes: 128 } } }));
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/integrations/chat/server", async () => {
   const { default: reports } =
@@ -34,8 +35,7 @@ afterAll(async () => {
 it("resolves a published report only in the owning branch and keeps the first upload on replay", async () => {
   const { publishResearchReport } =
     await import("@/chatjs/plugins/research-reports/delivery");
-  const { generatedFileMetadata } =
-    await import("@/chatjs/shared/chat/generated-files");
+  const { generatedFileMetadata } = await import("@/lib/eve/published-files");
   const { getOwnedBranchSession } = await import("./owned-branches");
   const { canReadEveFile } = await import("./eve-file-access");
   const { downloadFile } = await import("../file-storage");
@@ -98,6 +98,73 @@ it("resolves a published report only in the owning branch and keeps the first up
   );
   const note = await downloadFile(attachment.fileId);
   expect(await note.text()).toBe("note");
+  const { fetchEveChannelFile } = await import("../eve/channel-files");
+  const { referenceEveFiles } = await import("./eve-files");
+  const read = async (sessionId: string, reservationId?: string) => {
+    const attributes: Record<string, string> =
+      reservationId === undefined ? {} : { chatjsReservationId: reservationId };
+    const caller = { ...account, attributes };
+    return await fetchEveChannelFile(`/api/files/${attachment.fileId}`, {
+      session: { id: sessionId, auth: { initiator: caller, current: caller } },
+    });
+  };
+  await expect(read("session")).rejects.toThrow("unavailable");
+  await referenceEveFiles("owner", branchId, [attachment.fileId]);
+  const initial = await read("session");
+  expect(initial?.bytes.toString()).toEqual("note");
+  await expect(read("other", branchId)).rejects.toThrow("unavailable");
+  await expect(read("session", sibling)).rejects.toThrow("unavailable");
+
+  // Native EVE stages initial attachments before turn.started can bind the session.
+  const pending = crypto.randomUUID();
+  await postgres.query(
+    `insert into "EveConversation" ("workspaceId",id,"chatId","ownerId","firstMessage","operationId",state)
+    values ($1,$2,$1,'owner','',$2,'creating')`,
+    [branchId, pending]
+  );
+  await referenceEveFiles("owner", pending, [attachment.fileId]);
+  await expect(read("other", pending)).rejects.toThrow("unavailable");
+  await expect(read("new")).rejects.toThrow("unavailable");
+  const staged = await read("new", pending);
+  expect(staged?.bytes.toString()).toEqual("note");
+  await postgres.query(
+    `update "EveConversation" set state='deleting' where id=$1`,
+    [pending]
+  );
+  await expect(read("new", pending)).rejects.toThrow("unavailable");
+  const { eveGeneratedFileUploader, withConversationFile } =
+    await import("@/chatjs/shared/chat/generated-files");
+  const { testToolContext } = await import("@/tests/helpers/eve-tool-context");
+  const toolContext = (id: string) =>
+    testToolContext({
+      toolName: "generateImage",
+      callId: "render",
+      session: {
+        id,
+        auth: { initiator: account, current: account },
+        turn: { id: "turn", sequence: 1 },
+      },
+    });
+  const save = async (id: string, data: string) =>
+    await eveGeneratedFileUploader(toolContext(id))(
+      "output.png",
+      Buffer.from(data),
+      "image/png"
+    );
+  const output = await save("session", "first");
+  expect(await save("session", "changed")).toEqual(output);
+  const open = async (id: string) =>
+    await withConversationFile(
+      toolContext(id),
+      output.fileId,
+      async ({ read: readBlob }) => {
+        const blob = await readBlob();
+        return await blob.text();
+      }
+    );
+  expect(await open("session")).toBe("first");
+  await expect(open("other")).rejects.toThrow("unavailable");
+  await expect(save("unbound", "never saved")).rejects.toThrow("unavailable");
   await publish("# Original");
   await publish("# Changed");
   const session = await getOwnedBranchSession("owner", branchId);

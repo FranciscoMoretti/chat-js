@@ -29,6 +29,7 @@ const web = defineWebApplication("board", {
 export const application = defineApplication((z) => ({
   ...web,
   selection: web.selection.extend({
+    connectAgent: z.literal(true).optional(),
     backend: z.enum(["managed", "postgres"]).default("managed"),
   }),
   installer: "custom",
@@ -248,7 +249,6 @@ export const application = defineApplication((z) => ({
     },
   ],
   unavailable: {
-    "tool/agent": "Subagents cannot inherit a Board thread’s credentials.",
     "tool/ask_question": "Board asks for input in the Board thread.",
     "extension/board": "Board already supplies the Board integration.",
     "channel/web":

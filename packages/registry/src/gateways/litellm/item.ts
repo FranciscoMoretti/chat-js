@@ -3,7 +3,7 @@ import { defineGatewayItem } from "../../../authoring";
 export default defineGatewayItem({
   id: "litellm",
   title: "LiteLLM",
-  dependencies: ["@ai-sdk/openai-compatible@3.0.92"],
+  dependencies: ["@ai-sdk/openai-compatible@3.0.112"],
   icon: "route",
   capabilities: {
     image: true,

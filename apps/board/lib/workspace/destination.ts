@@ -1,3 +1,5 @@
+import { agentProfileHandle } from "./agent-profile";
+import { activeAgentProfile } from "./agent-profiles";
 import type { Destination } from "../dispatch-wake";
 import { accessEnvSchema, accessPolicy } from "../app-access";
 import { restrictedAccess } from "../access-config";
@@ -21,6 +23,7 @@ export const currentDestination = async ({
   workspace,
   userId,
   membershipId,
+  agentId,
 }: Destination) => {
   if (workspace === legacyId || !membershipId) {
     throw new Error("Invalid destination");
@@ -58,7 +61,14 @@ export const currentDestination = async ({
   ) {
     throw new Error("Workspace access expired.");
   }
-  return { ...account, email: emailKey(account.email) };
+  const agent =
+    agentId === undefined
+      ? null
+      : await activeAgentProfile(agentProfileHandle(agentId), workspace);
+  if (agentId !== undefined && !agent) {
+    throw new Error("Agent unavailable.");
+  }
+  return { ...account, email: emailKey(account.email), agent };
 };
 
 export const workspaceReply =
@@ -75,7 +85,12 @@ export const workspaceReply =
     await withMembershipLock(destination.workspace, email, async () => {
       const result = await profileRequest(
         destination.workspace,
-        { handle: "agent" },
+        {
+          handle:
+            destination.agentId === undefined
+              ? "agent"
+              : agentProfileHandle(destination.agentId),
+        },
         "/messages",
         {
           method: "POST",

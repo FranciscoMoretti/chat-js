@@ -60,27 +60,83 @@ export const nativeOptions = (source: string) => {
   return value;
 };
 
+const namedImport = (statement: ts.Statement) => {
+  if (
+    !ts.isImportDeclaration(statement) ||
+    !ts.isStringLiteral(statement.moduleSpecifier) ||
+    statement.attributes
+  ) {
+    return null;
+  }
+  const clause = statement.importClause;
+  const bindings = clause?.namedBindings;
+  if (
+    !bindings ||
+    !ts.isNamedImports(bindings) ||
+    clause.name ||
+    clause.phaseModifier !== undefined ||
+    bindings.elements.length !== 1
+  ) {
+    return null;
+  }
+  const [binding] = bindings.elements;
+  if (binding.isTypeOnly || binding.propertyName) {
+    return null;
+  }
+  return { name: binding.name.text, from: statement.moduleSpecifier.text };
+};
+
+// Recognize only the standard binding, independent of import order and quotes.
+// An optional public configuration remains ordinary source in agent/lib/.
+export const boardEntry = (source: string) => {
+  const file = parse("agent/agent.ts", source);
+  const required = new Map([
+    ["eve", "defineAgent"],
+    ["../agent.config", "agentOptions"],
+    ["./lib/board-threads/standalone", "withBoardThreads"],
+  ]);
+  let argument = "";
+  for (const statement of file.statements.slice(0, -2)) {
+    const item = namedImport(statement);
+    if (!item) {
+      return false;
+    }
+    if (required.get(item.from) === item.name) {
+      required.delete(item.from);
+    } else if (
+      argument === "" &&
+      /^\.\/lib\/[\w/-]+(?:\.ts)?$/u.test(item.from) &&
+      !item.from.startsWith("./lib/board-threads/")
+    ) {
+      argument = `, ${item.name}`;
+    } else {
+      return false;
+    }
+  }
+  const printer = ts.createPrinter();
+  const [bind, define] = file.statements
+    .slice(-2)
+    .map((statement) =>
+      printer.printNode(ts.EmitHint.Unspecified, statement, file)
+    );
+  return (
+    required.size === 0 &&
+    bind ===
+      `export const board = withBoardThreads(agentOptions${argument});` &&
+    define === "export default defineAgent(board.agent);"
+  );
+};
+
 export const inlineOptions = (text: string) => {
   const file = parse("agent/agent.ts", text);
   const [use, definition] = file.statements;
+  const imported = file.statements.length === 2 ? namedImport(use) : null;
   if (
-    file.statements.length !== 2 ||
-    !ts.isImportDeclaration(use) ||
-    !ts.isStringLiteral(use.moduleSpecifier) ||
-    use.moduleSpecifier.text !== "eve" ||
+    imported?.from !== "eve" ||
+    imported.name !== "defineAgent" ||
     !ts.isExportAssignment(definition) ||
     !ts.isCallExpression(definition.expression) ||
     definition.expression.expression.getText() !== "defineAgent"
-  ) {
-    throw unsupported();
-  }
-  const imports = use.importClause?.namedBindings;
-  if (
-    !imports ||
-    !ts.isNamedImports(imports) ||
-    imports.elements.length !== 1 ||
-    imports.elements[0].name.text !== "defineAgent" ||
-    imports.elements[0].propertyName
   ) {
     throw unsupported();
   }

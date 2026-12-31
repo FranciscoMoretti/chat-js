@@ -5,6 +5,7 @@ import feedbackChat from "@/chatjs/plugins/feedback/conversation/lifecycle";
 import followupSuggestionsChat from "@/chatjs/plugins/followup-suggestions/conversation/lifecycle";
 import imageGalleryChat from "@/chatjs/plugins/image-gallery/conversation/lifecycle";
 import parallelResponsesChat from "@/chatjs/plugins/parallel-responses/conversation/lifecycle";
+import projectsChat from "@/chatjs/plugins/projects/conversation/lifecycle";
 import researchReportsChat from "@/chatjs/plugins/research-reports/conversation/lifecycle";
 import searchChat from "@/chatjs/plugins/search/conversation/lifecycle";
 import sharingChat from "@/chatjs/plugins/sharing/conversation/lifecycle";
@@ -17,6 +18,7 @@ export const installedChat: readonly Registration[] = [
   { ...followupSuggestionsChat, pluginId: "followup-suggestions" },
   { ...imageGalleryChat, pluginId: "image-gallery" },
   { ...parallelResponsesChat, pluginId: "parallel-responses" },
+  { ...projectsChat, pluginId: "projects" },
   { ...researchReportsChat, pluginId: "research-reports" },
   { ...searchChat, pluginId: "search" },
   { ...sharingChat, pluginId: "sharing" },

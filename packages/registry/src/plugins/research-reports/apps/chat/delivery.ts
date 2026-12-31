@@ -1,12 +1,8 @@
 import { currentAccountOwner } from "@/lib/eve/session-identity";
 import type { HookContext } from "eve/hooks";
-import {
-  publishReport,
-  reportKey,
-} from "@/chatjs/plugins/research-reports/publication";
+import { publishReport } from "@/chatjs/plugins/research-reports/publication";
 import type { ReportCall } from "@/chatjs/plugins/research-reports/publication";
-import { isFileStorageConfigured } from "@/lib/file-storage";
-import { eveGeneratedFileUploader } from "@/chatjs/shared/chat/generated-files";
+import { sendAccountActivity } from "@/lib/eve/activity";
 
 type Session = Pick<HookContext["session"], "auth" | "id" | "parent">;
 export const publishResearchReport = async (
@@ -17,7 +13,7 @@ export const publishResearchReport = async (
   } & ReportCall
 ) =>
   await publishReport(input, {
-    access: () => {
+    access: async () => {
       if (
         !input.ownerId ||
         currentAccountOwner(input.session) !== input.ownerId ||
@@ -25,13 +21,26 @@ export const publishResearchReport = async (
       ) {
         return "rejected";
       }
-      return isFileStorageConfigured() ? "allowed" : "unconfigured";
+      const result = await sendAccountActivity(
+        input.session,
+        "research-reports",
+        { callId: input.callId },
+        AbortSignal.timeout(10_000)
+      );
+      if (result === "allowed" || result === "unconfigured") {
+        return result;
+      }
+      return "rejected";
     },
     send: async (markdown) => {
-      const upload = eveGeneratedFileUploader(
-        { session: input.session, abortSignal: AbortSignal.timeout(10_000) },
-        { idempotencyKey: reportKey(input.sessionId, input.callId) }
+      const result = await sendAccountActivity(
+        input.session,
+        "research-reports",
+        { callId: input.callId, markdown },
+        AbortSignal.timeout(10_000)
       );
-      await upload("report.md", markdown, "text/plain");
+      if (result !== "accepted") {
+        throw new Error("Report publication unavailable.");
+      }
     },
   });

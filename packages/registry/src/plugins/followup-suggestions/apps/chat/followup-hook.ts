@@ -1,12 +1,11 @@
-import { followupEventId } from "./followup-completion";
-import { accountTurn } from "@/lib/eve/model-accounting";
+import { sendAccountActivity } from "@/lib/eve/activity";
+import { isAccountSession } from "@/lib/eve/session-identity";
 import type { FollowupContext } from "./followup-context";
 import type { HookContext } from "eve/hooks";
 import { defineHook } from "eve/hooks";
 import { defineState } from "eve/context";
 
 import { followupContext } from "./followup-context";
-import { generateEveFollowupSuggestions } from "./generate-suggestions";
 
 const context = defineState<FollowupContext>(
   "chatjs.followups.context",
@@ -25,7 +24,7 @@ export default defineHook({
         followupContext(current, event)
       );
     },
-    "turn.settled": (
+    "turn.settled": async (
       event: {
         readonly data: { readonly turnId: string; readonly outcome: string };
       },
@@ -34,16 +33,29 @@ export default defineHook({
           Pick<HookContext["session"], "parent" | "id" | "auth">
         >;
       }
-    ): ReturnType<typeof generateEveFollowupSuggestions> | undefined => {
-      // Suggestions are actions for the user-facing branch, not a background task.
-      const turn = accountTurn(hookContext.session, event.data.turnId);
-      if (event.data.outcome !== "completed" || !turn) {
-        return undefined;
+    ) => {
+      const { session } = hookContext;
+      const { outcome, turnId } = event.data;
+      if (
+        outcome !== "completed" ||
+        session.parent ||
+        !isAccountSession(session)
+      ) {
+        return;
       }
-      return generateEveFollowupSuggestions(context.get(), {
-        ...turn,
-        eventId: followupEventId(hookContext.session.id, event.data.turnId),
-      });
+      try {
+        await sendAccountActivity(session, "followup-suggestions", {
+          turnId,
+          context: context.get(),
+        });
+      } catch (error) {
+        // This optional projection must never fail or replay a completed answer.
+        console.error("Follow-up activity unavailable", {
+          sessionId: session.id,
+          turnId,
+          errorType: error instanceof Error ? error.name : "unknown",
+        });
+      }
     },
     "turn.started": (event: Parameters<typeof followupContext>[1]) => {
       context.update((current: FollowupContext) =>

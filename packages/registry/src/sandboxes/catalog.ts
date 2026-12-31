@@ -7,7 +7,7 @@ export const builtInSandboxes: CatalogItem<"sandbox">[] = [
     title: "Automatic",
     description:
       "EVE selects Vercel on Vercel, Docker when available, or a simulated shell in development.",
-    dependencies: ["eve@1.10.0"],
+    dependencies: ["eve@1.32.0"],
     files: [
       {
         path: "src/sandboxes/default/src/sandbox.ts",
@@ -36,7 +36,7 @@ export const builtInSandboxes: CatalogItem<"sandbox">[] = [
     title: "Docker",
     description:
       "Containers on a reachable Docker host, with native Python and Node processes.",
-    dependencies: ["eve@1.10.0"],
+    dependencies: ["eve@1.32.0"],
     files: [
       {
         path: "src/sandboxes/docker/src/sandbox.ts",
@@ -65,7 +65,7 @@ export const builtInSandboxes: CatalogItem<"sandbox">[] = [
     title: "just-bash",
     description:
       "Simulated shell and filesystem. Cannot run native Python or Node processes.",
-    dependencies: ["eve@1.10.0"],
+    dependencies: ["eve@1.32.0"],
     files: [
       {
         path: "src/sandboxes/just-bash/src/sandbox.ts",
@@ -93,7 +93,7 @@ export const builtInSandboxes: CatalogItem<"sandbox">[] = [
     name: "vercel-sandbox",
     title: "Vercel Sandbox",
     description: "Hosted sandbox with native Python and Node processes.",
-    dependencies: ["eve@1.10.0"],
+    dependencies: ["eve@1.32.0"],
     files: [
       {
         path: "src/sandboxes/vercel/src/sandbox.ts",

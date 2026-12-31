@@ -206,6 +206,19 @@ const excludeElectronFromRootTypecheck = async (
   );
 };
 
+// Only the Chat template includes the reference plugin installation. A registry
+// target in another starter can be app-owned (e.g. Board’s native channel).
+const referenceFiles = (app: WebApplicationId) =>
+  app === "chat"
+    ? [
+        ...new Set(
+          registry.items
+            .flatMap(itemClaims)
+            .map((claim) => targetPath(claim.target))
+        ),
+      ]
+    : [];
+
 const scaffoldFromTemplate = async (
   destination: string,
   options: {
@@ -225,15 +238,7 @@ const scaffoldFromTemplate = async (
       pathModule.join("lib", "db", "migrations"),
   });
 
-  // The registry owns its declared files, including adapters outside plugin folders.
-  // Remove the reference installation before generating fresh provider defaults.
-  const registryTargets = [
-    ...new Set(
-      registry.items
-        .flatMap(itemClaims)
-        .map((claim) => targetPath(claim.target))
-    ),
-  ];
+  const registryTargets = referenceFiles(app);
   await Promise.all(
     registryTargets.map(async (file) => {
       await rm(pathModule.join(destination, file), { force: true });

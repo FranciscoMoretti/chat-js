@@ -1,3 +1,4 @@
+import { bindPrivateMemory } from "./private-memory";
 import { createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -5,6 +6,7 @@ import path from "node:path";
 import ts from "typescript";
 import { z } from "zod";
 import {
+  boardEntry,
   inlineOptions,
   nativeOptions,
   portableDefaults,
@@ -132,6 +134,31 @@ const importsFor = (
   );
 };
 
+const detachBoard = async (files: Map<string, string>, scaffold: string) => {
+  if (!boardEntry(files.get(entry) ?? "")) {
+    throw new Error(
+      "Custom Board binding in agent/agent.ts. Use the standard withBoardThreads(agentOptions) entry and keep authored behavior in agent.config.ts and agent/lib/."
+    );
+  }
+  const manifest = await read(
+    requireTemplateDir("agent"),
+    "board-threads.json"
+  );
+  const expected = z
+    .record(z.string().refine(isEveWorkerPath), fingerprint)
+    .parse(JSON.parse(manifest));
+  for (const [file, digest] of Object.entries(expected)) {
+    const text = files.get(file);
+    if (text === undefined || hash(text.trim()) !== digest) {
+      throw new Error(
+        `Board binding ${file} changed or is missing. Separate your edits from the installed channel before switching apps.`
+      );
+    }
+    files.delete(file);
+  }
+  files.set(entry, await read(scaffold, entry));
+};
+
 // An imported web project can be a source again. Leave its host files behind,
 // and surface edits to those files instead of silently treating them as portable.
 export const readPortableAgent = async (directory: string) => {
@@ -151,6 +178,12 @@ export const readPortableAgent = async (directory: string) => {
     : undefined;
   const files = await workerFiles(root);
   const scaffold = path.join(requireTemplateDir("agent"), "scaffold");
+  if (
+    files.has("agent/channels/board-threads.ts") &&
+    previous?.host["agent/channels/board-threads.ts"] === undefined
+  ) {
+    await detachBoard(files, scaffold);
+  }
   const original = files.get(entry);
   if (original === undefined || original === "") {
     throw new Error(
@@ -211,7 +244,8 @@ type PortableAgent = Awaited<ReturnType<typeof readPortableAgent>>;
 // cannot rewrite imported code, and all host paths are known at this point.
 export const installPortableAgent = async (
   root: string,
-  agent: PortableAgent
+  agent: PortableAgent,
+  web = false
 ): Promise<Receipt> => {
   const host = await workerFiles(root);
   const configPath = path.join(root, config);
@@ -268,10 +302,16 @@ export const installPortableAgent = async (
       });
     })
   );
+  // Fingerprint host slots after memory policy is applied, so switching apps
+  // can verify both user-authored slots and registry-provided host slots.
+  await bindPrivateMemory(root, web);
+  const assembled = await workerFiles(root);
   return {
     digest: agent.digest,
     host: Object.fromEntries(
-      [...host].map(([file, content]) => [file, hash(content)])
+      [...assembled]
+        .filter(([file]) => host.has(file))
+        .map(([file, content]) => [file, hash(content)])
     ),
   };
 };

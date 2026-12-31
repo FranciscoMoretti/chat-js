@@ -3,7 +3,7 @@ import { defineGatewayItem } from "../../../authoring";
 export default defineGatewayItem({
   id: "openai-compatible",
   title: "OpenAI Compatible",
-  dependencies: ["@ai-sdk/openai-compatible@3.0.92", "zod"],
+  dependencies: ["@ai-sdk/openai-compatible@3.0.112", "zod"],
   icon: "plug",
   capabilities: {
     image: true,

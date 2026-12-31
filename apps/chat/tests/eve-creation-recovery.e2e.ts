@@ -9,13 +9,11 @@ import { eveChat, eveDispatch, eveConversation, user } from "../lib/db/schema";
 import { env } from "../lib/env";
 import { resolveEveConversationScope } from "../lib/eve/conversation-scope";
 import { createEveConversationOperation } from "../lib/eve/create-conversation-operation";
-import type { getEvePostgresStreamPositions } from "../lib/eve/lifecycle/postgres/eve-stream-positions";
 import { insertEveConversationFixtures } from "./eve-conversation-fixture";
 import { assertEveTestDatabase } from "./eve-test-database";
 
 const native = vi.hoisted(() => ({
   canSpend: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
-  positions: vi.fn<typeof getEvePostgresStreamPositions>(),
   request: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
@@ -36,10 +34,6 @@ vi.mock("../integrations/billing", () => ({
     canSpend: native.canSpend,
     debit: undefined,
   },
-}));
-
-vi.mock("@/lib/eve/lifecycle/postgres/eve-stream-positions", () => ({
-  getEvePostgresStreamPositions: native.positions,
 }));
 
 assertEveTestDatabase(env.DATABASE_URL);
@@ -320,7 +314,6 @@ test("a verified hook atomically repairs creation and dispatch after a lost resp
   const retry = await createEveConversationOperation(owner, command);
   expect(retry.status).toBe(200);
   expect(native.request).toHaveBeenCalledTimes(1);
-  native.positions.mockResolvedValue(new Map([[sessionId, 0]]));
   native.request.mockResolvedValueOnce(
     Response.json({
       deliveryId: "next-delivery",

@@ -1,18 +1,28 @@
+import { acceptDelivery } from "./shared/board/thread-channel";
+import { boardAnswer } from "./shared/board/participation";
 import { expect, test } from "bun:test";
 import {
-  directMentionHistoryId,
   replyAfterAttachment,
-  replyAfterDelivery,
   sendDirectAttachment,
 } from "../../../apps/board/agent/lib/board/direct-reply";
 
+import {
+  directMentionHistoryId,
+  replyAfterDelivery,
+} from "./shared/board/direct-reply";
+
 const caller = {
+  attributes: {
+    boardThread: "board-thread",
+    boardAddress: "test",
+    boardOperation: "op",
+  },
   authenticator: "board",
   principalId: "factory",
   principalType: "service",
 };
 const thread = "board-thread";
-const marker = directMentionHistoryId(caller, thread);
+const marker = directMentionHistoryId(caller, "test", "op");
 const mention = {
   turnId: "turn",
   deliveryId: "mention",
@@ -63,6 +73,7 @@ test("a steered mention can get its own answer after an attachment in the same t
 });
 
 const directDelivery = {
+  operation: "op",
   turnId: "attachment-turn",
   deliveryId: "delivery-1",
   thread,
@@ -147,4 +158,40 @@ test("a failed attachment releases its delivery and a lost success is reconciled
   expect(attempts[1]).toBe(attempts[0]);
   expect(await attempt()).toContain("already been posted");
   expect(attempts).toHaveLength(2);
+});
+
+test("connected workers require an authenticated delivery mode and a member for ambient replies", () => {
+  const granted = {
+    thread: "42",
+    directMention: false,
+    ambient: true as const,
+  };
+  expect(acceptDelivery(granted, true)).toBe(true);
+  expect(acceptDelivery({ thread: "42", directMention: true }, true)).toBe(
+    true
+  );
+  expect(acceptDelivery({ thread: "42", directMention: false }, true)).toBe(
+    false
+  );
+  expect(acceptDelivery({ ...granted, directMention: true }, true)).toBe(false);
+  expect(acceptDelivery({ ...granted, participant: "outside" }, true)).toBe(
+    false
+  );
+  expect(
+    acceptDelivery(
+      { ...granted, githubSender: { id: 42, login: "outside" } },
+      true
+    )
+  ).toBe(false);
+  expect(acceptDelivery(granted, false)).toBe(false);
+});
+
+test("ambient publication needs an explicit, nonempty answer", () => {
+  expect(boardAnswer("[reply] Here is the fix.", true)).toBe(
+    "Here is the fix."
+  );
+  expect(boardAnswer("  [reply]  ", true)).toBe("");
+  expect(boardAnswer("[quiet]", true)).toBe("");
+  expect(boardAnswer("I have no answer.", true)).toBe("");
+  expect(boardAnswer("Here is the fix.", false)).toBe("Here is the fix.");
 });

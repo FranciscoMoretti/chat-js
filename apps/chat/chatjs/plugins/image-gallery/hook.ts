@@ -1,9 +1,8 @@
 import { defineHook } from "eve/hooks";
 import type { HookEvent, HookContext } from "eve/hooks";
 import { receiptImages } from "./image-receipt";
-import { resolveAccountBranch } from "@/lib/eve/account-branch";
+import { sendAccountActivity } from "@/lib/eve/activity";
 import { isAccountSession } from "@/lib/eve/session-identity";
-import { saveImages } from "./queries";
 
 const scopeTimeout = 10_000;
 
@@ -18,11 +17,12 @@ const indexImages = async (
   if (images.length === 0) {
     return;
   }
-  const scope = await resolveAccountBranch(
+  await sendAccountActivity(
     session,
+    "image-gallery",
+    { callId: data.callId, images },
     AbortSignal.timeout(scopeTimeout)
   );
-  await saveImages({ ...scope, sessionId: session.id }, data.callId, images);
 };
 
 export default defineHook({

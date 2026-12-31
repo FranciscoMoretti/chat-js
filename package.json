@@ -115,8 +115,5 @@
     "css-select": "Older css-select adapters rely on isTag from domutils. Use the adapter compatible with domutils 4.",
     "domutils": "epub-gen-memory and htmlparser2 still request unpatched domutils 2.",
     "postcss-selector-parser": "Tailwind Typography pins 6.0.10. Keep its parser aligned with the patched CSS tooling."
-  },
-  "patchedDependencies": {
-    "@workflow/world-postgres@5.1.1": "patches/workflow-world-postgres@5.1.1.patch"
   }
 }

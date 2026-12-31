@@ -23,7 +23,7 @@ Choose [Chat](/core/chat) for personal conversations, [Board](/core/board) for a
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-y, --yes` | `false` | Skip prompts and use the supplied options or defaults. |
-| `--connect-agent` / `--no-connect-agent` | Off | Connect Chat to a separately running worker with the same Chat integration. Configure its address and credentials on the server. |
+| `--connect-agent` / `--no-connect-agent` | Off | Connect Chat to a matching Chat worker or Board to an EVE worker with [Board threads](/plugins/board-threads). Configure its address and credentials on the server. |
 | `--from-agent <directory>` | None | Use a local EVE project as the agent source for a fresh project. Requires Bun. |
 | `--app <kind>` | Chat | Select `chat`, `board`, or `none` for an agent without a web application. |
 | `--board-backend <kind>` | Managed on Vercel, PostgreSQL when self-hosted | Choose `managed` or `postgres` for [Board](/core/board). |
@@ -125,9 +125,15 @@ bun run chat-js create research-web --app chat --connect-agent --yes
 
 Use this with a trusted worker running the same Chat integration. Next.js skips mounting and building a second worker. You still get the editable agent source for a separate deployment. The CLI does not fetch the worker’s code or change its settings. Follow [Connect a running worker](/deployment#connect-a-running-worker) to configure the server and verify the connection.
 
+**Connect Board to a running agent**
+
+Use `--app board --connect-agent` with a standalone EVE or Chat worker that has [Board threads](/plugins/board-threads) installed. Board sends direct mentions over the authenticated channel. Configure the model and workflows on the worker. Board runs its own database migrations and checks the channel with `bun run eve:check`.
+
 **Reuse an agent in another application**
 
-With a local CLI build that supports `--from-agent`, start from a standalone ChatJS project or a trusted EVE project with a `package.json` and a self-contained `agent/agent.ts`. A native entry must call `defineAgent` with an inline object and a literal model ID. Keep local helpers under `agent/` and declare package imports in `dependencies`.
+With a local CLI build that supports `--from-agent`, start from a standalone ChatJS project or a trusted EVE project with a `package.json` and a self-contained `agent/agent.ts`. Use a literal model ID. A native entry can call `defineAgent` with an inline object or follow the [standalone Board threads binding](/plugins/board-threads#standalone-eve) with `agentOptions` in `agent.config.ts`. For the latter, use the matching registry build. The CLI checks the installed files before leaving that connection behind.
+
+Board preserves explicit `limits.sessionUsage` settings. For unattended turns, use `{ limit, onExceed: "fail" }` to stop at your limit without requesting approval. Board leaves usage uncapped when you omit this setting. Keep local helpers under `agent/` and declare package imports in `dependencies`.
 
 ```bash
 bun run chat-js create research-chat --from-agent ./research --app chat --yes

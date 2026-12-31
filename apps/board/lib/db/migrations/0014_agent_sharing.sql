@@ -1,0 +1,1 @@
+ALTER TABLE "BoardAgent" ADD COLUMN "sharedWith" text[] DEFAULT '{}' NOT NULL;

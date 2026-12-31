@@ -22,7 +22,7 @@ const client = postgres(databaseUrl, {
 });
 const snapshots = new Map<string, readonly WorkspaceTurnEvent[]>();
 vi.mock("../lib/env", () => ({ env: {} }));
-vi.mock("../lib/db/client", () => ({ db: drizzle(client) }));
+vi.mock("../lib/db/client", () => ({ getDb: () => drizzle(client) }));
 vi.mock("../lib/eve/connection-options", () => ({
   getEveConnectionOptions: () => ({ host: "http://native.invalid" }),
 }));

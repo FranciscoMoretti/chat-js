@@ -60,10 +60,19 @@ export const setupActions = (issues: readonly string[]) => [
 ];
 
 type Plan = ReturnType<typeof resolveInfrastructure>;
+export const workflowLabels = {
+  external: "Connected agent",
+  local: "Local disk",
+  postgres: "PostgreSQL",
+  vercel: "Vercel",
+};
+
 export const databaseNote = (plan: Plan) =>
   plan.backendChoices.find((choice) => choice.value === plan.backend)
     ?.databaseNote ??
-  "PostgreSQL stores application data and accounts. Local agent workflows share it by default.";
+  (plan.workflows === "external"
+    ? "PostgreSQL stores Chat data and accounts. The worker manages its own workflows."
+    : "PostgreSQL stores application data and accounts. Local agent workflows share it by default.");
 
 const databaseRequirement = (plan: Plan) => ({
   title: `Database · ${databaseChoices[plan.database ?? "postgres"].label}`,
@@ -104,7 +113,12 @@ export const setupRequirements = ({
 }: Resolution): SetupRequirement[] => {
   const { guidance } = descriptor;
   const storage = items.filter((item) => item.definition?.kind === "storage");
-  const providers = items.filter((item) => item.definition?.kind !== "storage");
+  const providers = items.filter((item) =>
+    plan.workflows === "external"
+      ? item.definition?.kind === "plugin" ||
+        (plan.appGateway && item.definition?.kind === "gateway")
+      : item.definition?.kind !== "storage"
+  );
   const auth = selection.auth ?? defaultAuthProviders;
   const variables = variablesFor(providers);
   const requirements: SetupRequirement[] = [];
@@ -122,7 +136,7 @@ export const setupRequirements = ({
     });
   }
   requirements.push(
-    { title: "App secrets", variables: ["AUTH_SECRET", "EVE_GATEWAY_SECRET"] },
+    { title: "App secrets", variables: [...plan.appSecrets] },
     {
       title: "Account sign-in",
       note: guidance?.account?.note,
@@ -141,6 +155,22 @@ export const setupRequirements = ({
   }
   if (variables.length) {
     requirements.push({ title: "Provider credentials", variables });
+  }
+  if (plan.channelOnly) {
+    requirements.push({
+      title: "Connected Board worker",
+      note: "Set BOARD_APP_ORIGIN on the worker to this app’s origin. Share only BOARD_WORKER_SECRET. Run bun run setup and bun run eve:check with demo mode off.",
+      variables: ["APP_URL", "EVE_INTERNAL_ORIGIN"],
+    });
+    return requirements;
+  }
+  if (plan.workflows === "external") {
+    requirements.push({
+      title: "Connected Chat worker",
+      note: "Set CHAT_APP_ORIGIN and run workflow setup on the worker. Share EVE_GATEWAY_SECRET with Chat and run bun run eve:check to verify the connection.",
+      variables: ["APP_URL", "EVE_INTERNAL_ORIGIN"],
+    });
+    return requirements;
   }
   requirements.push(...(guidance?.deployment?.(plan.selfHosted) ?? []));
   return requirements;

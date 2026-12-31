@@ -70,7 +70,6 @@ export const scaffoldNativeProject = async (
     await mkdir(path.join(cwd, "app"), { recursive: true });
     const frameworkFiles = [
       ...shellFiles,
-      ...(app === "chat" ? ["vendor"] : []),
       ...(packageManager === "pnpm" ? ["pnpm-workspace.yaml"] : []),
     ];
     await Promise.all(

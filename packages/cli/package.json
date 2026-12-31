@@ -69,7 +69,7 @@
     "@types/node": "22.13.10",
     "@vercel/board": "0.88.0",
     "@vercel/sandbox": "3.3.0",
-    "eve": "1.10.0",
+    "eve": "1.32.0",
     "next": "16.5.0",
     "playwright": "^1.59.1",
     "png2icons": "^2.0.1",

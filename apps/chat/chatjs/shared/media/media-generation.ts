@@ -10,7 +10,7 @@ import type { ToolOutput } from "@/lib/eve/tool-result";
 import type { FileUploader } from "@/chatjs/shared/chat/generated-files";
 
 export type MediaContext = Readonly<
-  Pick<ToolContext, "abortSignal" | "session">
+  Pick<ToolContext, "abortSignal" | "session" | "toolName" | "callId">
 >;
 
 export interface MediaGeneration {

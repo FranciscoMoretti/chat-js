@@ -41,6 +41,7 @@ const initial: readonly SavedAgent[] = [
     model: "openai/gpt-5-mini",
     paused: false,
     revision: 1,
+    sharedWith: ["legacy"],
   },
   {
     id: sampleId(2),
@@ -50,6 +51,7 @@ const initial: readonly SavedAgent[] = [
     model: "openai/gpt-5-nano",
     paused: false,
     revision: 1,
+    sharedWith: ["legacy"],
   },
   {
     id: sampleId(3),
@@ -59,6 +61,7 @@ const initial: readonly SavedAgent[] = [
     model: null,
     paused: false,
     revision: 1,
+    sharedWith: ["legacy"],
   },
 ];
 
@@ -147,13 +150,18 @@ export const createBoardAgentFixture = (refresh: () => void) => {
             kind: "agent",
             name: profile.name,
             handle: profile.handle,
-            direct: managed
-              ? undefined
-              : directChannel(
-                  "m-preview-0000000000000000",
-                  agentProfileHandle(profile.id)
-                ),
-            available: enabled && !profile.paused && !deleted.has(profile.id),
+            direct:
+              managed || !enabled || profile.paused || deleted.has(profile.id)
+                ? undefined
+                : directChannel(
+                    "m-preview-0000000000000000",
+                    agentProfileHandle(profile.id)
+                  ),
+            available:
+              enabled &&
+              profile.sharedWith.includes("legacy") &&
+              !profile.paused &&
+              !deleted.has(profile.id),
           }))
         : [],
   };

@@ -1455,6 +1455,11 @@ test("Multi-Agent previews agent management when enabled", async ({
   await agents.getByRole("button", { name: "New agent" }).click();
   await agents.getByLabel("Name").fill("Researcher");
   await agents.getByLabel("Instructions").fill("Research a task.");
+  const team = agents.getByRole("checkbox", { name: "Team workspace" });
+  await expect(team).not.toBeChecked();
+  await agents.getByRole("checkbox", { name: "Ada", exact: true }).check();
+  await team.check();
+  await uiVerify.snapshot("Board agent interaction grants");
   await agents.getByRole("button", { name: "Create agent" }).click();
   await expect(agents.getByText("Researcher", { exact: true })).toBeVisible();
   await scenes.getByRole("tab", { name: "Tasks", exact: true }).click();

@@ -17,8 +17,8 @@
     "test:unit": "(test -n \"$TURBO_HASH\" || bun run host:sync) && bun test ./lib ./tests && node --test tests/agent-claim.node.mts"
   },
   "dependencies": {
-    "@agent-browser/eve": "0.43.0",
-    "@ai-sdk/gateway": "4.0.180",
+    "@agent-browser/eve": "0.45.1",
+    "@ai-sdk/gateway": "4.0.183",
     "@ai-sdk/provider": "4.0.43",
     "@ai-sdk/provider-utils": "5.0.99",
     "@base-ui/react": "^1.9.0",
@@ -38,7 +38,7 @@
     "@vercel/queue": "^0.11.1",
     "@vercel/sandbox": "^4.0.0",
     "@workflow/world-postgres": "5.9.0",
-    "ai": "7.1.20",
+    "ai": "7.1.23",
     "better-auth": "1.7.32",
     "chat": "4.45.0",
     "class-variance-authority": "^0.7.1",
@@ -47,7 +47,7 @@
     "cn": "^0.5.0",
     "dotenv": "^17.2.3",
     "drizzle-orm": "0.45.4",
-    "eve": "1.28.0",
+    "eve": "1.32.0",
     "files-sdk": "2.5.0",
     "lucide-react": "0.553.0",
     "mdast-util-from-markdown": "2.1.0",

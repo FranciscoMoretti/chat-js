@@ -10,7 +10,6 @@ export default definePluginItem({
         "Show research progress and save completed reports as conversation files.",
       dependencies: ["lucide-react", "@tanstack/react-query"],
       registryDependencies: [
-        "@chatjs/generated-files",
         "@chatjs/file-artifact-card",
         "@chatjs/artifact-download",
       ],

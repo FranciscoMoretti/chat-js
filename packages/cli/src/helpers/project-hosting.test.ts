@@ -10,6 +10,36 @@ import { createSelectionFromFlags } from "./create-menu";
 import { renderHostingGuide, writeProjectHosting } from "./project-hosting";
 import { writeAgentConfiguration } from "./agent-configuration";
 
+test.each([false, true])(
+  "connected Board keeps provider variables when app-side generation is %s",
+  async (required) => {
+    const selection = await createSelectionFromFlags(".", {
+      app: "board",
+      connectAgent: true,
+    });
+    const cwd = await mkdtemp(path.join(tmpdir(), "board-connection-"));
+    const sample = path.join(cwd, ".env.example");
+    try {
+      const source = await Bun.file(
+        path.join(import.meta.dir, "../../../web/starter/.env.example")
+      ).text();
+      await writeFile(sample, source);
+      await writeProjectHosting(
+        cwd,
+        selection,
+        required ? [{ requiresGateway: true }] : []
+      );
+      const example = await Bun.file(sample).text();
+      expect(example.includes("AI_GATEWAY_API_KEY=")).toBe(required);
+      expect(example).toContain("EVE_INTERNAL_ORIGIN=");
+      expect(example).not.toContain("EVE_GATEWAY_SECRET=");
+      expect(example).not.toContain("WORKFLOW_POSTGRES_URL=");
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  }
+);
+
 test.each(["chat", "board"] as const)(
   "%s defaults to private disk on a Node host and preserves explicit storage",
   async (app) => {
@@ -108,7 +138,7 @@ test("a native worker only requests dependencies used by the selected channels a
       path.join(cwd, "package.json"),
       JSON.stringify({
         scripts: { dev: "eve dev" },
-        dependencies: { eve: "1.10.0" },
+        dependencies: { eve: "1.32.0" },
       })
     );
     await writeProjectHosting(cwd, selection);
@@ -119,7 +149,7 @@ test("a native worker only requests dependencies used by the selected channels a
       await Bun.file(path.join(cwd, file)).text();
     expect(JSON.parse(await contents("package.json"))).toMatchObject({
       scripts: { dev: "eve dev", "db:migrate": "bootstrap" },
-      dependencies: { "@workflow/world-postgres": "5.1.1" },
+      dependencies: { "@workflow/world-postgres": "5.9.0" },
     });
     expect(await contents("HOSTING.md")).toContain("Railway");
     expect(await contents(".env.example")).toContain("WORKFLOW_POSTGRES_URL=");

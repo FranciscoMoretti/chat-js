@@ -11,6 +11,7 @@
     "app/(chat)/project/[projectId]/page.tsx",
     "chatjs/plugins/projects/chat.slots.tsx",
     "chatjs/plugins/projects/conversation-hook.ts",
+    "chatjs/plugins/projects/conversation/lifecycle.ts",
     "chatjs/plugins/projects/conversation/projects.ts",
     "chatjs/plugins/projects/creation.ts",
     "chatjs/plugins/projects/database/project-queries.ts",

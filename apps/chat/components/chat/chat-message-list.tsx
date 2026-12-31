@@ -38,6 +38,9 @@ const messagePartIdentity = (part: ReadonlyEveMessagePart): string => {
       }
       return `file:${part.stepIndex ?? "unscoped"}:${part.filename ?? "unnamed"}:${part.mediaType}`;
     }
+    case "data": {
+      return `data:${part.kind}:${part.id ?? part.stepIndex ?? "unscoped"}`;
+    }
     case "interaction": {
       return `interaction:${part.interactionId}`;
     }

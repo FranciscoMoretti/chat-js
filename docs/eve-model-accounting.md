@@ -1,6 +1,8 @@
 # Application-owned model accounting
 
-ChatJS records model attempts and provider receipts through an AI SDK model wrapper. This covers replies, subagents, compaction and follow-up suggestions. The application ledger owns monetary settlement; runtime model events and display annotations do not charge a second time. Independent tool receipts remain billable.
+With a billing provider installed, ChatJS records account model attempts and provider receipts through an AI SDK model wrapper. This covers replies, subagents, compaction and follow-up suggestions. The application ledger owns monetary settlement; runtime model events and display annotations do not charge a second time. Independent tool receipts remain billable.
+
+Chat supplies the metering decision together with the account model and instructions. Without a billing provider, the worker operator covers those calls and EVE emits its native events. A connected worker sends Chat only the attempt identity, response identifiers, token counts, price and generation ID. The [billing operation](../apps/chat/lib/eve/operations/billing.ts) checks the live session or previously authorized intent, resolves child attribution in Chat and records the evidence. Local execution uses the same operation. Follow-up suggestions already run in Chat and access the same ledger directly.
 
 Accounting is best effort. Unknown or missing costs do not block current or future turns, subagents, compaction or suggestions. An unknown cost remains `null`, never an invented zero. Receipt replay can add missing evidence, but cannot replace conflicting identity, usage, provider metadata or an already recorded amount. Valid receipts and credit debits commit together and replay does not charge twice.
 

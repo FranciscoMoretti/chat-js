@@ -15,7 +15,7 @@ description: "Find the instructions for Chat, Board or a standalone agent. Custo
 
 ## Change the signed-in Chat prompt
 
-Edit `systemPrompt()` in `lib/ai/prompts.ts`. The native EVE entry in `agent/instructions/chat.ts` calls this function for account sessions. For example, a support app could ask the assistant to give readers a way to check each answer.
+Edit `systemPrompt()` in `lib/ai/prompts.ts`. Chat calls this function in `lib/eve/operations/policy.ts`. The EVE entry in `agent/instructions/chat.ts` applies the result to signed-in Chat turns. Other channels keep their own instructions. For example, a support app could ask the assistant to give readers a way to check each answer.
 
 ```ts title="lib/ai/prompts.ts"
 export const systemPrompt = (): string =>

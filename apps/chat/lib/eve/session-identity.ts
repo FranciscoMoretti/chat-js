@@ -26,7 +26,7 @@ export type AccountSession = Readonly<
   Pick<HookContext["session"], "parent" | "id" | "auth">
 >;
 
-export const rootAccountOwner = (session: AccountSession) => {
+export const accountOwner = (session: Pick<AccountSession, "id" | "auth">) => {
   const { current, initiator } = session.auth;
   const ownerId = initiator?.principalId;
   if (
@@ -38,13 +38,15 @@ export const rootAccountOwner = (session: AccountSession) => {
       (current.principalType !== "user" ||
         current.authenticator !== "chatjs-gateway" ||
         current.principalId !== ownerId)) ||
-    session.id === "" ||
-    session.parent
+    session.id === ""
   ) {
     return null;
   }
   return ownerId;
 };
+
+export const rootAccountOwner = (session: AccountSession) =>
+  session.parent ? null : accountOwner(session);
 
 // Publishing requires the original account to be present at both ends of the call.
 export const currentAccountOwner = (session: AccountSession) =>

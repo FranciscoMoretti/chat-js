@@ -1,3 +1,4 @@
+import { resolveInfrastructure } from "../../../registry/infrastructure";
 import { AUTH_PROVIDERS } from "#cli/types";
 import type { AuthProvider, Gateway } from "#cli/types";
 import {
@@ -17,6 +18,10 @@ interface EnvSection {
 }
 
 interface EnvChecklistInput {
+  readonly infrastructure?: Pick<
+    ReturnType<typeof resolveInfrastructure>,
+    "channelOnly" | "appSecrets" | "appGateway" | "workflows"
+  >;
   readonly gateway: Gateway;
   readonly gatewayRequirements?: readonly EnvRequirement[];
   readonly storageRequirements?: readonly EnvRequirement[];
@@ -46,6 +51,8 @@ const uniqueRequirements = (
   });
 
 export const collectEnvChecklist = (input: EnvChecklistInput): EnvSection[] => {
+  const { channelOnly, appSecrets, appGateway, workflows } =
+    input.infrastructure ?? resolveInfrastructure({});
   const auth = Object.keys(authEnvRequirements)
     .filter((provider): provider is AuthProvider =>
       AUTH_PROVIDERS.some((candidate) => candidate === provider)
@@ -56,19 +63,43 @@ export const collectEnvChecklist = (input: EnvChecklistInput): EnvSection[] => {
   const sections: EnvSection[] = [
     {
       title: "App secrets",
-      requirements: [{ options: [["AUTH_SECRET", "EVE_GATEWAY_SECRET"]] }],
-      hint: "Run openssl rand -base64 32 twice. Use a different value for each secret.",
+      requirements: [
+        {
+          options: [appSecrets],
+        },
+      ],
+      hint: channelOnly
+        ? "Generate each secret separately. Share only BOARD_WORKER_SECRET with the worker."
+        : "Run openssl rand -base64 32 twice. Use a different value for each secret.",
     },
+    ...(workflows === "external"
+      ? [
+          {
+            title: channelOnly
+              ? "Connected Board worker"
+              : "Connected Chat worker",
+            requirements: [{ options: [["EVE_INTERNAL_ORIGIN"]] }],
+            hint: channelOnly
+              ? "Set BOARD_APP_ORIGIN on the worker."
+              : "Set CHAT_APP_ORIGIN and run workflow setup on the worker. Verify Chat with bun run eve:check.",
+          },
+        ]
+      : []),
     { title: "Database", requirements: [{ options: [["DATABASE_URL"]] }] },
     {
       title: "Model gateway",
-      requirements:
-        input.gatewayRequirements ??
-        gatewayEnvRequirements[input.gateway] ??
-        [],
+      requirements: appGateway
+        ? (input.gatewayRequirements ??
+          gatewayEnvRequirements[input.gateway] ??
+          [])
+        : [],
     },
     { title: "File storage", requirements: input.storageRequirements ?? [] },
-    { title: "Agent sandbox", requirements: input.sandboxRequirements ?? [] },
+    {
+      title: "Agent sandbox",
+      requirements:
+        workflows === "external" ? [] : (input.sandboxRequirements ?? []),
+    },
     { title: "Sign-in", requirements: auth },
     {
       title: "Selected plugins and tools",

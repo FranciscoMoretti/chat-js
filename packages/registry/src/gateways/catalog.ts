@@ -5,7 +5,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
   {
     name: "litellm-gateway",
     title: "LiteLLM",
-    dependencies: ["@ai-sdk/openai-compatible@3.0.92"],
+    dependencies: ["@ai-sdk/openai-compatible@3.0.112"],
     files: [
       {
         path: "src/gateways/litellm/src/gateway.ts",
@@ -51,7 +51,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
   {
     name: "openai-gateway",
     title: "OpenAI",
-    dependencies: ["@ai-sdk/openai@4.0.117", "zod"],
+    dependencies: ["@ai-sdk/openai@4.0.145", "zod"],
     files: [
       {
         path: "src/gateways/openai/src/gateway.ts",
@@ -98,7 +98,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
   {
     name: "openai-compatible-gateway",
     title: "OpenAI Compatible",
-    dependencies: ["@ai-sdk/openai-compatible@3.0.92", "zod"],
+    dependencies: ["@ai-sdk/openai-compatible@3.0.112", "zod"],
     files: [
       {
         path: "src/gateways/openai-compatible/src/gateway.ts",
@@ -197,7 +197,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
   {
     name: "vercel-gateway",
     title: "Vercel AI Gateway",
-    dependencies: ["@ai-sdk/gateway@4.0.145", "@vercel/oidc@3.2.0", "zod"],
+    dependencies: ["@ai-sdk/gateway@4.0.183", "@vercel/oidc@3.2.0", "zod"],
     files: [
       {
         path: "src/gateways/vercel/src/gateway.ts",

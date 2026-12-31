@@ -14,6 +14,7 @@ import {
   user,
 } from "../lib/db/schema";
 import { env } from "../lib/env";
+import { getEveEnv } from "../lib/eve/connection-env";
 import { deleteLocalEveConversationFamily } from "../lib/eve/delete-local-conversation";
 import { assertEveTestDatabase } from "./eve-test-database";
 
@@ -25,17 +26,14 @@ const providers = vi.hoisted(() => ({
 }));
 vi.mock("../lib/file-storage", () => ({ deleteFilesByUrls: providers.files }));
 assertEveTestDatabase(env.DATABASE_URL);
+const workflowUrl = getEveEnv().WORKFLOW_POSTGRES_URL;
 
-if (
-  env.WORKFLOW_POSTGRES_URL === undefined ||
-  env.WORKFLOW_POSTGRES_URL === null ||
-  env.WORKFLOW_POSTGRES_URL === ""
-) {
+if (workflowUrl === undefined || workflowUrl === null || workflowUrl === "") {
   throw new Error("Missing native database");
 }
 
-assertEveTestDatabase(env.WORKFLOW_POSTGRES_URL);
-const native = postgres(env.WORKFLOW_POSTGRES_URL, { max: 2 });
+assertEveTestDatabase(workflowUrl);
+const native = postgres(workflowUrl, { max: 2 });
 const owner = crypto.randomUUID();
 const sessionIds: string[] = [];
 await getDb()

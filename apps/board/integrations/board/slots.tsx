@@ -93,6 +93,11 @@ export const BoardLiveEvents = defineSlot<{
 
 export const BoardAgentSettings = defineSlot<{
   readonly initial: readonly SavedAgent[];
+  readonly audiences: readonly {
+    id: string;
+    name: string;
+    kind: "person" | "workspace";
+  }[];
   readonly available: boolean;
   readonly request?: BoardAgentRequest;
 }>();

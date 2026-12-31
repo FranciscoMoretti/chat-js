@@ -33,6 +33,8 @@
       ],
       "@/*": ["../../apps/chat/*"],
       "chat": ["../../apps/board/node_modules/chat"],
+      "eve": ["../../apps/chat/node_modules/eve"],
+      "eve/*": ["../../apps/chat/node_modules/eve/dist/src/public/*"],
       "drizzle-orm": ["../../apps/chat/node_modules/drizzle-orm"],
       "drizzle-orm/*": ["../../apps/chat/node_modules/drizzle-orm/*"]
     }

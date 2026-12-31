@@ -220,7 +220,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-it("the application env resolves defaults with an explicit gateway secret", async () => {
+it("the worker env resolves defaults with an explicit gateway secret", async () => {
   for (const key of [
     "EVE_INTERNAL_ORIGIN",
     "WORKFLOW_POSTGRES_URL",
@@ -233,7 +233,11 @@ it("the application env resolves defaults with an explicit gateway secret", asyn
   vi.stubEnv("VERCEL", "");
   vi.stubEnv("DATABASE_URL", base.DATABASE_URL);
   vi.stubEnv("VERCEL_URL", "deployment.vercel.app");
-  const { env } = await import("@/lib/env");
+  const { env: appEnv } = await import("@/lib/env");
+  expect(appEnv).not.toHaveProperty("EVE_GATEWAY_SECRET");
+  expect(appEnv).not.toHaveProperty("WORKFLOW_POSTGRES_URL");
+  const { getEveEnv } = await import("./connection-env");
+  const env = getEveEnv();
   expect(env.EVE_GATEWAY_SECRET).toBe(
     resolveEveEnvironment(base).EVE_GATEWAY_SECRET
   );
@@ -247,18 +251,22 @@ it("does not expose server credentials to client components", async () => {
   vi.stubEnv("EVE_GATEWAY_SECRET", base.EVE_GATEWAY_SECRET);
   vi.stubEnv("VERCEL", "");
   const { env } = await import("@/lib/env");
-  expect(() => env.EVE_GATEWAY_SECRET).toThrow();
-  expect(() => env.WORKFLOW_POSTGRES_URL).toThrow();
+  expect(() => {
+    Reflect.get(env, "EVE_GATEWAY_SECRET");
+  }).toThrow();
+  expect(() => {
+    Reflect.get(env, "WORKFLOW_POSTGRES_URL");
+  }).toThrow();
 });
 
 it("normalizes the schema's Playwright fallback URL", async () => {
   vi.stubEnv("PLAYWRIGHT", "True");
   vi.stubEnv("PLAYWRIGHT_TEST_BASE_URL", "http://[::1]:3110/chat?test=1#chat");
   vi.resetModules();
-  const { serverEnvSchema } = await import("@/lib/env-schema");
+  const { eveEnvSchema } = await import("./env-schema");
   expect(
     z
-      .object({ EVE_INTERNAL_ORIGIN: serverEnvSchema.EVE_INTERNAL_ORIGIN })
+      .object({ EVE_INTERNAL_ORIGIN: eveEnvSchema.shape.EVE_INTERNAL_ORIGIN })
       .parse({}).EVE_INTERNAL_ORIGIN
   ).toBe("http://[::1]:3110");
 });

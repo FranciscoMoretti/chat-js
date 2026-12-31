@@ -41,9 +41,28 @@ vi.mock("@/chatjs/plugins/projects/instructions-state", () => ({
     },
   },
 }));
-vi.mock("@/lib/eve/conversation-scope", () => ({
-  resolveEveConversationScope: mocks.resolve,
+vi.mock("./operations/binding", () => ({ confirmChatBinding: mocks.resolve }));
+vi.mock("../db/owned-chats", () => ({
+  recordEveConversationActivity: vi.fn(),
 }));
+vi.mock("@/chatjs/generated/installed-chat", async () => {
+  const { default: handler0 } =
+    await import("@/chatjs/plugins/projects/conversation/lifecycle");
+  const { default: handler1 } =
+    await import("@/chatjs/plugins/followup-suggestions/conversation/lifecycle");
+  return {
+    installedChat: [
+      {
+        pluginId: "projects",
+        ...handler0,
+      },
+      {
+        pluginId: "followup-suggestions",
+        ...handler1,
+      },
+    ],
+  };
+});
 vi.mock("@/chatjs/plugins/projects/database/project-queries", () => ({
   getEveConversationProject: mocks.project,
 }));
@@ -65,7 +84,9 @@ const hookContext = (
     auth: {
       current: null,
       initiator: {
-        attributes: { chatjsReservationId: "inherited-reservation" },
+        attributes: {
+          chatjsReservationId: "01912345-1234-7123-8123-123456789abc",
+        },
         authenticator: "chatjs-gateway",
         principalId: "owner",
         principalType: "user",
@@ -103,20 +124,23 @@ const readInstructions = async () =>
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.state.content = null;
-  mocks.resolve.mockResolvedValue({
+  mocks.resolve.mockImplementation(({ sessionId }: { sessionId: string }) => ({
     branchId: "conversation",
     ownerId: "owner",
-  });
+    sessionId,
+  }));
 });
 
 test("refreshes project instructions for each turn and clears them after detachment", async () => {
   mocks.project.mockResolvedValueOnce({ instructions: "First instruction" });
   await startTurn(0);
   expect(mocks.resolve).toHaveBeenCalledWith(
-    "owner",
-    "native-session",
-    expect.any(AbortSignal),
-    "inherited-reservation"
+    {
+      ownerId: "owner",
+      sessionId: "native-session",
+      reservationId: "01912345-1234-7123-8123-123456789abc",
+    },
+    expect.any(AbortSignal)
   );
   expect(mocks.project).toHaveBeenCalledWith("owner", "conversation");
   expect(await readInstructions()).toMatchObject({
@@ -161,10 +185,8 @@ test("loads root project context for descendants", async () => {
     turn: { id: "turn_7", sequence: 7 },
   });
   expect(mocks.resolve).toHaveBeenCalledWith(
-    "owner",
-    "root-native",
-    expect.any(AbortSignal),
-    undefined
+    { ownerId: "owner", sessionId: "root-native", reservationId: undefined },
+    expect.any(AbortSignal)
   );
   expect(await readInstructions()).toMatchObject({
     content: `${projectInstructionsPrefix}\n\nProject instructions:\nRoot project instruction`,
@@ -192,5 +214,13 @@ test("generates user follow-up suggestions only for the root session", async () 
     },
     hookContext(0)
   );
-  expect(mocks.followups).toHaveBeenCalledTimes(1);
+  expect(mocks.followups).toHaveBeenCalledExactlyOnceWith(
+    { user: "", assistant: "" },
+    expect.objectContaining({
+      ownerId: "owner",
+      sessionId: "native-session",
+      turnId: "turn_0",
+      eventId: JSON.stringify(["native-session", "turn_0", "completed"]),
+    })
+  );
 });

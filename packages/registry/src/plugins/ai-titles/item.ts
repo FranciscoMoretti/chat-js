@@ -3,6 +3,7 @@ import { definePluginItem } from "../../../authoring";
 export default definePluginItem({
   title: "AI titles",
   preview: "sample",
+  requiresGateway: true,
   apps: {
     chat: { description: "Automatically name new chats with AI" },
     board: {

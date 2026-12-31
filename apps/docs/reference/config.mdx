@@ -74,7 +74,7 @@ Keep your application dependencies and agent options when adapting this example.
 | `integrations/tools/execution.ts`, `integrations/tools/ui.ts` | User-authored tool and renderer registrations |
 | `chatjs/plugins/*/plugin.json`, generated plugin registrations | Installed application plugin contributions, such as uploads and MCP |
 
-Tools can declare `requiresTools`, `requiresGateway` (`image` or `video`) and `requiresStorage`. Plugins can declare `requiresPlugins` and `requiresStorage`. Provider slots are exclusive. The planner validates the complete resulting installation, including existing tools during replacement. Declared external capabilities still need adapter and lifecycle tests.
+Tools can declare `requiresTools`, `requiresGateway` (`image` or `video`) and `requiresStorage`. Plugins can declare `requiresPlugins`, `requiresStorage` and [`requiresGateway: true`](/reference/plugin-api#storage-and-installation) for app-side generation. Provider slots are exclusive. The planner validates the complete resulting installation, including existing tools during replacement. Declared external capabilities still need adapter and lifecycle tests.
 
 ## AI policy
 

@@ -45,6 +45,7 @@ const owner = {
 };
 const contextFor = (current: typeof owner | null = owner) =>
   testToolContext({
+    toolName: "import_file",
     session: {
       id: "native-session",
       turn: { id: "turn", sequence: 1 },
@@ -140,7 +141,11 @@ test("file import checks the current conversation reference before reading stora
   );
   expect(mocks.access).toHaveBeenCalledWith(
     "owner",
-    "conversation",
+    {
+      sessionId: "native-session",
+      reservationId: undefined,
+      allowPending: false,
+    },
     imported.fileId,
     expect.any(Function)
   );
@@ -152,10 +157,13 @@ test("file import copies an authorized artifact without requiring its original s
     ownerId: "owner",
     branchId: "conversation",
   });
-  mocks.access.mockImplementation(
-    async (_owner, _conversation, _key, access: () => Promise<unknown>) =>
-      await access()
-  );
+  mocks.access.mockResolvedValue({
+    sessionId: "native-session",
+    ownerId: "owner",
+    key: imported.fileId,
+    mediaType: "application/octet-stream",
+    content: "YQ==",
+  });
   mocks.import.mockResolvedValue({
     ...imported,
     path: "/workspace/new-copy.xlsx",

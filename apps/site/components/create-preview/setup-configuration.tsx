@@ -55,7 +55,7 @@ import { createCatalog } from "../../../../packages/registry/create-catalog";
 import { authProviderLabels } from "../../../../packages/registry/installation";
 import { SandboxConfiguration } from "./sandbox-configuration";
 import { WorkerSetup } from "./worker-workspace";
-import { databaseNote } from "./setup-guidance";
+import { databaseNote, workflowLabels } from "./setup-guidance";
 
 const HostingTargetSetup = () => {
   const { hostingTarget, setHostingTarget } = useInstallation();
@@ -240,6 +240,7 @@ const FileStorageSetup = ({
 };
 
 const workflowNotes = {
+  external: "The connected agent runs workflows on its own deployment.",
   local: "Keep .eve/.workflow-data on persistent disk and run one instance.",
   postgres:
     "Use a direct or session connection to PostgreSQL for workflow state and retries.",
@@ -288,12 +289,6 @@ const WorkflowSetup = ({
     </>
   );
 };
-const workflowLabels = {
-  local: "Local disk",
-  postgres: "PostgreSQL",
-  vercel: "Vercel",
-};
-
 const SetupPresets = ({
   plan,
 }: {

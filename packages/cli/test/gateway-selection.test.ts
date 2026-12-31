@@ -1953,7 +1953,11 @@ if (process.env.CHATJS_BOARD_MATRIX === "1") {
   testBoardPluginSelections(root, cliEntry);
 }
 testExternalPlugin(root, cliEntry);
-testPortableAgent(root, cliEntry);
+testPortableAgent(
+  root,
+  cliEntry,
+  `http://127.0.0.1:${registryServer.port}/eve/board-threads.json`
+);
 testConnectedAgent(root, cliEntry);
 
 testFullInstallation(root, cliEntry);

@@ -5,7 +5,8 @@ import type {
 } from "@ai-sdk/provider";
 import { APICallError } from "@ai-sdk/provider";
 import { generateText, Output, streamText } from "ai";
-import { textCompaction } from "eve/experimental/compaction";
+import { textCompaction } from "eve/internal";
+import { testDynamicContext } from "../../tests/helpers/eve-dynamic-context";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -100,40 +101,61 @@ it("attributes an Eve summary on a reused turn wrapper to maintenance", async ()
   };
   const wrapped = wrapEveModel(provider, scope, store);
   const prompts: string[] = [];
-  await textCompaction()({
-    history: [
-      {
-        kind: "user",
-        role: "user",
-        content: "Summarize this fixture's progress.",
+  const compact = textCompaction().layers[0]?.compact;
+  if (!compact) {
+    throw new Error("Missing EVE text compaction layer");
+  }
+  await compact(
+    {
+      ...testDynamicContext(),
+      input: "",
+      getInstructions: async () => await Promise.resolve([]),
+      getPromptMessages: vi.fn().mockResolvedValue(undefined),
+      getTools: async () => await Promise.resolve({}),
+      getTasks: vi.fn().mockResolvedValue(undefined),
+      getHistory: async () =>
+        await Promise.resolve([
+          {
+            kind: "user" as const,
+            role: "user" as const,
+            content: "Summarize this fixture's progress.",
+          },
+        ]),
+      requested: true,
+      overflow: false,
+      tokens: 100,
+      fixedTokens: 0,
+      session: {
+        id: scope.sessionId,
+        auth: { current: null, initiator: null },
       },
-    ],
-    requested: true,
-    overflow: false,
-    tokens: 100,
-    fixedTokens: 0,
-    session: { id: scope.sessionId },
-    model: {
-      provider: wrapped.provider,
-      modelId: wrapped.modelId,
-      contextWindowTokens: 8192,
+      model: {
+        provider: wrapped.provider,
+        id: wrapped.modelId,
+        contextWindowTokens: 8192,
+      },
+      estimate: (messages) => messages.length * 100,
+      abortSignal: new AbortController().signal,
+      call: async ({ messages, instructions }) => {
+        const system = z.string().parse(instructions);
+        prompts.push(system);
+        const summary = streamText({
+          instructions: system,
+          messages: messages.map((message) => ({
+            role: "user",
+            content: z.string().parse(message.content),
+          })),
+          model: wrapped,
+        });
+        return {
+          messages: [],
+          text: await summary.text,
+          finishReason: await summary.finishReason,
+        };
+      },
     },
-    estimate: (messages) => messages.length * 100,
-    abortSignal: new AbortController().signal,
-    call: async ({ messages, system }) => {
-      prompts.push(z.string().parse(system));
-      const summary = streamText({
-        instructions: system,
-        messages: [...messages],
-        model: wrapped,
-      });
-      return {
-        messages: [],
-        text: await summary.text,
-        finishReason: await summary.finishReason,
-      };
-    },
-  });
+    vi.fn().mockResolvedValue(undefined)
+  );
   expect(prompts).toHaveLength(1);
   const [prompt] = prompts;
   await wrapped.doGenerate({

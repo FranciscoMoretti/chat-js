@@ -93,7 +93,7 @@ import fs from "node:fs";
 const tool = "tools/text-stats/item.ts";
 fs.writeFileSync(tool, fs.readFileSync(tool, "utf8").replace('"description":', '"registryDependencies": ["@chatjs/generated-files"], "description":'));
 const item = "plugins/docs-link/item.ts";
-fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions","@chatjs/postgres-lock"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
+fs.writeFileSync(item, fs.readFileSync(item, "utf8").replace('"dependencies":', '"requiresGateway": true, "registryDependencies": ["@chatjs/required-credentials","@chatjs/conversation-maintenance","@chatjs/scoped-sessions","@chatjs/postgres-lock"], "dependencies":').replace('"lucide-react"', '"lucide-react", "drizzle-orm", "zod"'));
 JS
 # Exercise a mixed contribution alongside the generated desktop sidebar link.
 cat > plugins/docs-link/src/tool-results.ts <<'TS'
@@ -153,6 +153,10 @@ import { readOwnedSnapshot } from "@/lib/conversations/owned-snapshot";
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
 import { ownedBranches, withOwnedBranch } from "@/lib/db/owned-branches";
 export default {
+  async onAccountActivity({ ownerId, branchId, isChild }, payload) {
+    if (isChild || payload !== "visibility") throw new Error("Unexpected activity");
+    return Boolean(await getBranchVisibility(ownerId, branchId));
+  },
   async afterBranch(binding) {
     if (await getBranchVisibility(binding.ownerId, binding.branchId)) {
       await readOwnedSnapshot({ ...binding, timeoutMs: 10_000 });
@@ -200,10 +204,12 @@ TS
 cat > plugins/docs-link/src/adapters/agent/hooks/docs-link.ts <<'TS'
 import { defineHook } from "eve/hooks";
 import { resolveAccountBranch } from "@/lib/eve/account-branch";
+import { sendAccountActivity } from "@/lib/eve/activity";
 import { isAccountSession } from "@/lib/eve/session-identity";
 export default defineHook({ events: { "content.completed": async (_event, context) => {
-  if (isAccountSession(context.session)) {
+  if (!context.session.parent && isAccountSession(context.session)) {
     await resolveAccountBranch(context.session, AbortSignal.timeout(10_000));
+    await sendAccountActivity(context.session, "docs-link", "visibility");
   }
 } } });
 TS
@@ -254,6 +260,7 @@ grep -q "docs.reference" chatjs/plugins/docs-link/tool-results.ts
 grep -q "plugins/docs-link/chat.slots" chatjs/generated/installed-app-ui.ts
 grep -q "plugins/docs-link/tool-results" chatjs/generated/installed-app-ui.ts
 grep -q "plugins/docs-link/conversation/lifecycle" chatjs/generated/installed-chat.ts
+node -e 'require("node:assert/strict").equal(require("./chatjs/plugins/docs-link/plugin.json").requiresGateway,true)'
 test -f chatjs/plugins/docs-link/label.js
 test ! -e chatjs/plugins/docs-link/label.test.js
 test -f app/api/docs-link/route.ts

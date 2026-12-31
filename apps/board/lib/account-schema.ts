@@ -1,3 +1,4 @@
+import type { Destination } from "./dispatch-wake";
 import {
   index,
   jsonb,
@@ -51,6 +52,14 @@ export const boardWakeReceipt = pgTable(
     sequence: serial("sequence").notNull(),
     post: text("post"),
     sessionId: text("sessionId"),
+    routing: jsonb("routing").$type<{
+      operation: string;
+      address: string;
+      destination?: Destination;
+      participant?: string;
+      memberProfile?: string;
+      ambient?: true;
+    }>(),
     deliveryId: text("deliveryId"),
     outcome: text("outcome").$type<"completed" | "cancelled" | "failed">(),
   },

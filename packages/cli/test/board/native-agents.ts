@@ -18,6 +18,7 @@ let tasksReleased = false;
 const interrupted = Promise.withResolvers<boolean>();
 const releaseInterrupted = Promise.withResolvers<boolean>();
 let interruptedCalls = 0;
+const sharedPrompts: string[] = [];
 const gateway = model({
   intercept: async (body) => {
     if (!tasksReleased && body.includes("Native waiting follow-up")) {
@@ -38,7 +39,10 @@ const gateway = model({
     if (marker !== undefined && !body.includes("Completed native task")) {
       const role =
         marker === "one" ? "You are Developer." : "You are Accountant.";
-      if (!body.includes(role)) {
+      if (
+        !body.includes(role) ||
+        body.includes("Private configuration sentinel")
+      ) {
         unexpectedTurns.push(marker);
         return null;
       }
@@ -49,6 +53,9 @@ const gateway = model({
     return null;
   },
   script: (body, tools) => {
+    if (body.includes("Grant probe")) {
+      sharedPrompts.push(body);
+    }
     if (body.includes("Native idle without settlement")) {
       return "Leaving task open";
     }
@@ -407,6 +414,118 @@ const verifyDirectMessages = async (
       data: { channel, text: "Unauthorized private post" },
     });
     expect(write.status()).toBe(403);
+    const agentPath = "/api/workspace/agents?workspace=legacy";
+    const settings = await teammate.request.get(agentPath, { headers });
+    expect(settings.status()).toBe(403);
+    const [{ handle }] = await db<
+      { handle: string }[]
+    >`select handle from "BoardAccount" a join "user" u on u.id=a."userId" where u.email='member@example.com'`;
+    const [{ workspace }] = await db<
+      { workspace: string }[]
+    >`select w.id as workspace from "BoardWorkspace" w join "user" u on u.id=w."ownerId" where u.email='dev@localhost'`;
+    const fields = {
+      name: "Personal",
+      instructions: "Owner only sentinel",
+      model: null,
+      paused: false,
+    };
+    const create = await page.request.post(agentPath, {
+      headers,
+      data: fields,
+    });
+    expect(create.status()).toBe(200);
+    const saved = z.object({
+      id: z.string(),
+      revision: z.number(),
+      sharedWith: z.array(z.string()),
+    });
+    let current = saved.parse(await create.json());
+    expect(current.sharedWith).toEqual([]);
+    const share = async (sharedWith: string[], status = 200) => {
+      const response = await page.request.post(agentPath, {
+        headers,
+        data: {
+          ...fields,
+          existing: { id: current.id, revision: current.revision },
+          sharedWith,
+        },
+      });
+      expect(response.status()).toBe(status);
+      if (status === 200) {
+        current = saved.parse(await response.json());
+      }
+    };
+    const lookup = async (client: Page, space = "legacy") => {
+      const response = await client.request.get(
+        `/api/workspace/board/members?workspace=${space}`,
+        { headers }
+      );
+      expect(response.status()).toBe(200);
+      expect(await response.text()).not.toContain(fields.instructions);
+      return memberSchema
+        .parse(await response.json())
+        .find((item) => item.name === fields.name);
+    };
+    const send = async (client: Page, space: string, destination: string) => {
+      const response = await client.request.post(
+        `/api/workspace/board/messages?workspace=${space}`,
+        {
+          headers,
+          data: { channel: destination, text: "@personal Grant probe" },
+        }
+      );
+      expect(response.status(), await response.text()).toBe(201);
+      const root = z
+        .object({ message: z.object({ id: z.string() }) })
+        .parse(await response.json()).message.id;
+      await expect
+        .poll(
+          async () => {
+            const result = await client.request.get(
+              `/api/workspace/board/messages/${root}?workspace=${space}`,
+              { headers }
+            );
+            const { replies: received } = z
+              .object({
+                replies: z.array(
+                  z.object({
+                    text: z.string(),
+                    by: z.object({ actor: z.string() }),
+                  })
+                ),
+              })
+              .parse(await result.json());
+            return received.some(
+              (item) =>
+                item.text === "Native agent answer" &&
+                item.by.actor.includes(space === "legacy" ? "+dm-" : "+agent-")
+            );
+          },
+          { timeout: 45_000 }
+        )
+        .toBe(true);
+    };
+    expect(await lookup(teammate)).toBeUndefined();
+    await share([crypto.randomUUID()], 403);
+    await share([handle]);
+    const invited = await lookup(teammate);
+    const dm = z.string().parse(invited?.direct);
+    await send(teammate, "legacy", dm);
+    await share([workspace]);
+    expect(await lookup(teammate)).toBeUndefined();
+    const revoked = await teammate.request.post(
+      "/api/workspace/board/messages",
+      { headers, data: { channel: dm, text: "Revoked" } }
+    );
+    expect(revoked.status()).toBe(403);
+    await page.goto(`/board?workspace=${workspace}`);
+    expect(await lookup(page, workspace)).toBeDefined();
+    await send(page, workspace, `w-${workspace}/general`);
+    await share([]);
+    expect(await lookup(page, workspace)).toBeUndefined();
+    expect(sharedPrompts.length).toBeGreaterThanOrEqual(2);
+    expect(sharedPrompts.join(" ")).not.toContain(fields.instructions);
+    expect(sharedPrompts.join(" ")).not.toContain("Native private message");
   } finally {
     await teammate.close();
     await db.end();
@@ -513,6 +632,7 @@ const verifyIdleRelease = async (
       epoch: expect.any(Number),
       released: "1",
     });
+  return idle;
 };
 
 const verifyWorkerCrash = async (
@@ -667,7 +787,12 @@ try {
         const create = async (name: string) => {
           await agents.getByRole("button", { name: "New agent" }).click();
           await agents.getByLabel("Name").fill(name);
-          await agents.getByLabel("Instructions").fill(`You are ${name}.`);
+          await agents
+            .getByLabel("Instructions")
+            .fill("Private configuration sentinel");
+          const team = agents.getByRole("checkbox", { name: "Team workspace" });
+          await expect(team).not.toBeChecked();
+          await team.check();
           await agents.getByRole("button", { name: "Create agent" }).click();
           await expect(agents.getByText(name, { exact: true })).toBeVisible();
         };
@@ -860,7 +985,7 @@ try {
           .toEqual([
             members.find((member) => member.name === "Developer")?.actor,
           ]);
-        await verifyIdleRelease(
+        const idle = await verifyIdleRelease(
           page,
           headers,
           task,
@@ -881,26 +1006,17 @@ try {
             agents.getByRole("button", { name: "Save agent" })
           ).toHaveCount(0);
         };
+        // Only a signed-in member may initiate the task. The self-hosted
+        // worker endpoint always posts as +agent, regardless of profile headers.
+        const recovery = await task("Developer", "Native recovery", [idle]);
+        expect(await state(recovery)).toBe("waiting");
         await edit(true);
+        const ready = await page.request.post(
+          `/api/workspace/board/tasks/${recovery}/needs`,
+          { headers, data: { needs: [] } }
+        );
+        expect(ready.ok(), await ready.text()).toBe(true);
         const developer = members.find((member) => member.name === "Developer");
-        const human = members.find((member) => member.kind === "person");
-        const workerHeaders = {
-          ...apiEncoding,
-          authorization: `Bearer ${env.BOARD_SECRET}`,
-          "x-board-profile": z.string().parse(human?.actor.split("+").at(-1)),
-        };
-        const posted = await page.request.post("/api/board/tasks", {
-          headers: workerHeaders,
-          data: {
-            text: "Native recovery",
-            for: developer?.actor,
-            channel: "workspace/docs",
-          },
-        });
-        expect(posted.status(), await posted.text()).toBe(201);
-        const recovery = z
-          .object({ task: z.object({ id: z.string() }) })
-          .parse(await posted.json()).task.id;
         const profile = z.string().parse(developer?.actor.split("+").at(-1));
         // Let the native watcher acknowledge the assignment while the agent is paused.
         // Then an independent worker claims through the running coordinator and exits.

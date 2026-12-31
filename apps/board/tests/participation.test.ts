@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test";
+import { byPrincipal } from "eve/memory/scope";
+import {
+  threadAddress,
+  threadIdentity,
+} from "../chatjs/shared/board/thread-protocol";
 import { createHash } from "node:crypto";
 import { callerFor, senderFrom } from "../lib/board/trigger";
 import { githubWriter } from "../lib/board/github-access";
@@ -149,13 +154,68 @@ test("managed Board's native route requires this deployment and the SDK's exact 
   expect(() => policy({ ...claims, deployment_id: undefined })).toThrow();
 });
 
-test("participant sessions never share a trusted thread, another sender or another thread", async () => {
-  const { boardSession } = await import("../lib/board/wake");
-  const first = boardSession({ thread: "21", participant: "outside" });
-  expect(first).toBe(boardSession({ thread: "21", participant: "outside" }));
-  expect(first).not.toBe(boardSession({ thread: "21" }));
-  expect(first).not.toBe(
-    boardSession({ thread: "22", participant: "outside" })
-  );
-  expect(first).not.toBe(boardSession({ thread: "21", participant: "other" }));
+const address = (input: Parameters<typeof threadAddress>[0]) =>
+  threadAddress(input, "board");
+test("participant sessions never share a trusted thread, another sender or another thread", () => {
+  const first = address({ thread: "21", participant: "outside" });
+  expect(first).toBe(address({ thread: "21", participant: "outside" }));
+  expect(first).not.toBe(address({ thread: "21" }));
+  expect(first).not.toBe(address({ thread: "22", participant: "outside" }));
+  expect(first).not.toBe(address({ thread: "21", participant: "other" }));
+});
+
+test("a shared worker credential cannot merge EVE memory across boards, workspaces, agents or threads", () => {
+  const destination = {
+    workspace: crypto.randomUUID(),
+    agentId: crypto.randomUUID(),
+    userId: "first",
+    membershipId: "one",
+  };
+  const delivery = { thread: "23", destination };
+  const caller = {
+    principalType: "service",
+    principalId: "board",
+    authenticator: "chatjs-board-threads",
+    attributes: {},
+  };
+  const scope = (key: string) => {
+    const current = threadIdentity(caller, key);
+    return byPrincipal({
+      abortSignal: new AbortController().signal,
+      session: { id: "session", auth: { current, initiator: current } },
+      channel: { kind: "channel:board-threads", metadata: {} },
+    });
+  };
+  const original = threadAddress(delivery, "alpha");
+  expect(
+    threadAddress(
+      {
+        ...delivery,
+        destination: { ...destination, userId: "second", membershipId: "two" },
+      },
+      "alpha"
+    )
+  ).toBe(original);
+  const addresses = [
+    original,
+    threadAddress(delivery, "beta"),
+    threadAddress({ ...delivery, thread: "24" }, "alpha"),
+    threadAddress(
+      {
+        ...delivery,
+        destination: { ...destination, workspace: crypto.randomUUID() },
+      },
+      "alpha"
+    ),
+    threadAddress(
+      {
+        ...delivery,
+        destination: { ...destination, agentId: crypto.randomUUID() },
+      },
+      "alpha"
+    ),
+  ];
+  expect(new Set(addresses.map(scope)).size).toBe(addresses.length);
+  const runtime = { ...caller, principalType: "runtime", issuer: "vercel" };
+  expect(threadIdentity(runtime, original)).toBe(runtime);
 });

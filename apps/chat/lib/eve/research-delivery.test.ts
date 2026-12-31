@@ -3,9 +3,24 @@ import { publishResearchReport } from "@/chatjs/plugins/research-reports/deliver
 import { observePublication } from "@/chatjs/plugins/research-reports/publication";
 
 vi.mock("@/lib/db/file-storage-keys", () => ({}));
+vi.mock("@/lib/db/owned-chats", () => ({}));
+vi.mock("@/lib/db/eve-session-binding", () => ({
+  readEveSessionMapping: async () =>
+    await Promise.resolve({
+      state: "bound",
+      id: "branch",
+      sessionId: "session",
+      ownerId: "owner",
+    }),
+}));
+vi.mock("@/integrations/chat/server", async () => {
+  const { default: reports } =
+    await import("@/chatjs/plugins/research-reports/conversation/lifecycle");
+  return { chat: reports };
+});
 const upload = vi.hoisted(() => vi.fn());
-vi.mock("@/chatjs/shared/chat/generated-files", () => ({
-  eveGeneratedFileUploader: () => upload,
+vi.mock("@/lib/eve/published-files", () => ({
+  generatedFileUploader: () => upload,
 }));
 vi.mock("@/chatjs/providers/storage-options", () => ({
   storageId: "vercel-blob",
@@ -117,4 +132,42 @@ it("observes expected and unexpected failures without exposing credentials or fa
   } finally {
     warn.mockRestore();
   }
+});
+
+it("refuses a child, invalid payloads, or a caller-supplied destination", async () => {
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "fixture");
+  const { default: reports } =
+    await import("@/chatjs/plugins/research-reports/conversation/lifecycle");
+  const scope = {
+    pluginId: "research-reports",
+    ownerId: "owner",
+    branchId: "branch",
+    sessionId: "session",
+    isChild: false,
+  };
+  const report = { callId: "call", markdown: "# Report" };
+  await expect(
+    reports.onAccountActivity({ ...scope, isChild: true }, report, undefined)
+  ).resolves.toBe("rejected");
+  await expect(
+    reports.onAccountActivity(
+      scope,
+      { ...report, markdown: " ".repeat(5) },
+      undefined
+    )
+  ).rejects.toThrow();
+  await expect(
+    reports.onAccountActivity(
+      scope,
+      {
+        ...report,
+        markdown: "a".repeat(72_001),
+      },
+      undefined
+    )
+  ).rejects.toThrow();
+  await expect(
+    reports.onAccountActivity(scope, { ...report, ownerId: "other" }, undefined)
+  ).rejects.toThrow();
+  expect(upload).not.toHaveBeenCalled();
 });

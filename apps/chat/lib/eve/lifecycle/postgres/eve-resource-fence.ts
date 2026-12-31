@@ -95,7 +95,8 @@ create or replace trigger eve_resource_fence before insert or update
 do $$ declare table_name text; begin
   foreach table_name in array array['workflow_events', 'workflow_event_slots',
     'workflow_steps', 'workflow_hooks', 'workflow_waits',
-    'workflow_invocations', 'workflow_snapshots', 'workflow_start_hook_admissions']
+    'workflow_invocations', 'workflow_snapshots', 'workflow_start_hook_admissions',
+    'workflow_run_delivery_leases', 'workflow_lock_calls']
   loop
     execute format('create or replace trigger eve_resource_fence before insert or update on workflow.%I for each row execute function workflow.eve_guard_run_payload()', table_name);
   end loop;
@@ -131,6 +132,20 @@ const assertFencedResourceOwnership = async (
   `;
   if (active.length > NO_RESOURCES) {
     throw new Error("Retire active runs before fencing their payloads.");
+  }
+  // A terminal run may still have a delivery holding deferred input. Let
+  // Workflow drain it and close its locks before committing any fences.
+  const pending = await query`
+    select run_id from workflow.workflow_run_delivery_leases where run_id in ${query(runIds)}
+    union all
+    select run_id from workflow.workflow_lock_calls
+      where run_id in ${query(runIds)} and closed_reason is null
+    limit 1
+  `;
+  if (pending.length > NO_RESOURCES) {
+    throw new Error(
+      "Retry deletion after Workflow releases the delivery lease and locks."
+    );
   }
   if (streamIds.length > NO_RESOURCES) {
     const ambiguous = await query`

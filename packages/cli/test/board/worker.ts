@@ -10,7 +10,7 @@ const concurrent = "Review this independent request";
 
 const thread = (page: Page) =>
   page.getByRole("region", { name: "Thread", exact: true });
-const post = async (page: Page, text: string) => {
+export const post = async (page: Page, text: string) => {
   const response = await page.request.post("/api/workspace/board/messages", {
     headers: { origin: new URL(page.url()).origin, "x-chatjs-board": "1" },
     data: { channel: "workspace/docs", text },
@@ -21,11 +21,11 @@ const post = async (page: Page, text: string) => {
     .parse(await response.json());
   return message.id;
 };
-const open = async (page: Page, id: string) => {
+export const open = async (page: Page, id: string) => {
   await page.goto(`/board/c/workspace/docs?thread=${id}`);
   await expect(thread(page)).toBeVisible();
 };
-const finished = async (page: Page) => {
+export const finished = async (page: Page) => {
   await expect(
     thread(page).getByText("Agent finished", { exact: true })
   ).toBeVisible();

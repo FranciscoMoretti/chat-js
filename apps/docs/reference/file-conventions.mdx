@@ -7,7 +7,7 @@ Paths start at the root of your generated project. **Identify the reader before 
 
 ## Project identity
 
-The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`. Chat sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
+The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`. Chat or Board sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
 
 ```json
 { "chatjs": { "app": "board", "backend": "postgres" } }
@@ -34,7 +34,8 @@ All starters use the project root as the worker directory. The exact files prese
 | Path | What belongs there |
 | --- | --- |
 | `agent/agent.ts` | Default export of the EVE agent definition. It imports `agentOptions` from the root `agent.config.ts`. |
-| `agent/channels/eve.ts` | The default export configures the EVE HTTP channel under `/eve/v1`. Chat authenticates its gateway, Board authenticates watcher requests and the standalone starter accepts Vercel OIDC or local development authentication. |
+| `agent/channels/eve.ts` | The default export configures the EVE HTTP channel under `/eve/v1`. Chat authenticates its gateway. Board disables general session access. The standalone starter accepts Vercel OIDC or local development authentication. |
+| `agent/channels/board-threads.ts` | Board supplies this EVE channel by default. Install [Board threads](/plugins/board-threads) on a standalone EVE or Chat worker to accept direct mentions from a connected Board. |
 | `agent/channels/<name>.ts` | A messaging channel definition, such as the default export in `agent/channels/slack.ts`. |
 | `agent/instructions.md` or `agent/instructions/*.ts` | Static instructions or instruction modules. See [Instructions](/customization/prompts) for starter-specific files. |
 | `agent/hooks/*.ts` | Native hook definitions such as a default export from `defineHook`. |
@@ -42,7 +43,7 @@ All starters use the project root as the worker directory. The exact files prese
 | `agent/skills/<name>/SKILL.md` | Instructions for a skill the agent can load on demand. |
 | `agent/sandbox.ts` | The selected sandbox definition when installed. |
 
-EVE discovers the entries above. They import ordinary helpers from `agent/lib/`. Chat keeps account sessions and web model selection in `agent/lib/chat/`. Board keeps thread authorization and delivery in `agent/lib/board/`. Repository access and Factory instructions install separately under `agent/lib/repository/` and `agent/lib/factory/`. When moving a helper, update its imports and check whether a plugin uses its [public API](/reference/application-apis).
+EVE discovers the entries above. They import ordinary helpers from `agent/lib/`. Chat keeps account sessions and web model selection in `agent/lib/chat/`. Board reads EVE session identity and delivers replies in `agent/lib/board/`. Its application checks grants in `lib/board/agent-access.ts` and applies membership checks and usage limits in `lib/board/model-policy.ts`. Both web apps use `lib/eve/session-policy.ts` to bind model selection and tool restrictions. Passing a channel check still requires the agent’s own approval policy to allow the call. Repository access and Factory instructions install separately under `agent/lib/repository/` and `agent/lib/factory/`. When moving a helper, update its imports and check whether a plugin uses its [public API](/reference/application-apis).
 
 Run `bun run eve info --json` from the project root after moving native entries. Verify the discovered worker, tools and channels. See [Agent overview](/core/agent#choose-where-to-add-a-capability) for connections, extensions, memory and instrumentation.
 

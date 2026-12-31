@@ -68,6 +68,10 @@ jobs:
           if [[ "$PART" == core ]]; then
             packages+=(--filter chatjs-monorepo --filter @chatjs/board --filter @chatjs/site
               --filter @chat-js/thread --filter chat-js --filter @chat-js/registry-validation)
+            # Type-aware lint on the docs navigation needs Blume's declarations.
+            if ! git diff --quiet HEAD^1 HEAD -- apps/docs; then
+              packages+=(--filter @chatjs/docs)
+            fi
           fi
           bun install --frozen-lockfile --ignore-scripts "${packages[@]}"
       - name: Check the proposed merge

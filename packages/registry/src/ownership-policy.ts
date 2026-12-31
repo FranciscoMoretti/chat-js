@@ -55,6 +55,12 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "videoModelSchema",
     ],
     "lib/eve/session-identity.ts": ["isAccountSession", "currentAccountOwner"],
+    "lib/eve/published-files.ts": [
+      "generatedFileMetadata",
+      "generatedKey",
+      "generatedFileUploader",
+    ],
+    "lib/eve/activity.ts": ["sendAccountActivity"],
     "lib/eve/model-accounting.ts": ["accountTurn"],
     "lib/conversations/start-conversation.ts": ["startConversation"],
     "lib/conversations/project-creation.ts": ["projectCreationScope"],
@@ -261,22 +267,17 @@ const integrationImports: Readonly<
     owner: "generated-files",
     uses: {
       "lib/eve/conversation-scope.ts": ["resolveEveConversationScope"],
-      "lib/db/eve-files.ts": [
-        "reserveEveGeneratedFile",
-        "withEveConversationFile",
-      ],
-      "lib/file-storage.ts": [
-        "createFileId",
-        "uploadFileAtKey",
-        "getFileMetadata",
-        "downloadFile",
-      ],
+      "lib/eve/channel-files.ts": ["requestToolFile", "maxToolFileBytes"],
     },
   },
   "chatjs/shared/chat/session-operations.ts": {
     owner: "scoped-sessions",
     uses: {
-      "lib/eve/session-requests.ts": ["safeStreamQuery", "sessionEndpoint"],
+      "lib/eve/session-requests.ts": [
+        "readSessionBody",
+        "safeStreamQuery",
+        "sessionEndpoint",
+      ],
     },
   },
   "chatjs/shared/chat/session-client.ts": {
@@ -621,6 +622,7 @@ const serverOnly = new Set([
   "lib/eve/conversation-snapshot.ts",
   "lib/eve/conversation-scope.ts",
   "lib/eve/account-branch.ts",
+  "lib/eve/activity.ts",
   "lib/conversations/start-conversation.ts",
   "lib/conversations/creation-effects.ts",
   "lib/eve/model-selection.ts",

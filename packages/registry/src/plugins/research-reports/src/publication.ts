@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const maxReportCharacters = 72_000;
+
 const report = z.object({
   kind: z.literal("chatjs.tool-result"),
   version: z.literal(1),
@@ -36,10 +38,12 @@ type Publication =
   | "too-large"
   | "accepted";
 
+type Access = "allowed" | "rejected" | "unconfigured";
+
 export const publishReport = async (
   input: ReportCall,
   destination: {
-    access: () => "allowed" | "rejected" | "unconfigured";
+    access: () => Access | Promise<Access>;
     send: (markdown: string) => Promise<void>;
   }
 ): Promise<Publication> => {
@@ -54,7 +58,7 @@ export const publishReport = async (
   if (output.callId !== input.callId) {
     return "rejected";
   }
-  const access = destination.access();
+  const access = await destination.access();
   if (access !== "allowed") {
     return access;
   }
@@ -69,7 +73,7 @@ export const publishReport = async (
   if (text === null || !text.trim()) {
     return "missing";
   }
-  if (text.length > 72_000) {
+  if (text.length > maxReportCharacters) {
     return "too-large";
   }
   await destination.send(text);

@@ -7,6 +7,7 @@ const mounts = [
   { source: "ui/next", target: "" },
   { source: "web/next", target: "" },
   { source: "agent/next", target: "" },
+  { source: "registry/src/shared/session", target: "lib/eve" },
   { source: "hosting/next", target: "" },
   { source: "hosting/runtime", target: "lib" },
   { source: "hosting/adapters/eve", target: "" },

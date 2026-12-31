@@ -5,7 +5,8 @@ import { inspectToolConfiguration } from "../tool-readiness";
 
 export const missingToolConfiguration = (
   name: string,
-  environment: Readonly<NodeJS.ProcessEnv> = process.env
+  environment: Readonly<NodeJS.ProcessEnv> = process.env,
+  appStorageReady?: boolean
 ): string[] =>
   Object.hasOwn(toolRequirements, name)
     ? inspectToolConfiguration(
@@ -15,12 +16,16 @@ export const missingToolConfiguration = (
           gateway: gatewayEnvRequirements,
           storage: storageEnvRequirements,
         },
-        environment
+        environment,
+        appStorageReady
       )
     : [];
 
-export const assertToolConfigured = (name: string): void => {
-  const missing = missingToolConfiguration(name);
+export const assertToolConfigured = (
+  name: string,
+  appStorageReady?: boolean
+): void => {
+  const missing = missingToolConfiguration(name, process.env, appStorageReady);
   if (missing.length > 0) {
     throw new Error(
       `Capability ${name} is unavailable. Configure ${missing.join("; ")} in .env.local, then run chat-js setup.`
