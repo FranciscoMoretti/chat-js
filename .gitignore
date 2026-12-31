@@ -51,6 +51,7 @@ apps/*/playwright/*
 apps/*/uiverify-archive/
 
 tsconfig.tsbuildinfo
+tsconfig.bun-check.tsbuildinfo
 
 packages/*/dist
 packages/cli/templates

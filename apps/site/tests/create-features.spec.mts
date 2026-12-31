@@ -457,8 +457,11 @@ for (const width of [1440, 390]) {
     await page.getByRole("tab", { name: "Appearance", exact: true }).click();
     await unchangedFrame();
     await page.getByRole("button", { name: "Style Nova", exact: true }).click();
+    const styles = page.getByRole("menu");
+    await expect(styles).toBeVisible();
     await unchangedFrame();
     await page.keyboard.press("Escape");
+    await expect(styles).toBeHidden();
     await getCode.click();
     expect(
       commandAppPreset(await page.getByTestId("create-command").textContent())
