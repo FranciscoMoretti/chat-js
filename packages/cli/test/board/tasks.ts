@@ -168,10 +168,22 @@ export const verifyTasks = async (owner: Page, member: Page) => {
   await explain(member, "Fail", "Needs another pass");
   await button(panel(owner), "Reopen").click();
   await button(panel(member), "Claim").click();
-  await button(panel(member), "Renew").click();
-  await panel(member).getByLabel("Task result").fill("Approved by reviewer");
+  // Renewal disables the fieldset and can blur the result input mid-fill.
+  const [renewed] = await Promise.all([
+    member.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/tasks/${id}/renew`)
+    ),
+    button(panel(member), "Renew").click(),
+  ]);
+  expect(renewed.status()).toBe(200);
+  const result = panel(member).getByLabel("Task result");
+  const approval = "Approved by reviewer";
+  await result.fill(approval);
+  await expect(result).toHaveValue(approval);
   await button(panel(member), "Complete").click();
-  await expect(task.getByText("Approved by reviewer")).toBeVisible();
+  await expect(task.getByText(approval)).toBeVisible();
   await expect(task.getByText("completed", { exact: true })).toBeVisible();
   await button(task, "Task details").click();
   await expect(

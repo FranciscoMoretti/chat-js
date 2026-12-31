@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+previous=$(readlink "$(dirname "$0")/../previous")
+hook="$previous/$(basename "$0")"
+if [ -x "$hook" ]; then
+  exec "$hook" "$@"
+fi
