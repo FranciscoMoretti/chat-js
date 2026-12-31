@@ -24,8 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          # GitHub's test merge and its two parents are enough for the diff.
-          fetch-depth: 2
+          # A stacked merge can have the preceding test merge as its first parent.
+          fetch-depth: ${{ github.event.pull_request.stack && 3 || 2 }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -42,11 +42,17 @@ jobs:
             --filter @chat-js/registry --filter @chat-js/registry-validation
       - name: Check the proposed merge
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          STACKED: ${{ github.event.pull_request.stack != null }}
           # Skip similarity analysis for removed and added files.
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"
         run: |
-          test "$(git rev-parse HEAD^1)" = "$BASE"
-          bun scripts/pr-feedback.ts "$BASE"
+          base="$(git rev-parse HEAD^1)"
+          if [[ "$base" != "$PR_BASE" ]]; then
+            # Only a stack may wrap the base branch in a test merge.
+            test "$STACKED" = true
+            test "$(git rev-parse HEAD^1^2)" = "$PR_BASE"
+          fi
+          bun scripts/pr-feedback.ts "$base"
