@@ -645,9 +645,25 @@ try {
           viewport: { width: 1280, height: 900 },
         });
         page.setDefaultTimeout(30_000);
-        await page.goto("/api/dev-login");
-        await page.goto("/settings?workspace=legacy");
         const agents = page.locator("#agents");
+        const openAgentSettings = async () => {
+          await verifyBoardNavigation(page, async () => {
+            await page.goto("/settings?workspace=legacy");
+            // Settings streams independently of the shell. React sets onclick
+            // during hydration, while server-rendered buttons already look enabled.
+            const createButton = agents.getByRole("button", {
+              name: "New agent",
+            });
+            await expect
+              .poll(
+                async () =>
+                  await createButton.evaluate((button) => typeof button.onclick)
+              )
+              .toBe("function");
+          });
+        };
+        await page.goto("/api/dev-login");
+        await openAgentSettings();
         const create = async (name: string) => {
           await agents.getByRole("button", { name: "New agent" }).click();
           await agents.getByLabel("Name").fill(name);
@@ -856,7 +872,7 @@ try {
         }
         // An independent process claims the task and then exits.
         // The Board coordinator stays up and its real lease timer expires.
-        await page.goto("/settings?workspace=legacy");
+        await openAgentSettings();
         const edit = async (paused: boolean) => {
           await agents.getByRole("button", { name: "Edit Developer" }).click();
           await agents.getByLabel("Pause agent").setChecked(paused);
@@ -926,7 +942,7 @@ try {
         const recovered = await taskInfo(recovery);
         expect(recovered.epoch).toBeGreaterThan(original.epoch);
         await verifyWorkerCrash(cwd, env, task, state);
-        await page.goto("/settings?workspace=legacy");
+        await openAgentSettings();
         await agents.getByRole("button", { name: "Edit Developer" }).click();
         await agents
           .getByRole("button", { name: /Model Board default/u })
