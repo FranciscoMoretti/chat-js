@@ -265,13 +265,17 @@ const RuntimeSlot = ({
               sessionId={selected.sessionId}
               ownerId={runtime.ownerId}
               draftScopeId={runtime.chatId}
-              initialMessage={runtime.operation?.message}
+              initialMessage={
+                selected.id === runtime.id
+                  ? runtime.operation?.message
+                  : undefined
+              }
               header={header}
             />
           ) : (
             <section className="flex h-full min-h-0 flex-col">
               <EveChatHeader {...header} />
-              {runtime.operation && (
+              {runtime.operation && snapshot.branchId === runtime.id && (
                 <EveInitialMessage message={runtime.operation.message} />
               )}
               {family.error ? (
@@ -308,6 +312,28 @@ const showChat = (
   );
 };
 
+const isExactBranchRoute = (
+  request: OpenRequest,
+  navigate: boolean,
+  path: string
+): boolean =>
+  !navigate && request.id !== request.chatId && path === `/chat/${request.id}`;
+
+const canOpen = (
+  guard: (() => boolean) | undefined,
+  existing: Runtime | undefined,
+  family: {
+    readonly branches: Parameters<LogicalChat["setBranches"]>[0];
+    readonly promptGroups: Parameters<LogicalChat["setBranches"]>[1];
+  }
+): boolean => {
+  if (!guard || guard()) {
+    return true;
+  }
+  existing?.controller.setBranches(family.branches, family.promptGroups);
+  return false;
+};
+
 /** Mounted in the layout: routes select a view; sessions belong to logical chats. */
 const EveRuntimeProvider = ({
   children,
@@ -340,13 +366,13 @@ const EveRuntimeProvider = ({
     };
   }, [navigation]);
   const open = useCallback(
-    async ({ getFollowUpDraft, ...request }: OpenRequest, navigate = true) => {
+    async (
+      { getFollowUpDraft, stillSelected, ...request }: OpenRequest,
+      navigate = true
+    ) => {
       const startedAt = navigation.current;
       const source = globalThis.location.pathname;
-      const exactBranchRoute =
-        !navigate &&
-        request.id !== request.chatId &&
-        globalThis.location.pathname === `/chat/${request.id}`;
+      const exactBranchRoute = isExactBranchRoute(request, navigate, source);
       // Query resolves the requested chat identity before looking up its owning runtime.
       const identity = await queryClient.query(
         trpc.eve.get.queryOptions({ id: request.id })
@@ -364,6 +390,9 @@ const EveRuntimeProvider = ({
         return;
       }
       const existing = registry.current.get(identity.chatId);
+      if (!canOpen(stillSelected, existing, family)) {
+        return;
+      }
       // Keep unresolved requests visible on their source after a reload, even
       // when the server already created a newer branch before the response was lost.
       const pendingSource =

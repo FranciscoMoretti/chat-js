@@ -6,9 +6,8 @@ import { hasText } from "@/components/text-value";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useContext,
   useMemo,
-  useRef,
-  useState,
   useTransition,
   useSyncExternalStore,
 } from "react";
@@ -17,15 +16,27 @@ import { createClientSnapshot } from "@/components/client-snapshot";
 
 import type { SelectedModelValue } from "@/chatjs/core/chat/turn-model-picker";
 import type { UiToolName } from "@/lib/ai/types";
-import type { EveForkInput } from "@/lib/conversations/contracts";
+import {
+  branchId as parseBranch,
+  messageId as parseMessage,
+  forkAttempt,
+  reduceIntent,
+  operationId,
+} from "@/lib/eve/conversation-intent";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
 import { creationRetryMessage } from "@/lib/conversations/create-conversation";
-import type { EveMessageInput } from "@/lib/eve/message-input";
+import type {
+  MessageId,
+  BranchId,
+  ForkTarget,
+  ForkState,
+  CreationRequest as Operation,
+} from "@/lib/eve/conversation-intent";
+import { finishCurrentCreation } from "@/lib/conversations/creation-storage";
 import { eveMessageTool } from "@/lib/eve/message-tool-selection";
 import {
-  finishCreation,
   prepareCreation,
   prepareSelectedCreation,
   readCreationRequest,
@@ -44,13 +55,8 @@ import {
 } from "@/chatjs/generated/installed-turn-models";
 import { useTRPC } from "@/trpc/react";
 
-import { useEveRuntime } from "./eve-logical-context";
+import { EveLogicalContext, useEveRuntime } from "./eve-logical-context";
 import { useEveAttachments } from "./use-eve-attachments";
-
-type Operation<Request = NonNullable<ReturnType<typeof readCreationRequest>>> =
-  Request extends { message: EveMessageInput | ReadonlyEveMessageInput }
-    ? Omit<Request, "message"> & { readonly message: ReadonlyEveMessageInput }
-    : never;
 
 interface EditContext {
   readonly events?: Parameters<typeof responseModel>[0];
@@ -75,34 +81,32 @@ export const useEveFork = (
   const openRuntime = useEveRuntime();
   const [isNavigating, startTransition] = useTransition();
   const selectedModel = useDefaultModel();
-  const files = useEveAttachments();
-  const { setAttachments } = files;
-  const [editingMessageId, setEditingMessageId] = useState<string>();
-  const [editRestoreFailed, setEditRestoreFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [rejected, setRejected] = useState(false);
-  const lock = useRef(false);
+  const logical = useContext(EveLogicalContext);
 
   const store = useMemo(
     () =>
       createClientSnapshot<{
         draft: string;
+        attachments: readonly Readonly<DraftAttachment>[];
+        editRestoreFailed: boolean;
+        busy: boolean;
         selectedTool: UiToolName | null;
         modelSelectionValue: SelectedModelValue | undefined;
-        source: EveForkInput | undefined;
-        pending: Operation | undefined;
-        editingBoundary: string | undefined;
+        intent: ForkState;
+        editingMessageId: MessageId | undefined;
         restoreFailed: boolean;
         loaded: boolean;
         failure: string;
       }>(
         {
           draft: "",
+          attachments: [],
+          editRestoreFailed: false,
+          busy: false,
           selectedTool: null,
           modelSelectionValue: undefined,
-          source: undefined,
-          pending: undefined,
-          editingBoundary: undefined,
+          intent: { kind: "draft" },
+          editingMessageId: undefined,
           restoreFailed: false,
           loaded: false,
           failure: "",
@@ -127,32 +131,45 @@ export const useEveFork = (
             if (!operation.fork) {
               return failed;
             }
+            const attempt = forkAttempt(operation, branchId, true);
             const restored = restoreDraft(operation.message);
-            setAttachments(restored.attachments);
+
             return {
               ...current,
               loaded: true,
-              pending: operation,
+              intent: reduceIntent(current.intent, {
+                kind: "restore",
+                attempt,
+                failure: {
+                  kind: "unconfirmed",
+                  notice: creationRetryMessage(),
+                },
+              }),
               modelSelectionValue: operationModelSelection(operation),
               selectedTool: operation.selectedTool ?? null,
-              source: operation.fork,
-              editingBoundary: undefined,
+              editingMessageId:
+                attempt.target.kind === "edit"
+                  ? attempt.target.message
+                  : undefined,
               draft: restored.text,
+              attachments: restored.attachments,
             };
           } catch {
             return failed;
           }
         }
       ),
-    [branchId, ownerId, setAttachments]
+    [branchId, ownerId]
   );
   const {
     draft,
+    attachments,
+    busy,
+    editRestoreFailed,
     selectedTool,
     modelSelectionValue,
-    source,
-    pending,
-    editingBoundary,
+    intent,
+    editingMessageId,
     restoreFailed,
     loaded,
     failure,
@@ -161,13 +178,25 @@ export const useEveFork = (
     store.getSnapshot,
     store.getServerSnapshot
   );
+  const setAttachments = (
+    value: SetStateAction<readonly Readonly<DraftAttachment>[]>
+  ): void => {
+    store.update((current) => ({
+      ...current,
+      attachments:
+        typeof value === "function" ? value(current.attachments) : value,
+    }));
+  };
+  const files = useEveAttachments({ attachments, setAttachments });
+  const setEditRestoreFailed = (value: boolean): void => {
+    store.set("editRestoreFailed", value);
+  };
   const {
     setDraft,
     setSelectedTool,
     setModelSelectionValue,
-    setSource,
-    setPending,
-    setEditingBoundary,
+
+    setEditingMessageId,
     setFailure,
   } = useMemo(
     () => ({
@@ -187,14 +216,8 @@ export const useEveFork = (
       setModelSelectionValue: (value: SelectedModelValue | undefined): void => {
         store.set("modelSelectionValue", value);
       },
-      setSource: (value: EveForkInput | undefined): void => {
-        store.set("source", value);
-      },
-      setPending: (value: Operation | undefined): void => {
-        store.set("pending", value);
-      },
-      setEditingBoundary: (value: string | undefined): void => {
-        store.set("editingBoundary", value);
+      setEditingMessageId: (value: MessageId | undefined): void => {
+        store.set("editingMessageId", value);
       },
       setFailure: (value: string): void => {
         store.set("failure", value);
@@ -203,59 +226,100 @@ export const useEveFork = (
     [store]
   );
 
-  const execute = async (operation: Operation): Promise<void> => {
+  const pending = "attempt" in intent ? intent.attempt.request : undefined;
+  const rejected =
+    intent.kind === "failed" && intent.failure.kind === "rejected";
+  const dispatch = (
+    event: Parameters<typeof reduceIntent<ForkTarget, Operation>>[1]
+  ): void => {
+    store.update((current) => ({
+      ...current,
+      intent: reduceIntent(current.intent, event),
+    }));
+  };
+  const execute = async (
+    operation: Operation,
+    stillSelected: () => boolean
+  ): Promise<void> => {
+    const id = operationId.parse(operation.operationId);
+    if (store.getSnapshot().intent.kind === "failed") {
+      dispatch({ kind: "retry", id });
+    } else {
+      dispatch({ kind: "submit", attempt: forkAttempt(operation, branchId) });
+    }
+    const active = store.getSnapshot().intent;
+    if (active.kind !== "submitting" || active.attempt.id !== id) {
+      return;
+    }
     const binding = await resolveCreationRequest(
       sessionStorage,
       ownerId,
-      operation,
+      active.attempt.request,
       { branchId }
     );
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: trpc.eve.branches.pathKey(),
-        refetchType: "none",
-      }),
-      queryClient.invalidateQueries({ queryKey: trpc.eve.list.pathKey() }),
-    ]);
-    await openRuntime({ ...binding, operation, ownerId });
+    dispatch({ kind: "bind", id });
     startTransition(() => {
-      // App Router Activity can keep this source route mounted while its successor
-      // is active. Clear the fulfilled editor in the navigation transition so
-      // recovery cannot revive an operation storage has already released.
-      setPending(undefined);
       setEditingMessageId(undefined);
-      setEditingBoundary(undefined);
-      setSource(undefined);
+
       setDraft("");
       setSelectedTool(null);
       setModelSelectionValue(undefined);
       setEditRestoreFailed(false);
       setAttachments([]);
     });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: trpc.eve.branches.pathKey(),
+        refetchType: stillSelected() ? "none" : "active",
+      }),
+      queryClient.invalidateQueries({ queryKey: trpc.eve.list.pathKey() }),
+    ]);
+    if (stillSelected()) {
+      await openRuntime({ ...binding, operation, ownerId, stillSelected });
+    }
   };
   const clearRejectedRequest = (): void => {
-    finishCreation(sessionStorage, ownerId, { branchId });
-    const operation = store.getSnapshot().pending;
-    if (operation?.forkKind === "edit") {
-      setEditingBoundary(operation.fork?.beforeMessageId);
-    }
-    setPending(undefined);
-    setRejected(false);
-  };
-  const run = async (action: () => Promise<void>): Promise<void> => {
-    if (lock.current) {
+    const state = store.getSnapshot().intent;
+    if (state.kind !== "failed" || state.failure.kind !== "rejected") {
       return;
     }
-    lock.current = true;
-    setBusy(true);
+    finishCurrentCreation(sessionStorage, ownerId, state.attempt.id, {
+      branchId,
+    });
+    dispatch({ kind: "discard", id: state.attempt.id });
+  };
+  const run = async (
+    action: (guard: () => boolean) => Promise<void>
+  ): Promise<void> => {
+    if (store.getSnapshot().busy) {
+      return;
+    }
+    store.set("busy", true);
     setFailure("");
     await withTaskCleanup(
       async () => {
         try {
-          await action();
+          const path = globalThis.location.pathname;
+          const current = logical?.controller.navigationGuard();
+          await action(
+            () => globalThis.location.pathname === path && (current?.() ?? true)
+          );
         } catch (error) {
+          const current = store.getSnapshot().intent;
+          if (current.kind === "submitting") {
+            dispatch({
+              kind: "fail",
+              id: current.attempt.id,
+              failure:
+                error instanceof CreationRejectedError
+                  ? { kind: "rejected", notice: error.message }
+                  : {
+                      kind: "unconfirmed",
+                      notice: creationRetryMessage(error),
+                    },
+            });
+          }
           if (error instanceof CreationRejectedError) {
-            setRejected(true);
             try {
               clearRejectedRequest();
             } catch {
@@ -263,8 +327,7 @@ export const useEveFork = (
               return;
             }
           }
-          if (store.getSnapshot().pending) {
-            setFailure(creationRetryMessage(error));
+          if ("attempt" in store.getSnapshot().intent) {
             return;
           }
           setFailure(
@@ -275,8 +338,7 @@ export const useEveFork = (
         }
       },
       () => {
-        lock.current = false;
-        setBusy(false);
+        store.set("busy", false);
       }
     );
   };
@@ -288,7 +350,7 @@ export const useEveFork = (
     },
     editContext?: EditContext
   ): Promise<void> => {
-    await run(async () => {
+    await run(async (guard) => {
       const boundary = message.id;
       if (
         pending ||
@@ -318,17 +380,16 @@ export const useEveFork = (
       setSelectedTool(originalTool);
       setModelSelectionValue(editingSelection);
       setDraft(text);
-      setSource(fork);
+
       if (!regeneration) {
         setEditRestoreFailed(false);
-        setEditingBoundary(boundary);
-        setEditingMessageId(message.id);
+        setEditingMessageId(parseMessage.parse(boundary));
         files.setAttachments([]);
       }
       // Re-upload the exact native bytes; never silently drop a file on an edit.
-      let attachments: DraftAttachment[];
+      let restoredFiles: DraftAttachment[];
       try {
-        attachments = message.parts.some(
+        restoredFiles = message.parts.some(
           (part: ReadonlyEveMessagePart) => part.type === "file"
         )
           ? await restoreAttachments.mutateAsync({
@@ -342,7 +403,7 @@ export const useEveFork = (
         }
         throw error;
       }
-      files.setAttachments(attachments);
+      files.setAttachments(restoredFiles);
       if (regeneration) {
         if (!hasText(modelId) || typeof modelId !== "string") {
           throw new Error(
@@ -352,22 +413,26 @@ export const useEveFork = (
         const operation = prepareCreation(
           sessionStorage,
           ownerId,
-          draftMessage(text, attachments),
+          draftMessage(text, restoredFiles),
           modelId,
           { branchId, fork, forkKind: "regenerate" },
           originalTool ?? undefined
         );
-        setPending(operation);
-        await execute(operation);
-      } else {
-        setEditingMessageId(message.id);
+
+        await execute(operation, guard);
       }
     });
   };
   const submitFork = async (
+    guard: () => boolean,
     message: ReadonlyEveMessageInput,
     modelIds: readonly string[],
-    scope: { fork: EveForkInput; forkKind?: "edit" },
+    scope:
+      | Readonly<{
+          fork: Readonly<{ branchId: BranchId; beforeMessageId: MessageId }>;
+          forkKind: "edit";
+        }>
+      | Readonly<{ fork: Readonly<{ branchId: BranchId }>; forkKind?: never }>,
     tool: UiToolName | undefined,
     clearComposer = false
   ): Promise<void> => {
@@ -382,8 +447,8 @@ export const useEveFork = (
     if (clearComposer) {
       clearSubmittedDraft?.(operation.message, operation.selectedTool);
     }
-    setPending(operation);
-    await execute(operation);
+
+    await execute(operation, guard);
   };
   return {
     begin,
@@ -393,9 +458,8 @@ export const useEveFork = (
         return;
       }
       setEditingMessageId(undefined);
-      setEditingBoundary(undefined);
       setEditRestoreFailed(false);
-      setSource(undefined);
+
       setFailure("");
     },
     fromHere: async (
@@ -404,23 +468,23 @@ export const useEveFork = (
       requestedTool?: UiToolName,
       clearComposer = true
     ) => {
-      await run(async () => {
+      await run(async (guard) => {
         if (!loaded || restoreFailed || pending || hasText(editingMessageId)) {
           return;
         }
         await submitFork(
+          guard,
           message,
           modelIds,
-          { fork: { branchId } },
+          { fork: { branchId: parseBranch.parse(branchId) } },
           requestedTool,
           clearComposer
         );
       });
     },
     draft,
-    editingBoundary,
     editingMessageId,
-    error: failure,
+    error: failure || (intent.kind === "failed" ? intent.failure.notice : ""),
     family,
     files,
     locked:
@@ -440,15 +504,18 @@ export const useEveFork = (
       value: modelSelectionValue ?? selectedModel,
     },
     pending,
+    intent,
     recovery: pending
       ? {
-          message: pending.message,
+          ...("attempt" in intent && intent.attempt.target.kind !== "legacy"
+            ? { kind: intent.attempt.target.kind }
+            : { kind: "branch" as const, message: pending.message }),
           label: "modelIds" in pending ? "Retry replies" : "Retry version",
         }
       : undefined,
     rejected,
     retry: async () => {
-      await run(async () => {
+      await run(async (guard) => {
         if (pending && rejected) {
           try {
             clearRejectedRequest();
@@ -456,7 +523,7 @@ export const useEveFork = (
             setFailure("We couldn’t clear this draft. Try again.");
           }
         } else if (pending) {
-          await execute(pending);
+          await execute(pending, guard);
         }
       });
     },
@@ -464,23 +531,30 @@ export const useEveFork = (
     setDraft,
     setSelectedTool,
     submit: async () => {
-      await run(async () => {
+      await run(async (guard) => {
         if (
           !loaded ||
           restoreFailed ||
           editRestoreFailed ||
           isNavigating ||
           pending ||
-          !source
+          editingMessageId === undefined
         ) {
           return;
         }
         const modelIds = selectedModelIds(modelSelectionValue ?? selectedModel);
         const message = draftMessage(draft, files.attachments);
         await submitFork(
+          guard,
           message,
           modelIds,
-          { fork: source, forkKind: "edit" },
+          {
+            fork: {
+              branchId: parseBranch.parse(branchId),
+              beforeMessageId: editingMessageId,
+            },
+            forkKind: "edit",
+          },
           selectedTool ?? undefined
         );
       });

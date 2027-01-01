@@ -32,7 +32,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
-vi.mock("@/components/eve/eve-logical-context", () => ({
+vi.mock("@/components/eve/eve-logical-context", async (original) => ({
+  ...(await original<typeof import("@/components/eve/eve-logical-context")>()),
   useEveRuntime: () => mocks.openRuntime,
 }));
 

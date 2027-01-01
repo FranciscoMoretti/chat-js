@@ -587,16 +587,16 @@ test("signed-in creation retry saves the follow-up even if the destination draft
   );
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("Message not sent.");
+    .toHaveTextContent(
+      "We couldn’t check your credits. Try again in a moment."
+    );
   await expect.element(page.getByText(detail)).not.toBeInTheDocument();
   await expect.element(composer).toHaveValue(followUp);
   const recovery = page.getByRole("region", { name: "Conversation recovery" });
   await expect.element(recovery).toBeVisible();
   const alert = recovery.getByRole("alert").element();
   expect(alert.querySelector("svg")).not.toBeNull();
-  expect(alert.querySelector(".sr-only")?.textContent).toBe(
-    "Message not sent."
-  );
+  expect(alert.querySelector(".sr-only")).toBeNull();
   expect(
     recovery.element().querySelector('[data-role="user"] [data-slot="bubble"]')
       ?.textContent

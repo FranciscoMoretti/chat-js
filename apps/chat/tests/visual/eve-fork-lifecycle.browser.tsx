@@ -1,3 +1,5 @@
+import { EveLogicalContext } from "@/components/eve/eve-logical-context";
+import { LogicalChat } from "@/lib/eve/logical-chat";
 import React, { act } from "react";
 import { createDomHarness } from "@/components/test-dom-harness";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +36,8 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 
-vi.mock("@/components/eve/eve-logical-context", () => ({
+vi.mock("@/components/eve/eve-logical-context", async (original) => ({
+  ...(await original<typeof import("@/components/eve/eve-logical-context")>()),
   useEveRuntime: () => mocks.openRuntime,
 }));
 
@@ -268,7 +271,7 @@ describe("useEveFork", () => {
       });
 
       expect(required(fork).draft).toBe("Find the answer");
-      expect(required(fork).editingBoundary).toBeUndefined();
+      expect(required(fork).editingMessageId).toBeUndefined();
       expect(required(fork).pending).toBeUndefined();
       expect(required(fork).selectedTool).toBe("deepResearch");
     } finally {
@@ -421,6 +424,50 @@ describe("useEveFork", () => {
       });
     }
   });
+  it("binds a late edit without reclaiming navigation after leaving and returning", async () => {
+    vi.stubGlobal("sessionStorage", storage());
+    const chat = new LogicalChat("chat", branchId);
+    const result = deferred<{ id: string; sessionId: string }>();
+    mocks.resolveCreationRequest.mockReturnValue(result.promise);
+    let fork: ReadonlyNativeSurface<ReturnType<typeof useEveFork>> | undefined;
+    let renderer: ReturnType<typeof createDomHarness> | undefined;
+    act(() => {
+      renderer = createDomHarness(
+        <EveLogicalContext
+          value={{ ownerId, controller: chat, snapshot: chat.getSnapshot() }}
+        >
+          <ForkProbe
+            onValue={(value) => {
+              fork = value;
+            }}
+          />
+        </EveLogicalContext>
+      );
+    });
+    try {
+      await flushEffects();
+      await act(async () => {
+        await required(fork).begin(userMessage());
+      });
+      let done: Promise<void> | undefined;
+      act(() => {
+        done = required(fork).submit();
+      });
+      expect(required(fork).intent.kind).toBe("submitting");
+      chat.leave();
+      chat.selectBranch(branchId);
+      await act(async () => {
+        result.resolve({ id: "new-version", sessionId: "session" });
+        await done;
+      });
+      expect(required(fork).intent.kind).toBe("bound");
+      expect(mocks.openRuntime).not.toHaveBeenCalled();
+    } finally {
+      act(() => {
+        renderer?.unmount();
+      });
+    }
+  });
   it("clears fulfilled edit state in the client navigation transition", async () => {
     const pendingStorage = storage();
     let fork: ReadonlyNativeSurface<ReturnType<typeof useEveFork>> | undefined;
@@ -472,7 +519,6 @@ describe("useEveFork", () => {
       );
       expect(required(fork).pending).toBeUndefined();
       expect(required(fork).editingMessageId).toBeUndefined();
-      expect(required(fork).editingBoundary).toBeUndefined();
       expect(required(fork).draft).toBe("");
       expect(required(fork).selectedTool).toBeNull();
       expect(required(fork).files.attachments).toEqual([]);

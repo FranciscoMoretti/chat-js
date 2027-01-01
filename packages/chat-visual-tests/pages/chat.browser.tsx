@@ -1234,6 +1234,150 @@ test("lost branch response keeps source recovery visible instead of selecting th
   await page.screenshot({ path: "__screenshots__/version-retry.png" });
 });
 
+test("a failed edit stays in the source message before reload", async () => {
+  await renderRoute(conversation, request);
+  const log = page.getByRole("log");
+  await log.getByRole("button", { name: "Edit message" }).first().click();
+  const editor = log.getByRole("textbox", { name: "Message" });
+  const draft = "Revise my summary";
+  await editor.fill(draft);
+  const fetcher = globalThis.fetch;
+  const mock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      if (input === "/api/agent-conversations") {
+        return new Response(null, { status: 503 });
+      }
+      return await fetcher(input, init);
+    });
+  try {
+    await log.getByRole("button", { name: "Send", exact: true }).click();
+    await expect
+      .element(log.getByRole("button", { name: "Retry version" }))
+      .toBeEnabled();
+    await expect.element(editor).toHaveValue(draft);
+    expect(page.getByText(draft, { exact: true }).elements()).toEqual([
+      editor.element(),
+    ]);
+    await expect
+      .element(log.getByRole("alert"))
+      .toHaveTextContent("We couldn’t confirm your edit.");
+  } finally {
+    mock.mockRestore();
+  }
+});
+
+test("a recovered regeneration belongs to its original answer", async () => {
+  const source = Object.values(invoicesTranscripts)[0].find(
+    (message) => message.role === "user"
+  );
+  if (!source) {
+    throw new Error("Missing original prompt");
+  }
+  const draft = "Regeneration should never repeat this prompt";
+  prepareCreation(
+    sessionStorage,
+    session.user.id,
+    draft,
+    invoicesConversation.initialModelId ?? undefined,
+    {
+      branchId: invoicesConversation.id,
+      fork: { branchId: invoicesConversation.id, beforeMessageId: source.id },
+      forkKind: "regenerate",
+    }
+  );
+  await renderRoute(conversation, request);
+  const recovery = page
+    .getByRole("log")
+    .getByRole("region", { name: "Version recovery" });
+  await expect
+    .element(recovery.getByRole("button", { name: "Retry version" }))
+    .toBeEnabled();
+  expect(
+    page.getByRole("region", { name: "Version recovery" }).elements()
+  ).toHaveLength(1);
+  await expect.element(page.getByText(draft)).not.toBeInTheDocument();
+  await expect
+    .element(recovery.getByText("We couldn’t confirm the new reply."))
+    .toBeVisible();
+  await page.screenshot({ path: "__screenshots__/inline-regeneration.png" });
+});
+
+test("an interrupted attachment edit recovers only inside the original turn", async () => {
+  const source = Object.values(invoicesTranscripts)[0].find(
+    (message) => message.role === "user"
+  );
+  if (!source) {
+    throw new Error("Missing edit source");
+  }
+  const draft = "Update my invoice summary";
+  const operation = prepareCreation(
+    sessionStorage,
+    session.user.id,
+    [
+      { type: "text", text: draft },
+      {
+        type: "file",
+        filename: "summary.md",
+        mediaType: "text/markdown",
+        data: "/api/files/abcdefghijklmnopqrstuvwx",
+      },
+    ],
+    invoicesConversation.initialModelId ?? undefined,
+    {
+      branchId: invoicesConversation.id,
+      fork: { branchId: invoicesConversation.id, beforeMessageId: source.id },
+      forkKind: "edit",
+    }
+  );
+  await renderRoute(conversation, request);
+  const log = page.getByRole("log");
+  const editor = log.getByRole("textbox", { name: "Message" });
+  const retry = log.getByRole("button", { name: "Retry version" });
+  await expect.element(editor).toHaveValue(draft);
+  await expect.element(editor).toHaveProperty("readOnly", true);
+  await expect.element(retry).toBeEnabled();
+  expect(page.getByText(draft, { exact: true }).elements()).toEqual([
+    editor.element(),
+  ]);
+  await expect
+    .element(log.getByRole("alert"))
+    .toHaveTextContent("We couldn’t confirm your edit.");
+  const fetcher = globalThis.fetch;
+  const bodies: string[] = [];
+  const mock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      if (input !== "/api/agent-conversations") {
+        return await fetcher(input, init);
+      }
+      if (typeof init?.body === "string") {
+        bodies.push(init.body);
+      }
+      return Response.json(
+        { error: "Internal detail", code: "spending_check_unavailable" },
+        { status: 503 }
+      );
+    });
+  try {
+    await retry.click();
+    await expect
+      .element(log.getByRole("alert"), { timeout: 6000 })
+      .toHaveTextContent("We couldn’t check your credits.");
+    expect(bodies).toEqual([
+      JSON.stringify(operation),
+      JSON.stringify(operation),
+    ]);
+    expect(page.getByText(draft, { exact: true }).elements()).toEqual([
+      editor.element(),
+    ]);
+    await page.screenshot({ path: "__screenshots__/inline-edit-recovery.png" });
+    await captureVariants("inline-edit-recovery");
+  } finally {
+    mock.mockRestore();
+  }
+});
+
 test("a rejected recovered edit reopens the inline editor with its draft", async () => {
   const source = Object.values(invoicesTranscripts)[0].find(
     (message) => message.role === "user"

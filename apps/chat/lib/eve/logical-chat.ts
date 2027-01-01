@@ -1,3 +1,14 @@
+import type { BranchId, ChatId, NodeId } from "./conversation-intent";
+import {
+  initialSelection,
+  navigate,
+  selectTail,
+} from "./conversation-navigation";
+import {
+  branchId as parseBranch,
+  nodeId as parseNode,
+  chatId as parseChat,
+} from "./conversation-intent";
 import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
 import type { ChatBranchGroup } from "@/chatjs/core/chat/contracts";
 import { LogicalCommands } from "./logical-commands";
@@ -32,18 +43,18 @@ interface LogicalNode {
   message: EveMessage;
 }
 interface LogicalChatSnapshot {
-  promptGroups: readonly ChatBranchGroup[];
-  readyBranches: ReadonlySet<string>;
-  chatId: string;
-  branchId: string;
-  cursorId: string | null;
-  nodes: ReadonlyMap<string, LogicalNode>;
-  paths: ReadonlyMap<string, readonly string[]>;
-  aliases: ReadonlyMap<string, string>;
-  children: ReadonlyMap<string | null, readonly string[]>;
-  branches: readonly LogicalBranch[];
-  agents: ReadonlyMap<string, NativeChatAgent>;
-  error?: string;
+  readonly promptGroups: readonly ChatBranchGroup[];
+  readonly readyBranches: ReadonlySet<string>;
+  readonly chatId: ChatId;
+  readonly branchId: BranchId;
+  readonly cursorId: NodeId | null;
+  readonly nodes: ReadonlyMap<string, LogicalNode>;
+  readonly paths: ReadonlyMap<string, readonly string[]>;
+  readonly aliases: ReadonlyMap<string, string>;
+  readonly children: ReadonlyMap<string | null, readonly string[]>;
+  readonly branches: readonly LogicalBranch[];
+  readonly agents: ReadonlyMap<string, NativeChatAgent>;
+  readonly error?: string;
 }
 
 const logicalNativeId = (sessionId: string, message: EveMessage): string =>
@@ -197,31 +208,27 @@ class LogicalChat {
   private groupByOperation = new Map<string, ChatBranchGroup>();
   private readonly agents = new Map<string, NativeChatAgent>();
   private readonly listeners = new Set<() => void>();
-  private selected: string;
-  private cursor: string | null = null;
-  private follow = true;
+  private selection: ReturnType<typeof initialSelection>;
   private visible = false;
-  private hydrateLatest: boolean;
-  private pendingSelection?: { branchId: string; onSelected?: () => void };
+  private onSelected: (() => void) | undefined;
   private snapshot: LogicalChatSnapshot;
 
-  public readonly chatId: string;
+  public readonly chatId: ChatId;
   public constructor(
     chatId: string,
     initialBranchId: string,
     hydrateLatest = false
   ) {
-    this.hydrateLatest = hydrateLatest;
-    this.chatId = chatId;
-    this.selected = initialBranchId;
+    this.chatId = parseChat.parse(chatId);
+    this.selection = initialSelection(initialBranchId, hydrateLatest);
     this.snapshot = {
       promptGroups: this.promptGroups,
       agents: new Map(),
       aliases: new Map(),
       branches: [],
-      chatId,
+      chatId: this.chatId,
       children: new Map(),
-      branchId: initialBranchId,
+      branchId: this.selection.branch,
       cursorId: null,
       nodes: new Map(),
       paths: new Map(),
@@ -294,21 +301,23 @@ class LogicalChat {
     this.visible = visible;
   }
 
-  public leave(): void {
-    this.hydrateLatest = false;
-    this.follow = false;
-    this.pendingSelection = undefined;
+  public navigationGuard(): () => boolean {
+    const { revision } = this.selection;
+    return () => this.selection.revision === revision;
   }
-
+  public leave(): void {
+    this.selection = navigate(this.selection, { kind: "leave" });
+    this.onSelected = undefined;
+  }
   public selectBranch(branchId: string, onSelected?: () => void): void {
-    this.hydrateLatest = false;
-    this.follow = true;
-    this.pendingSelection = { branchId, onSelected };
+    this.selection = navigate(this.selection, {
+      kind: "select",
+      branch: parseBranch.parse(branchId),
+    });
+    this.onSelected = onSelected;
     this.publish();
   }
-
   public selectNode(id: string): void {
-    this.hydrateLatest = false;
     let node = this.snapshot.nodes.get(id);
     if (!node) {
       return;
@@ -318,11 +327,14 @@ class LogicalChat {
       node = this.snapshot.nodes.get(last) ?? node;
       last = (this.snapshot.children.get(node.id) ?? []).at(-1);
     }
-    this.pendingSelection = undefined;
-    this.selected = node.branchId;
-    this.cursor = node.id;
-    this.follow =
-      node.message.role === "user" && busy(this.agents.get(node.branchId));
+    this.onSelected = undefined;
+    this.selection = navigate(this.selection, {
+      kind: "node",
+      branch: parseBranch.parse(node.branchId),
+      cursor: parseNode.parse(node.id),
+      follow:
+        node.message.role === "user" && busy(this.agents.get(node.branchId)),
+    });
     this.publish();
   }
 
@@ -350,13 +362,12 @@ class LogicalChat {
     paths: ReadonlyMap<string, readonly string[]>
   ): void {
     if (
-      this.hydrateLatest &&
+      this.selection.kind === "hydrate" &&
       paths.size === this.branches.length &&
       this.branches.every(
         (branch) => this.agents.get(branch.id)?.status !== "resuming"
       )
     ) {
-      this.hydrateLatest = false;
       const newest = this.branches
         .toSorted(
           (left, right) =>
@@ -365,7 +376,10 @@ class LogicalChat {
         )
         .at(-1);
       if (newest) {
-        this.selected = newest.id;
+        this.selection = navigate(this.selection, {
+          kind: "hydrate",
+          branch: parseBranch.parse(newest.id),
+        });
       }
     }
   }
@@ -374,27 +388,23 @@ class LogicalChat {
     paths: ReadonlyMap<string, readonly string[]>,
     readyBranches: ReadonlySet<string>
   ): (() => void) | undefined {
-    const pending = this.pendingSelection;
-    if (!pending || !readyBranches.has(pending.branchId)) {
+    const pending = this.selection;
+    if (pending.kind !== "selecting" || !readyBranches.has(pending.target)) {
       return undefined;
     }
-    const path = paths.get(pending.branchId);
-    if (path === undefined || path.length === 0) {
+    const tail = paths.get(pending.target)?.at(-1);
+    if (tail === undefined) {
       return undefined;
     }
-    this.selected = pending.branchId;
-    this.pendingSelection = undefined;
-    this.cursor = path.at(-1) ?? null;
-    return pending.onSelected;
-  }
-
-  private followSelectedBranch(
-    paths: ReadonlyMap<string, readonly string[]>
-  ): void {
-    const selectedPath = paths.get(this.selected);
-    if (this.follow || !isNonEmptyString(this.cursor)) {
-      this.cursor = (selectedPath ?? []).at(-1) ?? this.cursor;
-    }
+    this.selection = navigate(pending, {
+      kind: "ready",
+      branch: pending.target,
+      cursor: parseNode.parse(tail),
+      revision: pending.revision,
+    });
+    const callback = this.onSelected;
+    this.onSelected = undefined;
+    return callback;
   }
 
   private publish(): void {
@@ -461,7 +471,7 @@ class LogicalChat {
     }
     this.selectHydratedBranch(paths);
     const onSelected = this.selectReadyBranch(paths, readyBranches);
-    this.followSelectedBranch(paths);
+    this.selection = selectTail(this.selection, paths);
     this.snapshot = {
       promptGroups: this.promptGroups,
       agents: new Map(this.agents),
@@ -469,8 +479,8 @@ class LogicalChat {
       branches: this.branches,
       chatId: this.chatId,
       children,
-      branchId: this.selected,
-      cursorId: this.cursor,
+      branchId: this.selection.branch,
+      cursorId: this.selection.cursor,
       error,
       nodes,
       paths,
@@ -486,5 +496,5 @@ class LogicalChat {
 const logicalChatBusy = (snapshot: LogicalChatSnapshot): boolean =>
   [...snapshot.agents.values()].some((agent) => busy(agent));
 
-export { LogicalChat, logicalChatBusy };
+export { LogicalChat, logicalChatBusy, aliasKey };
 export type { LogicalBranch, LogicalChatSnapshot, NativeChatAgent };

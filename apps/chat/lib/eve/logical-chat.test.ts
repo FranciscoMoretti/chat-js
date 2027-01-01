@@ -1,3 +1,13 @@
+import {
+  projectConversation,
+  resolveCancellation,
+} from "./project-conversation";
+import { forkAttempt } from "./conversation-intent";
+import type {
+  LogicalChatSnapshot,
+  LogicalBranch,
+  NativeChatAgent,
+} from "./logical-chat";
 import { logicalResponseSlots } from "@/chatjs/plugins/parallel-responses/logical-response-slots";
 import { conversationOf } from "eve/client";
 import type { EveMessage } from "eve/client";
@@ -5,7 +15,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import type { LogicalBranch, NativeChatAgent } from "./logical-chat";
 import { LogicalChat, logicalChatBusy } from "./logical-chat";
 import { sharedPromptMessageId } from "@/chatjs/core/chat/contracts";
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
@@ -545,4 +554,92 @@ it("separates regeneration of an imported prefix from regeneration of a comparis
   expect(chat.logicalId("history", "u1")).not.toBe(
     sharedPromptMessageId("group")
   );
+});
+
+const project = (
+  kind: "edit" | "regenerate",
+  snapshot: LogicalChatSnapshot
+) => {
+  const attempt = forkAttempt(
+    {
+      operationId: "11111111-1111-4111-8111-111111111111",
+      fork: { branchId: "root", beforeMessageId: "u1" },
+      forkKind: kind,
+      message: "revised",
+    },
+    "root",
+    true
+  );
+  return projectConversation(
+    snapshot,
+    snapshot,
+    {
+      fork: {
+        kind: "failed",
+        attempt,
+        failure: { kind: "unconfirmed", notice: "Retry" },
+      },
+      editing: undefined,
+      delivery: { kind: "draft" },
+    },
+    snapshot.agents
+  );
+};
+
+const native = (turn: string) => ({
+  ...agent(original, "busy"),
+  ...conversationOf([
+    {
+      type: "turn.started",
+      data: { turnId: turn, follows: null, cause: { deliveryId: "d" } },
+      meta: { at: "2026-11-02T00:00:01Z", position: { line: 2, index: 0 } },
+    },
+  ]),
+});
+
+it("projects a single edit or regeneration location and ignores unrelated navigation", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([branch("root"), branch("other")]);
+  chat.observe("root", agent(original));
+  const guard = chat.navigationGuard();
+  const source = chat.getSnapshot();
+  expect(project("edit", source)).toMatchObject({
+    placement: { kind: "editor", message: "u1" },
+    messages: original,
+  });
+  expect(project("regenerate", source)).toMatchObject({
+    placement: { kind: "response", message: "turn_0:assistant" },
+  });
+  chat.selectBranch("other");
+  chat.observe("other", agent(prefix));
+  expect(guard()).toBe(false);
+  expect(project("edit", chat.getSnapshot())).toMatchObject({
+    placement: { kind: "hidden" },
+  });
+  chat.observe("root", agent([...original, message("u3", "user", "turn_2")]));
+  expect(chat.getSnapshot().branchId).toBe("other");
+});
+it("invalidates cancellation handles when EVE advances to another turn", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([branch("root")]);
+  chat.observe("root", native("first"));
+  const snapshot = chat.getSnapshot();
+  const view = projectConversation(
+    snapshot,
+    snapshot,
+    {
+      fork: { kind: "draft" },
+      editing: undefined,
+      delivery: { kind: "draft" },
+    },
+    snapshot.agents
+  );
+  if (view.kind !== "ready" || !view.stop) {
+    throw new Error("Missing active turn");
+  }
+  expect(resolveCancellation(snapshot, view.stop)).toBe(
+    snapshot.agents.get("root")
+  );
+  chat.observe("root", native("second"));
+  expect(resolveCancellation(chat.getSnapshot(), view.stop)).toBeUndefined();
 });

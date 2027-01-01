@@ -5,6 +5,14 @@ description: "Edit and regenerate messages, compare model replies across branche
 
 In [Chat](/core/chat), a conversation is the item you reopen from the sidebar. Each branch has its own message history and native EVE session. The branches of an account chat share a workspace, including its sandbox files. [URL routing](/reference/routing) explains how Chat identifies the chat, branch and session. In [Board](/core/board-threads), each thread has its own session.
 
+## Conversation state
+
+Each branch runs in its own EVE session. The native agent provides the messages, active turn, approvals and final outcome. ChatJS reconstructs the paths through those messages using branch relationships and the identities of copied messages.
+
+While a request is unresolved, ChatJS keeps its operation ID and target together. An edit appears at the original prompt, regeneration at its answer and a comparison at the end of the selected path. Restoring a saved request does not send it. Retry uses the same operation ID. When a request binds, the session supplies its execution state.
+
+Selecting another version or leaving the chat invalidates the previous navigation request. A delayed result can still update its own branch. Stop checks the selected branch, session and active turn before requesting cancellation.
+
 ## Branching
 
 Edit an earlier user message to try a different question, or regenerate an answer to get another response. Chat starts a branch from the selected point in the history. You can revisit the original answer and its later messages.

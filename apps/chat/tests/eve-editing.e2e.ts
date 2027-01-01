@@ -88,16 +88,16 @@ test("edit recovery and regeneration replace the selected turn", async ({
     );
     await editor.getByRole("button", { exact: true, name: "Send" }).click();
     await expect(
-      page.getByRole("button", { name: "Retry version" })
+      userMessage.getByRole("button", { name: "Retry version" })
     ).toBeEnabled({ timeout: 60_000 });
     expect(accepted).toBeDefined();
     await page.reload();
     await expect(
       page
         .getByRole("region", { name: "Version recovery" })
-        .filter({ hasText: "We couldn’t confirm delivery." })
+        .filter({ hasText: "We couldn’t confirm your edit." })
     ).toBeVisible();
-    await page.getByRole("button", { name: "Retry version" }).click();
+    await userMessage.getByRole("button", { name: "Retry version" }).click();
     await expect(page).toHaveURL(new RegExp(`/chat/${chatId}$`, "u"), {
       timeout: 60_000,
     });
@@ -211,11 +211,11 @@ test("edit recovery and regeneration replace the selected turn", async ({
     );
     await editor.getByRole("button", { exact: true, name: "Send" }).click();
     await expect(
-      page.getByRole("button", { name: "Retry version" })
+      userMessage.getByRole("button", { name: "Retry version" })
     ).toBeEnabled();
     await page.reload();
     await expect(
-      page.getByRole("button", { name: "Retry version" })
+      userMessage.getByRole("button", { name: "Retry version" })
     ).toBeVisible();
     await page.getByRole("region", { name: "Version recovery" }).screenshot({
       animations: "disabled",
@@ -231,7 +231,7 @@ test("edit recovery and regeneration replace the selected turn", async ({
       },
       { times: 1 }
     );
-    await page.getByRole("button", { name: "Retry version" }).click();
+    await userMessage.getByRole("button", { name: "Retry version" }).click();
     await expect(
       editor.getByRole("textbox", { exact: true, name: "Message" })
     ).toHaveValue("Keep this edited violet draft.");

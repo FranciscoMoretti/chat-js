@@ -16,7 +16,11 @@ type AccountingWrite =
 
 const reportEveAccountingIssue = (
   scope: AccountingScope,
-  stage: AccountingWrite | "missing-cost" | "missing-receipt",
+  stage:
+    | AccountingWrite
+    | "missing-history"
+    | "missing-cost"
+    | "missing-receipt",
   error?: unknown
 ): void => {
   log.error(

@@ -5,9 +5,10 @@ import { reconcileEveOwnerUsage } from "./reconcile-usage";
 /** Repair recorded usage before checking the balance. This does not reserve funds. */
 export const canStartPaidTurn = async (
   ownerId: string,
-  sessionId?: string
+  sessionId?: string,
+  sourceBranchId?: string
 ): Promise<boolean> => {
-  await reconcileEveOwnerUsage(ownerId, sessionId);
+  await reconcileEveOwnerUsage(ownerId, sessionId, sourceBranchId);
   try {
     return await billing.canSpend(ownerId);
   } catch (error) {

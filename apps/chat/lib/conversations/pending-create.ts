@@ -60,6 +60,9 @@ const readCreationRequest = (
     ) {
       return undefined;
     }
+    if (saved.fork?.branchId !== scope.branchId) {
+      throw new Error("Saved request belongs to another branch.");
+    }
     return saved;
   }
   return undefined;

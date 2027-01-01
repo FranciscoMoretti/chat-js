@@ -56,6 +56,17 @@ test("conversation retains its draft across rerenders and shows delivery recover
     status: "idle",
   };
   const controller = new LogicalChat(branchId, branchId);
+  controller.setBranches([
+    {
+      id: branchId,
+      sessionId,
+      createdAt: "2026-10-10",
+      parentBranchId: null,
+      forkTurnId: null,
+      initialModelId: null,
+      operationId: branchId,
+    },
+  ]);
   controller.observe(branchId, agent);
   const value = { controller, ownerId, snapshot: controller.getSnapshot() };
   const state = await mountNative(

@@ -23,6 +23,7 @@ export const useLogicalChat = (): NonNullable<
 };
 
 export interface OpenRequest {
+  readonly stillSelected?: () => boolean;
   readonly id: string;
   readonly sessionId: string;
   readonly ownerId: string;

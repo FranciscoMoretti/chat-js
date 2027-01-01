@@ -39,14 +39,14 @@ import { isEveAdmissionBusy } from "@/lib/eve/admission-retry";
 import { isEveCommandRejection } from "@/lib/eve/command-rejection";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import { draftMessage, restoreDraft } from "@/lib/eve/draft";
-import type {
-  LogicalChat,
-  LogicalChatSnapshot,
-  NativeChatAgent,
-} from "@/lib/eve/logical-chat";
+import type { NativeChatAgent } from "@/lib/eve/logical-chat";
 import type { ActivePendingEveMessage } from "@/lib/eve/message-delivery";
 import { EVE_MESSAGE_OPERATION_HEADER } from "@/lib/eve/message-delivery";
-import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
+import {
+  projectConversation,
+  resolveCancellation,
+} from "@/lib/eve/project-conversation";
+import type { CancellationTarget } from "@/lib/eve/conversation-intent";
 import {
   activeResponseModel,
   responseModelReferences,
@@ -58,7 +58,7 @@ import { ChatConversationScreen } from "../chat/chat-conversation-screen";
 import { ChatMessageEditor } from "../chat/chat-message-editor";
 import { EveChatError } from "./eve-chat-error";
 import { EveComposer } from "./eve-composer";
-import { EveForkRecovery } from "./eve-fork-recovery";
+import { EveFamilyFailure, EveForkRecovery } from "./eve-fork-recovery";
 import { EveInitialMessage } from "./eve-initial-message";
 import { useLogicalChat } from "./eve-logical-context";
 import { EveLogicalVersions } from "./eve-logical-navigation";
@@ -281,49 +281,6 @@ const conversationPresentation = (
   };
 };
 
-const selectedConversationMessages = (
-  messages: readonly ReadonlyEveMessage[],
-  controller: Readonly<Pick<LogicalChat, "logicalId">>,
-  snapshot: Readonly<Pick<LogicalChatSnapshot, "cursorId" | "nodes">>,
-  branchId: string
-): readonly ReadonlyEveMessage[] => {
-  const selectedPath = new Set<string>();
-  let selectedNode = hasText(snapshot.cursorId)
-    ? snapshot.nodes.get(snapshot.cursorId)
-    : undefined;
-  while (selectedNode) {
-    selectedPath.add(selectedNode.id);
-    selectedNode = hasText(selectedNode.parentId)
-      ? snapshot.nodes.get(selectedNode.parentId)
-      : undefined;
-  }
-  return messages
-    .filter((message) => {
-      if (
-        message.metadata?.optimistic &&
-        message.metadata.status === "failed"
-      ) {
-        return false;
-      }
-      const logicalId = controller.logicalId(branchId, message.id);
-      return (
-        !hasText(snapshot.cursorId) ||
-        (hasText(logicalId) && selectedPath.has(logicalId))
-      );
-    })
-    .map((message) => {
-      const id = controller.logicalId(branchId, message.id);
-      const canonical =
-        typeof id === "string" && id !== ""
-          ? snapshot.nodes.get(id)?.message
-          : undefined;
-      if (canonical) {
-        return { ...message, parts: canonical.parts };
-      }
-      return message;
-    });
-};
-
 const EveConversationEditor = ({
   fork,
   busy,
@@ -342,33 +299,36 @@ const EveConversationEditor = ({
   const handleEditDraft = fork.setDraft;
   const handleEditToolChange = fork.setSelectedTool;
   return (
-    <ChatMessageEditor
-      error={fork.recovery ? undefined : fork.error}
-      composer={
-        <EveComposer
-          autoFocus
-          status={fork.busy ? "submitted" : "ready"}
-          disabled={
-            busy ||
-            commandPending ||
-            hasApproval ||
-            Boolean(pendingMessage) ||
-            fork.locked
-          }
-          readOnly={Boolean(fork.pending)}
-          draft={fork.draft}
-          capabilities={{
-            files: fork.files,
-            selectedTool: fork.selectedTool,
-            onToolChange: handleEditToolChange,
-          }}
-          modelIds={selectedModelIds(fork.modelSelection.value)}
-          modelPicker={<TurnModelPicker {...fork.modelSelection} />}
-          onDraftChange={handleEditDraft}
-          onSubmit={onSubmit}
-        />
-      }
-    />
+    <>
+      {" "}
+      <ChatMessageEditor
+        composer={
+          <EveComposer
+            autoFocus
+            status={fork.busy ? "submitted" : "ready"}
+            disabled={
+              busy ||
+              commandPending ||
+              hasApproval ||
+              Boolean(pendingMessage) ||
+              fork.locked
+            }
+            readOnly={Boolean(fork.pending)}
+            draft={fork.draft}
+            capabilities={{
+              files: fork.files,
+              selectedTool: fork.selectedTool,
+              onToolChange: handleEditToolChange,
+            }}
+            modelIds={selectedModelIds(fork.modelSelection.value)}
+            modelPicker={<TurnModelPicker {...fork.modelSelection} />}
+            onDraftChange={handleEditDraft}
+            onSubmit={onSubmit}
+          />
+        }
+      />
+      <EveForkRecovery fork={fork} />
+    </>
   );
 };
 
@@ -616,6 +576,36 @@ const PendingFork = ({
 
 // This controller coordinates streaming, optimistic delivery, recovery, and comparison state.
 
+const selectedView = (
+  snapshot: ReturnType<typeof useLogicalChat>["snapshot"],
+  fork: ReturnType<typeof useEveFork>,
+  delivery: ReturnType<typeof useEveMessageDelivery>
+) => {
+  const projected = projectConversation(
+    snapshot,
+    snapshot,
+    {
+      fork: fork.intent,
+      editing: fork.editingMessageId,
+      delivery: delivery.state,
+    },
+    snapshot.agents
+  );
+  if (projected.kind === "loading") {
+    throw new Error("Native observer is not ready.");
+  }
+  const { agent, messages, placement, pendingMessage } = projected;
+  const editingMessageId =
+    placement.kind === "editor" ? placement.message : undefined;
+  return {
+    projected,
+    agent,
+    messages,
+    placement,
+    pendingMessage,
+    editingMessageId,
+  };
+};
 const EveConversation = ({
   sessionId,
   branchId,
@@ -636,8 +626,15 @@ const EveConversation = ({
   const { fork, composerDraft, files, comparison, modelIds } = input;
   const handleContinuationModelChange = input.setTurnSelection;
   const delivery = useEveMessageDelivery(sessionId);
-  const pendingMessage = delivery.pending;
   const { controller, snapshot } = useLogicalChat();
+  const {
+    projected,
+    agent,
+    messages,
+    placement,
+    pendingMessage,
+    editingMessageId,
+  } = selectedView(snapshot, fork, delivery);
   const command = useLogicalCommands(controller.commands, branchId);
   const commandFailure = command.failure;
   const commandPending = command.pending;
@@ -646,10 +643,6 @@ const EveConversation = ({
     controller.commands.update(branchId, { failure: error });
   };
   const { text: draft, setText: setDraft } = composerDraft;
-  const agent = snapshot.agents.get(branchId);
-  if (!agent) {
-    throw new Error("Native observer is not ready.");
-  }
   const refreshDeliveryReceipt = useEveDeliveryReceipt(
     sessionId,
     pendingMessage,
@@ -659,18 +652,7 @@ const EveConversation = ({
     pendingMessage || commandPending
       ? undefined
       : conversationError(agent.view, commandFailure, agent.error);
-  // Failed provisional messages are retained in the recovery panel below.
-  // They must not look like accepted transcript entries or survive a retry twice.
-  const messages = selectedConversationMessages(
-    agent.messages,
-    controller,
-    snapshot,
-    branchId
-  );
   const lastMessage = messages.at(-1);
-  const editingMessageId =
-    fork.editingMessageId ??
-    messages.find((message) => message.id === fork.editingBoundary)?.id;
   const responseModels = responseModelReferences(agent.events);
   const activeModelId = activeResponseModel(agent.view, responseModels);
   const modelForMessage = (
@@ -771,9 +753,12 @@ const EveConversation = ({
         });
       }, pending.operationId);
       await refreshDeliveryReceipt(pending.operationId);
+      delivery.unconfirmed(pending);
     } catch (error) {
       if (isEveCommandRejection(error)) {
         delivery.reject(pending, error.message, isEveAdmissionBusy(error));
+      } else {
+        delivery.unconfirmed(pending);
       }
       throw error;
     }
@@ -820,8 +805,9 @@ const EveConversation = ({
       },
     });
   };
-  const cancelExecution = async (executionId: string): Promise<void> => {
-    const execution = controller.getSnapshot().agents.get(executionId);
+  const cancelExecution = async (target: CancellationTarget): Promise<void> => {
+    const executionId = target.branch;
+    const execution = resolveCancellation(controller.getSnapshot(), target);
     if (!execution || controller.commands.get(executionId).cancelling) {
       return;
     }
@@ -847,7 +833,9 @@ const EveConversation = ({
     );
   };
   const cancel = async (): Promise<void> => {
-    await cancelExecution(branchId);
+    if (projected.stop) {
+      await cancelExecution(projected.stop);
+    }
   };
   const handleEditSubmit = fork.submit;
   const statusLabel = conversationStatus(
@@ -878,6 +866,13 @@ const EveConversation = ({
         isReadonly: false,
         messages,
         view: agent.view,
+        recovery:
+          placement.kind === "response"
+            ? {
+                messageId: placement.message,
+                content: <EveForkRecovery fork={fork} />,
+              }
+            : undefined,
         editor: hasText(editingMessageId)
           ? {
               content: (
@@ -888,10 +883,7 @@ const EveConversation = ({
                   hasApproval={hasApproval}
                   pendingMessage={pendingMessage}
                   onSubmit={() => {
-                    const completion = handleEditSubmit();
-                    startEventAction(async () => {
-                      await completion;
-                    });
+                    void handleEditSubmit();
                   }}
                 />
               ),
@@ -974,10 +966,18 @@ const EveConversation = ({
           </MessageScrollerItem>
         )
       }
-      trailing={<PendingFork operation={comparison} />}
+      trailing={
+        placement.kind === "comparison" ? (
+          <>
+            <PendingFork operation={comparison} />
+            <EveForkRecovery fork={fork} />
+          </>
+        ) : undefined
+      }
       notices={
         <>
-          <EveForkRecovery fork={fork} showError={!hasText(editingMessageId)} />
+          <EveFamilyFailure family={fork.family} />
+          {placement.kind === "notice" && <EveForkRecovery fork={fork} />}
           <p aria-live="polite" className="sr-only">
             {statusLabel}
           </p>

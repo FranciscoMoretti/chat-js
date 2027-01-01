@@ -1,171 +1,201 @@
 "use client";
-
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-
+import { useMemo, useSyncExternalStore } from "react";
 import { eveMessageDelivery } from "@/lib/eve/message-delivery";
 import type {
-  DeliveryReceipt,
   PendingEveMessage,
+  DeliveryReceipt,
+  ActivePendingEveMessage,
 } from "@/lib/eve/message-delivery";
+import {
+  reduceIntent,
+  pendingDelivery,
+  operationId,
+  sessionId,
+} from "@/lib/eve/conversation-intent";
+import type { SendTarget, DeliveryState } from "@/lib/eve/conversation-intent";
 
-const createDeliveryStore = (sessionId: string) => {
-  let pending: PendingEveMessage | null = null;
-  let loaded = false;
-  const pendingRef: { current: PendingEveMessage | null | undefined } = {
-    current: undefined,
+const draft: DeliveryState = { kind: "draft" };
+const createDeliveryStore = (session: string) => {
+  const target: SendTarget = {
+    kind: "send",
+    session: sessionId.parse(session),
   };
-  const acknowledged: { current: string | undefined } = { current: undefined };
+  let state: DeliveryState = draft;
+  let loaded = false;
   const listeners = new Set<() => void>();
-  const setPending = (
-    change:
-      | PendingEveMessage
-      | null
-      | ((current: PendingEveMessage | null) => PendingEveMessage | null)
-  ): void => {
-    pending = typeof change === "function" ? change(pending) : change;
+  const publish = (next: DeliveryState): void => {
+    state = next;
     for (const listener of listeners) {
       listener();
     }
   };
+  const restore = (): void => {
+    if (loaded) {
+      return;
+    }
+    loaded = true;
+    const request = eveMessageDelivery.read(sessionStorage, session);
+    if (!request) {
+      return;
+    }
+    if (request.operationId === undefined) {
+      publish({ kind: "legacy", session: target.session, request });
+      return;
+    }
+    const id = operationId.parse(request.operationId);
+    publish(
+      reduceIntent(draft, {
+        kind: "restore",
+        attempt: { id, target, request },
+        failure:
+          request.rejection !== undefined && request.retryable !== true
+            ? { kind: "rejected", notice: request.rejection }
+            : { kind: "unconfirmed", notice: request.rejection ?? "" },
+      })
+    );
+  };
   return {
-    pendingRef,
-    acknowledge: (operationId?: string): void => {
-      acknowledged.current = operationId;
-    },
-    hasAcknowledged: (operationId: string): boolean =>
-      acknowledged.current === operationId,
-    setPending,
-    getSnapshot: () => pending,
-    getServerSnapshot: (): null => null,
+    getSnapshot: () => state,
+    getServerSnapshot: () => draft,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
-      // An acknowledgement may arrive before React subscribes; never resurrect it.
-      if (!loaded) {
-        loaded = true;
-        if (pendingRef.current === undefined) {
-          pendingRef.current = eveMessageDelivery.read(
-            sessionStorage,
-            sessionId
-          );
-        }
-        setPending(pendingRef.current);
-      }
+      restore();
       return () => {
         listeners.delete(listener);
       };
     },
+    accept: (receipt: DeliveryReceipt): void => {
+      restore();
+      if (!("attempt" in state) || receipt.operationId !== state.attempt.id) {
+        return;
+      }
+      if (
+        eveMessageDelivery.acknowledge(
+          sessionStorage,
+          session,
+          state.attempt.request,
+          receipt
+        )
+      ) {
+        publish(reduceIntent(state, { kind: "bind", id: state.attempt.id }));
+      }
+    },
+    hasAcknowledged: (id: string): boolean =>
+      state.kind === "bound" && state.id === id,
+    begin: (
+      input: Parameters<typeof eveMessageDelivery.begin>[2]
+    ): ActivePendingEveMessage => {
+      restore();
+      if (state.kind !== "draft" && state.kind !== "bound") {
+        throw new Error("Resolve the earlier message first.");
+      }
+      const request = eveMessageDelivery.begin(sessionStorage, session, input);
+      publish(
+        reduceIntent(state, {
+          kind: "submit",
+          attempt: {
+            id: operationId.parse(request.operationId),
+            target,
+            request,
+          },
+        })
+      );
+      return request;
+    },
+    unconfirmed: (request: ActivePendingEveMessage): void => {
+      if (
+        state.kind === "submitting" &&
+        state.attempt.id === request.operationId
+      ) {
+        publish(
+          reduceIntent(state, {
+            kind: "fail",
+            id: state.attempt.id,
+            failure: {
+              kind: "unconfirmed",
+              notice: "We couldn’t confirm delivery.",
+            },
+          })
+        );
+      }
+    },
+    reject: (
+      request: PendingEveMessage,
+      message: string,
+      retryable = false
+    ): void => {
+      if (
+        state.kind !== "submitting" ||
+        state.attempt.id !== request.operationId
+      ) {
+        return;
+      }
+      const current = eveMessageDelivery.read(sessionStorage, session);
+      if (current?.operationId !== state.attempt.id) {
+        return;
+      }
+      const rejected = eveMessageDelivery.reject(
+        sessionStorage,
+        session,
+        state.attempt.request,
+        message,
+        retryable
+      );
+      publish(
+        reduceIntent(
+          { ...state, attempt: { ...state.attempt, request: rejected } },
+          {
+            kind: "fail",
+            id: state.attempt.id,
+            failure: retryable
+              ? { kind: "unconfirmed", notice: message }
+              : { kind: "rejected", notice: message },
+          }
+        )
+      );
+    },
+    release: (
+      request: Readonly<Pick<PendingEveMessage, "operationId">>
+    ): void => {
+      if (
+        state.kind === "legacy"
+          ? request.operationId !== undefined
+          : !("attempt" in state) || state.attempt.id !== request.operationId
+      ) {
+        return;
+      }
+      eveMessageDelivery.clear(sessionStorage, session, request.operationId);
+      publish(draft);
+    },
+    retry: (
+      request: PendingEveMessage
+    ): ActivePendingEveMessage | undefined => {
+      if (state.kind !== "failed" || state.attempt.id !== request.operationId) {
+        return undefined;
+      }
+      const next = reduceIntent(state, { kind: "retry", id: state.attempt.id });
+      if (next.kind !== "submitting") {
+        return undefined;
+      }
+      const retried = eveMessageDelivery.retry(
+        sessionStorage,
+        session,
+        state.attempt.request
+      );
+      if (retried) {
+        publish({ ...next, attempt: { ...next.attempt, request: retried } });
+      }
+      return retried;
+    },
   };
 };
-
-export const useEveMessageDelivery = (sessionId: string) => {
-  const store = useMemo(() => createDeliveryStore(sessionId), [sessionId]);
-  const pending = useSyncExternalStore(
+export const useEveMessageDelivery = (session: string) => {
+  const store = useMemo(() => createDeliveryStore(session), [session]);
+  const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot
   );
-  const { pendingRef, acknowledge, hasAcknowledged, setPending } = store;
-
-  const accept = useCallback(
-    (receipt: DeliveryReceipt) => {
-      const { operationId } = receipt;
-      if (!(typeof operationId === "string" && operationId !== "")) {
-        return;
-      }
-      const current =
-        pendingRef.current === undefined
-          ? eveMessageDelivery.read(sessionStorage, sessionId)
-          : pendingRef.current;
-      pendingRef.current = current;
-      if (
-        !current ||
-        current.operationId !== operationId ||
-        !eveMessageDelivery.acknowledge(
-          sessionStorage,
-          sessionId,
-          current,
-          receipt
-        )
-      ) {
-        return;
-      }
-      acknowledge(operationId);
-      pendingRef.current = null;
-      setPending((pendingMessage) => {
-        if (pendingMessage?.operationId === operationId) {
-          return null;
-        }
-        return pendingMessage;
-      });
-    },
-    [sessionId, pendingRef, acknowledge, setPending]
-  );
-
-  return {
-    accept,
-    begin: useCallback(
-      (input: Parameters<typeof eveMessageDelivery.begin>[2]) => {
-        acknowledge();
-        const delivery = eveMessageDelivery.begin(
-          sessionStorage,
-          sessionId,
-          input
-        );
-        pendingRef.current = delivery;
-        setPending(delivery);
-        return delivery;
-      },
-      [sessionId, pendingRef, acknowledge, setPending]
-    ),
-    hasAcknowledged,
-    pending,
-    reject: useCallback(
-      (delivery: PendingEveMessage, message: string, retryable = false) => {
-        const rejected = eveMessageDelivery.reject(
-          sessionStorage,
-          sessionId,
-          delivery,
-          message,
-          retryable
-        );
-        pendingRef.current = rejected;
-        setPending(rejected);
-      },
-      [sessionId, pendingRef, setPending]
-    ),
-    release: useCallback(
-      (delivery: Readonly<Pick<PendingEveMessage, "operationId">>) => {
-        eveMessageDelivery.clear(
-          sessionStorage,
-          sessionId,
-          delivery.operationId
-        );
-        if (pendingRef.current?.operationId === delivery.operationId) {
-          pendingRef.current = null;
-        }
-        setPending((current) => {
-          if (current?.operationId === delivery.operationId) {
-            return null;
-          }
-          return current;
-        });
-      },
-      [sessionId, pendingRef, setPending]
-    ),
-    retry: useCallback(
-      (delivery: PendingEveMessage) => {
-        const retried = eveMessageDelivery.retry(
-          sessionStorage,
-          sessionId,
-          delivery
-        );
-        if (retried) {
-          pendingRef.current = retried;
-          setPending(retried);
-        }
-        return retried;
-      },
-      [sessionId, pendingRef, setPending]
-    ),
-  };
+  const pending = pendingDelivery(state, sessionId.parse(session));
+  return { ...store, pending, state };
 };

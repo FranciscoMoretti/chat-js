@@ -1,4 +1,10 @@
 "use client";
+import {
+  createAttempt,
+  reduceIntent,
+  operationId as parseOperation,
+} from "@/lib/eve/conversation-intent";
+import type { CreateState } from "@/lib/eve/conversation-intent";
 import { pendingChatPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 import type { CreationScope } from "@/lib/conversations/pending-create";
@@ -98,9 +104,7 @@ export const useNewConversation = ({
         followUpDraft: string;
         recoveredFollowUp: boolean;
         selectedTool: UiToolName | null;
-        operation:
-          | ReadonlyNativeSurface<ReturnType<typeof prepareSelectedCreation>>
-          | undefined;
+        intent: CreateState;
         failure: string;
       }>(
         {
@@ -108,7 +112,7 @@ export const useNewConversation = ({
           followUpDraft: "",
           recoveredFollowUp: false,
           selectedTool: null,
-          operation: undefined,
+          intent: { kind: "draft" },
           failure: "",
         },
         (current) => {
@@ -140,7 +144,14 @@ export const useNewConversation = ({
               draft: restored.text,
               followUpDraft: savedFollowUp,
               selectedTool: pending.selectedTool ?? null,
-              operation: pending,
+              intent: reduceIntent(current.intent, {
+                kind: "restore",
+                attempt: createAttempt(pending),
+                failure: {
+                  kind: "unconfirmed",
+                  notice: creationRetryMessage(),
+                },
+              }),
             };
           } catch {
             return {
@@ -157,7 +168,7 @@ export const useNewConversation = ({
     followUpDraft,
     recoveredFollowUp,
     selectedTool,
-    operation: retainedOperation,
+    intent,
     failure,
   } = useSyncExternalStore(
     store.subscribe,
@@ -183,6 +194,8 @@ export const useNewConversation = ({
     }),
     [store]
   );
+  const retainedOperation =
+    "attempt" in intent ? intent.attempt.request : undefined;
   const retained = retainedOperation !== undefined;
   const models = retainedModels(retainedOperation, modelIds);
   const [busy, setBusy] = useState(false);
@@ -192,7 +205,7 @@ export const useNewConversation = ({
   }, [busy, retained, onPendingChange]);
   const clearRequest = (): void => {
     finishCreation(sessionStorage, ownerId, scope);
-    store.set("operation", undefined);
+    store.set("intent", { kind: "draft" });
     if (!project) {
       setOperationId(crypto.randomUUID());
       if (globalThis.location.pathname === pendingChatPath(operationId)) {
@@ -225,7 +238,10 @@ export const useNewConversation = ({
             ...current,
             draft: restoreDraft(operation.message).text,
             selectedTool: operation.selectedTool ?? null,
-            operation,
+            intent: reduceIntent(current.intent, {
+              kind: "submit",
+              attempt: createAttempt(operation),
+            }),
           }));
           if (!project) {
             // As in EVE, keep the mounted composer through dispatch. This URL
@@ -248,6 +264,13 @@ export const useNewConversation = ({
             operation,
             scope
           );
+          store.update((current) => ({
+            ...current,
+            intent: reduceIntent(current.intent, {
+              kind: "bind",
+              id: parseOperation.parse(operation.operationId),
+            }),
+          }));
           if (
             !navigation.isCurrent() ||
             globalThis.location.pathname !== sourcePath
@@ -269,6 +292,24 @@ export const useNewConversation = ({
           if (!navigation.isCurrent()) {
             return;
           }
+          store.update((current) =>
+            current.intent.kind === "submitting"
+              ? {
+                  ...current,
+                  intent: reduceIntent(current.intent, {
+                    kind: "fail",
+                    id: current.intent.attempt.id,
+                    failure:
+                      error instanceof CreationRejectedError
+                        ? { kind: "rejected", notice: error.message }
+                        : {
+                            kind: "unconfirmed",
+                            notice: creationRetryMessage(error),
+                          },
+                  }),
+                }
+              : current
+          );
           if (
             error instanceof CreationRejectedError &&
             error.code === "project_not_found" &&
@@ -286,7 +327,7 @@ export const useNewConversation = ({
               return;
             }
           }
-          if (store.getSnapshot().operation) {
+          if ("attempt" in store.getSnapshot().intent) {
             setFailure(creationRetryMessage(error));
             return;
           }

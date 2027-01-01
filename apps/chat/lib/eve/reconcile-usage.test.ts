@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ClientError } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { reconcileEveOwnerUsage } from "./reconcile-usage";
 import type { withUsageReconciliation } from "@/lib/db/eve-billing";
@@ -49,7 +50,8 @@ vi.mock("../db/owned-chats", () => ({
   recordEveConversationActivity: vi.fn(),
 }));
 vi.mock("./usage", () => ({ ingestEveUsage: mocks.ingest }));
-vi.mock("eve/client", () => ({
+vi.mock("eve/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("eve/client")>()),
   Client: class {
     public sessions = {
       attach: (sessionId: string) => {
@@ -507,4 +509,66 @@ it("attributes a failed sweep to the failing read after the others drain", async
       cursor: 17,
     },
   });
+});
+
+const missing = () =>
+  new ClientError(
+    404,
+    JSON.stringify({ error: "Session not found.", ok: false })
+  );
+it("isolates a missing checkpointed historical root and retries it on the next sweep", async () => {
+  mocks.bindings.mockResolvedValue([
+    { id: "old", sessionId: "old-session", state: "bound" },
+    { id: "here", sessionId: "current", state: "bound" },
+  ]);
+  mocks.cursor
+    .mockResolvedValueOnce(25)
+    .mockResolvedValueOnce(0)
+    .mockResolvedValueOnce(25);
+  mocks.read.mockRejectedValueOnce(missing());
+  await reconcileEveOwnerUsage("owner", "current");
+  expect(mocks.advance).not.toHaveBeenCalled();
+  mocks.events.set("old-session", [usageEvent(25)]);
+  await reconcileEveOwnerUsage("owner", "current");
+  expect(mocks.advance).toHaveBeenCalledWith("owner", "old-session", 26);
+});
+it.each([
+  "target",
+  "edit source",
+  "child",
+  "unpriced",
+  "unknown",
+  "forbidden",
+  "route",
+  "unavailable",
+  "all missing",
+])("still blocks admission on %s", async (reason) => {
+  const rows = [{ id: "old", sessionId: "session", state: "bound" }];
+  if (reason !== "all missing") {
+    rows.push({ id: "here", sessionId: "current", state: "bound" });
+  }
+  if (reason === "child") {
+    mocks.children.mockResolvedValue([
+      { rootSessionId: "session", sessionId: "child" },
+    ]);
+  }
+  mocks.bindings.mockResolvedValue(rows);
+  mocks.cursor.mockResolvedValueOnce(reason === "unknown" ? 0 : 25);
+  mocks.sweep.mockImplementationOnce(async (_owner, reconcile) => {
+    await reconcile(true, new Set(reason === "unpriced" ? ["session"] : []));
+  });
+  const failures = new Map([
+    ["forbidden", new ClientError(403, "Forbidden")],
+    ["route", new ClientError(404, "Page not found")],
+    ["unavailable", new ClientError(503, "Unavailable")],
+  ]);
+  mocks.read.mockRejectedValueOnce(failures.get(reason) ?? missing());
+  await expect(
+    reconcileEveOwnerUsage(
+      "owner",
+      reason === "target" ? "session" : undefined,
+      reason === "edit source" ? "old" : undefined
+    )
+  ).rejects.toMatchObject({ context: { stage: "usage_stream" } });
+  expect(mocks.advance).not.toHaveBeenCalled();
 });

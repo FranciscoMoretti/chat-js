@@ -67,6 +67,10 @@ export interface ChatMessageListProps {
     message: ReadonlyEveMessage,
     response: ReadonlyEveMessage
   ) => void;
+  readonly recovery?: {
+    readonly messageId: string;
+    readonly content: ReadonlyReactNode;
+  };
   readonly editor?: {
     readonly messageId: string;
     readonly content: ReadonlyReactNode;
@@ -355,6 +359,7 @@ export const ChatMessageList = ({
   messages,
   messageKey,
   disabled,
+  recovery,
   actionsDisabled = disabled,
   view,
   ...props
@@ -405,6 +410,7 @@ export const ChatMessageList = ({
         interactionsByCall={interactionsByCall}
         view={view}
       />
+      {recovery?.messageId === message.id && recovery.content}
     </MessageScrollerItem>
   ));
 };

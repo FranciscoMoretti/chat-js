@@ -77,7 +77,7 @@ export const createEveConversationOperation = async (
         );
       }
       checkingSpending = true;
-      if (!(await canStartPaidTurn(ownerId))) {
+      if (!(await canStartPaidTurn(ownerId, undefined, input.fork?.branchId))) {
         return Response.json(
           { error: "Insufficient credits" },
           { status: 402 }
