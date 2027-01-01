@@ -1,0 +1,50 @@
+---
+title: Deploy to Floo
+description: "Deploy ChatJS and its integrated EVE worker to Floo, use Floo managed Postgres for application and workflow data, and schedule hourly cleanup."
+---
+
+Deploy your generated app to [Floo](https://getfloo.com), a platform that builds and runs production web apps with hosting, Postgres, auth, scheduled jobs, and storage, managed through an MCP server and API. The Floo profile mirrors the Render candidate in the repository. It runs the same Next.js server and shared EVE worker, and it is a candidate profile, not a certified one. Start with an app that can send a message locally. [Quickstart](/quickstart)
+
+## 1. Connect the app and its services
+
+Create a Floo app from the app's Git repository, or ask your agent to create it through the [Floo MCP server](https://getfloo.com/docs/guides/mcp). Copy the service settings from `deployment/floo/floo.yaml` in the repository. Floo has no blueprint importer, so the file is the checklist for the web service, the scheduled cleanup job, and the database.
+
+| Service | What to configure |
+| --- | --- |
+| PostgreSQL | Create a Floo managed Postgres database. Set `DATABASE_URL` to its connection string. Set `WORKFLOW_POSTGRES_URL` to a direct or session connection on the same database, or on a second Floo Postgres database used only for workflows. Transaction pooling that rejects prepared statements is not suitable for workflow storage. [Database](/reference/database) |
+| AI gateway | Configure the gateway installed in your app. Adapters use their own credentials or endpoint. [Gateways](/gateways/overview) |
+| File storage | Configure your installed adapter if you selected uploads or generated media. The adapter keeps its own credentials and must be reachable from Floo. [File storage](/storage) |
+| Sandbox | Configure the environment selected in `agent/sandbox.ts` and review its lifecycle requirements before relying on it. [Sandboxes](/deployment/sandboxes) |
+
+## 2. Set credentials and origins
+
+Set `AUTH_SECRET`, `EVE_GATEWAY_SECRET`, and `CRON_SECRET` to independently generated secrets. Run `openssl rand -base64 32` once for each. Supply credentials for every enabled OAuth provider and any installed capabilities in the generated `.env.example`. Make them available during build and runtime. [Environment variables](/reference/env-vars)
+
+Set `APP_URL` to the public HTTPS origin Floo assigns to the deployment, or to the custom domain you attach, and register that origin's OAuth callback URLs. For example, GitHub uses `https://yourdomain.com/api/auth/callback/github`. Without an explicit `APP_URL`, production auth falls back to `appUrl` in `chat.config.ts`.
+
+Set `EVE_INTERNAL_ORIGIN` to `http://127.0.0.1:10000` so health probes and internal gateway calls stay local to the instance, matching the Render profile. Leave `TRUSTED_CLIENT_IP_HEADER` unset until you verify the edge contract, as [Self-hosted](/deployment/self-hosted) requires.
+
+## 3. Initialize the database and deploy
+
+Apply reviewed migrations and workflow setup explicitly before the first deploy and before each rollout. The Floo build does not migrate the database for you.
+
+```bash
+bun install --frozen-lockfile
+bun run --cwd apps/chat setup
+bun run --cwd apps/chat eve:check
+bun run --cwd apps/chat build
+```
+
+Run the [workflow backend check](/reference/database#check-the-workflow-backend-before-deployment) with the target deployment environment after migrations. It records the backend on first use and rejects a later mismatch. Use an isolated database for a new deployment.
+
+After deploying, sign in, send a message, and reload the chat. If you installed uploads, also attach a file and reopen it from the saved conversation. The profile is a candidate until you record the hosted acceptance evidence listed in `deployment/floo/README.md`.
+
+## Cron jobs
+
+The scheduled job in `deployment/floo/floo.yaml` runs `apps/chat/scripts/cleanup.ts` hourly. It calls `/api/cron/cleanup` with `CRON_SECRET` as a bearer token. The route returns 401 for a missing or incorrect token and 503 when cleanup is incomplete. Check the app logs in Floo if scheduled cleanup fails.
+
+To extend cleanup, add to the app's task list in `integrations/cleanup.ts` or contribute a task from a plugin. [Plugin cleanup tasks](/reference/plugin-api)
+
+## Production controls
+
+Review the project domain, OAuth callbacks, gateway spending limits, and storage configuration before opening sign-ups. Apply rate limits appropriate to your traffic on the authenticated EVE endpoints.

@@ -1,0 +1,65 @@
+# Floo hosting profile for ChatJS. Read README.md before provisioning.
+# This mirrors deployment/render/render.yaml so the same source checkout,
+# build, and start commands run on Floo. Floo has no Blueprint importer:
+# create the app and the cron job through the Floo MCP server or API and
+# copy the service settings below. This file installs no adapters.
+services:
+  - type: web
+    name: chatjs
+    runtime: node
+    buildCommand: bun install --frozen-lockfile && bun run --cwd apps/chat build
+    startCommand: cd apps/chat && exec node node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port ${PORT:-10000}
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.20.0
+      - key: BUN_VERSION
+        value: 1.3.1
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: EVE_NEXT_PRODUCTION_PORT
+        value: "4274"
+      - key: EVE_INTERNAL_ORIGIN
+        value: http://127.0.0.1:10000
+      # Public HTTPS origin of the Floo deployment.
+      - key: APP_URL
+        sync: false
+      # Connection string of the Floo managed Postgres database.
+      - key: DATABASE_URL
+        sync: false
+      # Direct or session connection to the same Floo Postgres database,
+      # or to a second Floo Postgres database used only for workflows.
+      - key: WORKFLOW_POSTGRES_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: EVE_GATEWAY_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+  - type: cron
+    name: chatjs-cleanup
+    runtime: node
+    schedule: "0 * * * *"
+    buildCommand: echo 'Dependency-free Node scheduler'
+    startCommand: node apps/chat/scripts/cleanup.ts
+    envVars:
+      - key: NODE_VERSION
+        value: 24.20.0
+      - key: APP_URL
+        fromService:
+          type: web
+          name: chatjs
+          envVarKey: APP_URL
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: chatjs
+          envVarKey: CRON_SECRET
+databases:
+  # Floo managed Postgres provides the application database and, through
+  # WORKFLOW_POSTGRES_URL, the PostgreSQL workflow storage.
+  - name: chatjs-postgres
+    provider: floo-postgres
