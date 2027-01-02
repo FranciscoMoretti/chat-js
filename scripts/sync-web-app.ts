@@ -6,7 +6,10 @@ import {
   defaultPlugins,
   appSelectionSchema,
 } from "../packages/registry/applications";
-import { resolveInfrastructure } from "../packages/registry/infrastructure";
+import {
+  hostingSchema,
+  resolveInfrastructure,
+} from "../packages/registry/infrastructure";
 import { nextHost } from "../packages/web/next-host";
 import { generateInstallation } from "../packages/registry/scripts/installation-generator";
 import { publishFiles } from "../packages/registry/scripts/registry-mirror/publish";
@@ -22,7 +25,7 @@ const boardSettings = async () => {
       kind: "board",
       backend: project.chatjs.backend,
     }),
-    hosting: { target: project.chatjs.hosting },
+    hosting: hostingSchema.parse({ target: project.chatjs.hosting }),
     adapters: boardSources,
   };
 };
