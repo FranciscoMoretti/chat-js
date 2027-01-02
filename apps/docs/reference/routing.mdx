@@ -10,7 +10,7 @@ Chat and Board define their own [Next.js routes](/reference/file-conventions#nex
 | Route | Provided by | Destination |
 | --- | --- | --- |
 | `/` | Chat | New conversation for a signed-in user. [Guest Chat](/plugins/guest-chat) can supply the signed-out screen. |
-| `/chat/:chatId` | Chat | Saved conversation |
+| `/chat/:chatId` | Chat | Conversation, including its first send |
 | `/share/:id` | [Sharing](/plugins/sharing) | Read-only view of a shared branch |
 | `/project/:projectId` | [Projects](/plugins/projects) | Project page and new conversation |
 | `/project/:projectId/chat/:chatId` | Projects | Checks project membership and redirects to the conversation |
@@ -20,7 +20,11 @@ Chat and Board define their own [Next.js routes](/reference/file-conventions#nex
 
 ## Reading the active chat
 
-The `[chatId]` route parameter identifies a saved conversation. Use [`useActiveChatId()`](/core/chat#reading-the-active-chat) to read the ID in both routed and embedded chats.
+The `[chatId]` route parameter identifies a logical conversation. The home composer switches to this address on first send, before the server responds. The URL stays the same when EVE attaches. Use [`useActiveChatId()`](/core/chat#reading-the-active-chat) to read the ID in both routed and embedded chats.
+
+Back from the first send returns to the original home page. **New Chat** opens an empty composer, and sending there replaces that empty entry so Back returns to the previous chat. Opening a chat from the sidebar leaves any in-flight send running. If you return before the server has saved the chat, the same tab can restore the request for explicit retry. A URL alone cannot recover an unsaved message in another tab.
+
+Selecting a version updates `?branch=<branchId>` on the chat URL. Chat checks the ID against the authenticated branch family before loading messages. When a fresh chat link has no valid branch parameter, Chat prioritizes a pending request’s source, then the most recently created bound branch. The order in which sessions respond cannot change that choice.
 
 ## Opening a Board thread
 

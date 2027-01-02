@@ -89,7 +89,7 @@ it("requires a fresh draft after definitive rejection", () => {
   expect(reduceIntent(rejected, { kind: "discard", id })).toEqual(draft);
 });
 it("ignores stale readiness even when the user navigates back to the same target", () => {
-  const first = navigate(initialSelection("root", false), {
+  const first = navigate(initialSelection("root"), {
     kind: "select",
     branch,
   });

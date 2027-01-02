@@ -1,18 +1,12 @@
 "use client";
 
-import type { Answer } from "eve/events";
-
 import { hasText } from "@/components/text-value";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { conversationOf } from "eve/client";
-import type {
-  EveMessage,
-  EveMessagePart,
-  SessionStreamEvent,
-} from "eve/client";
+import type { SessionStreamEvent } from "eve/client";
 import { useEveAgent } from "eve/react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import React, {
   useCallback,
   useEffect,
@@ -25,23 +19,28 @@ import type { JSX as ReactJSX } from "react";
 
 import { MessageFailure } from "./eve-chat-error";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { ChatLoadingShell } from "@/components/chat-loading-shell";
+import { openingBranch } from "@/lib/eve/conversation-navigation";
 import { LogicalChat } from "@/lib/eve/logical-chat";
 import { eveMessageTitle } from "@/lib/eve/message-input";
-import { projectEveMessageDisplay } from "@/lib/eve/message-display";
-import { pendingChatPath } from "@/lib/conversations/creation-storage";
+import {
+  projectEveMessageDisplay,
+  withDeliveryIds,
+} from "@/lib/eve/message-display";
 import {
   hasPendingCreation,
   readCreationFollowUp,
   saveCreationFollowUp,
 } from "@/lib/conversations/pending-create";
 import { followEveConversation } from "@/lib/eve/follow-conversation";
+import { creationPath } from "@/lib/conversations/creation-storage";
 import { pendingEveMetadataMutations } from "@/lib/eve/optimistic-metadata";
 import type { ReadonlyReactNode } from "@/lib/readonly-react-node";
 import { useTRPC } from "@/trpc/react";
 
 import { EveChatHeader } from "./eve-chat-header";
 import { EveConversation } from "./eve-conversation";
+import { ThinkingMessage } from "../thinking-message";
 import { EveInitialMessage } from "./eve-initial-message";
 import {
   EveLogicalContext,
@@ -55,47 +54,6 @@ import { handoffEveComposerDraft } from "./use-eve-composer-draft";
 type Runtime = Omit<OpenRequest, "getFollowUpDraft"> & {
   chatId: string;
   controller: LogicalChat;
-};
-
-const partInteraction = (part: EveMessagePart) => {
-  if (part.type === "tool") {
-    return part.interaction;
-  }
-  return part.type === "interaction" ? part : undefined;
-};
-
-const withLiveAnswers = (
-  confirmed: readonly EveMessage[],
-  live: readonly EveMessage[]
-): readonly EveMessage[] => {
-  const answers = new Map<string, Answer>();
-  for (const message of live) {
-    for (const part of message.parts) {
-      const interaction = partInteraction(part);
-      if (interaction?.status === "open" && interaction.answer !== undefined) {
-        answers.set(interaction.interactionId, interaction.answer);
-      }
-    }
-  }
-  if (answers.size === 0) {
-    return confirmed;
-  }
-  return confirmed.map((message) => ({
-    ...message,
-    parts: message.parts.map((part) => {
-      const interaction = partInteraction(part);
-      if (interaction?.status !== "open" || interaction.answer !== undefined) {
-        return part;
-      }
-      const answer = answers.get(interaction.interactionId);
-      if (answer === undefined) {
-        return part;
-      }
-      return part.type === "tool"
-        ? { ...part, interaction: { ...interaction, answer } }
-        : { ...interaction, type: "interaction", answer };
-    }),
-  }));
 };
 
 const NativeObserver = ({
@@ -112,10 +70,20 @@ const NativeObserver = ({
   const queryClient = useQueryClient();
   const trpc = useTRPC();
   const display = useQuery(trpc.eve.messageDisplay.queryOptions({ sessionId }));
+  const seed = useMemo(
+    () => controller.seed(branchId, sessionId),
+    [controller, branchId, sessionId]
+  );
+  useEffect(
+    () => () => {
+      controller.detach(branchId, sessionId);
+    },
+    [controller, branchId, sessionId]
+  );
   const agent = useEveAgent({
     baseUrl: "/api",
     followWhile: followEveConversation,
-    initialSession: { sessionId, streamIndex: 0 },
+    ...seed,
     onEvent: (event: SessionStreamEvent) => {
       if (event.type === "turn.settled") {
         void queryClient.invalidateQueries({
@@ -175,12 +143,8 @@ const NativeObserver = ({
     // The hook retains local submission IDs after delivery. Branch boundaries
     // must use the same durable IDs as the server's event projection.
     const confirmed = conversationOf(agent.events).messages;
-    const pending = agent.messages.filter(
-      (message) => message.metadata?.optimistic
-    );
     return projectEveMessageDisplay(
-      // Attach the native hook's immediate answers to confirmed parts by interaction ID.
-      { messages: [...withLiveAnswers(confirmed, agent.messages), ...pending] },
+      { messages: withDeliveryIds(agent.messages, confirmed) },
       agent.events,
       display.data ?? []
     );
@@ -230,6 +194,22 @@ const RuntimeSlot = ({
     }),
     [runtime.controller, runtime.ownerId, snapshot]
   );
+  const destination = snapshot.destination ?? snapshot.branchId;
+  useEffect(() => {
+    if (!active || globalThis.location.pathname !== `/chat/${runtime.chatId}`) {
+      return;
+    }
+    const url = new URL(globalThis.location.href);
+    if (
+      url.searchParams.get("branch") === destination ||
+      (snapshot.branches.length === 1 && !url.searchParams.has("branch"))
+    ) {
+      return;
+    }
+    url.searchParams.set("branch", destination);
+    globalThis.history.replaceState(globalThis.history.state, "", url);
+  }, [active, runtime.chatId, destination, snapshot.branches.length]);
+  const observed = runtime.controller.observers(active);
   const selected = snapshot.branches.find(
     (branch: { readonly id: string }) => branch.id === snapshot.branchId
   );
@@ -247,13 +227,14 @@ const RuntimeSlot = ({
     <>
       {snapshot.branches.map(
         (branch: { readonly sessionId: string | null; readonly id: string }) =>
+          observed.has(branch.id) &&
           hasText(branch.sessionId) && (
             <NativeObserver
               key={branch.sessionId}
               controller={runtime.controller}
               branchId={branch.id}
               sessionId={branch.sessionId}
-              selected={active && branch.id === snapshot.branchId}
+              selected={active && branch.id === destination}
             />
           )
       )}
@@ -273,19 +254,19 @@ const RuntimeSlot = ({
               header={header}
             />
           ) : (
-            <section className="flex h-full min-h-0 flex-col">
-              <EveChatHeader {...header} />
-              {runtime.operation && snapshot.branchId === runtime.id && (
-                <EveInitialMessage message={runtime.operation.message} />
-              )}
+            <ChatLoadingShell header={<EveChatHeader {...header} />}>
               {family.error ? (
                 <ChatLoadFailure />
               ) : (
-                <div className="flex flex-1 items-center justify-center">
-                  <Spinner aria-label="Loading conversation" />
-                </div>
+                runtime.operation &&
+                snapshot.branchId === runtime.id && (
+                  <div className="flex flex-col gap-8">
+                    <EveInitialMessage message={runtime.operation.message} />
+                    <ThinkingMessage />
+                  </div>
+                )
               )}
-            </section>
+            </ChatLoadingShell>
           )}
         </EveLogicalContext.Provider>
       )}
@@ -297,15 +278,18 @@ const showChat = (
   chatId: string,
   source: string,
   navigate: boolean,
-  operationId?: string
+  request: Readonly<Pick<OpenRequest, "operation" | "ownerId">>
 ): void => {
   const target = `/chat/${chatId}`;
-  if (source === target) {
+  const creating =
+    hasText(request.operation?.operationId) &&
+    source === creationPath(request.ownerId, request.operation.operationId);
+  if (source === target && !creating) {
     return;
   }
-  const replace =
-    hasText(operationId) && source === pendingChatPath(operationId);
-  globalThis.history[navigate && !replace ? "pushState" : "replaceState"](
+  // Register the address with Next only when the runtime can take over.
+  // A replay of a pre-migration operation can return its original saved ID.
+  globalThis.history[navigate && !creating ? "pushState" : "replaceState"](
     null,
     "",
     target
@@ -348,41 +332,71 @@ const EveRuntimeProvider = ({
   const [runtimes, setRuntimes] = useState<Runtime[]>([]);
   const registry = useRef(new Map<string, Runtime>());
   const navigation = useRef(0);
-  const [revision, setRevision] = useState(0);
+  const [entry, setEntry] = useState<
+    Pick<React.ContextType<typeof NewChatContext>, "historyMode" | "revision">
+  >({
+    revision: 0,
+    historyMode: "pushState",
+  });
   const home = useMemo(
-    () => ({ revision, isCurrent: () => navigation.current === revision }),
-    [revision, navigation]
+    () => ({
+      ...entry,
+      isCurrent: () => navigation.current === entry.revision,
+    }),
+    [entry, navigation]
   );
   useEffect(() => {
-    const startFresh = (): void => {
-      // Invalidate navigation, not the server operation. Its result may
-      // still be discovered through history or the sidebar.
+    const startFresh = (event: Event): void => {
+      const traversal = event.type === "popstate";
+      if (traversal && globalThis.location.pathname !== "/") {
+        return;
+      }
+      // Preserve the initial home entry. A New Chat opened from a conversation
+      // already added an entry, so its first send fills that slot.
       navigation.current += 1;
-      setRevision(navigation.current);
+      setEntry({
+        revision: navigation.current,
+        historyMode:
+          !traversal && globalThis.location.pathname.startsWith("/chat/")
+            ? "replaceState"
+            : "pushState",
+      });
     };
     globalThis.addEventListener("chatjs:new-chat", startFresh);
+    globalThis.addEventListener("popstate", startFresh);
     return () => {
       globalThis.removeEventListener("chatjs:new-chat", startFresh);
+      globalThis.removeEventListener("popstate", startFresh);
     };
   }, [navigation]);
-  const open = useCallback(
-    async (
-      { getFollowUpDraft, stillSelected, ...request }: OpenRequest,
-      navigate = true
-    ) => {
-      const startedAt = navigation.current;
-      const source = globalThis.location.pathname;
-      const exactBranchRoute = isExactBranchRoute(request, navigate, source);
-      // Query resolves the requested chat identity before looking up its owning runtime.
+  const resolveFamily = useCallback(
+    async (request: OpenRequest, bootstrap: OpenRequest["bootstrap"]) => {
+      if (bootstrap) {
+        return {
+          identity: { chatId: bootstrap.family.chatId, title: request.title },
+          family: bootstrap.family,
+        };
+      }
       const identity = await queryClient.query(
         trpc.eve.get.queryOptions({ id: request.id })
       );
-
-      // Query with staleTime 0 reloads the branch family before selecting or creating a runtime.
       const family = await queryClient.query({
         ...trpc.eve.branches.queryOptions({ id: identity.chatId }),
         staleTime: 0,
       });
+      return { identity, family };
+    },
+    [queryClient, trpc]
+  );
+  const open = useCallback(
+    async (
+      { getFollowUpDraft, stillSelected, bootstrap, ...request }: OpenRequest,
+      navigate = true
+    ) => {
+      const startedAt = navigation.current;
+      const source = globalThis.location.pathname;
+      const direct = navigate || isExactBranchRoute(request, navigate, source);
+      const { identity, family } = await resolveFamily(request, bootstrap);
       if (
         startedAt !== navigation.current ||
         source !== globalThis.location.pathname
@@ -395,30 +409,41 @@ const EveRuntimeProvider = ({
       }
       // Keep unresolved requests visible on their source after a reload, even
       // when the server already created a newer branch before the response was lost.
-      const pendingSource =
-        navigate || exactBranchRoute
-          ? undefined
-          : family.branches
-              .toSorted(
-                (left, right) =>
-                  Number(right.id === request.id) -
-                  Number(left.id === request.id)
-              )
-              .find((branch) =>
-                hasPendingCreation(sessionStorage, request.ownerId, {
-                  branchId: branch.id,
-                })
-              );
+      const pendingSource = direct
+        ? undefined
+        : family.branches
+            .toSorted(
+              (left, right) =>
+                Number(right.id === request.id) - Number(left.id === request.id)
+            )
+            .find((branch) =>
+              hasPendingCreation(sessionStorage, request.ownerId, {
+                branchId: branch.id,
+              })
+            );
       const controller =
         existing?.controller ??
         new LogicalChat(
           identity.chatId,
-          pendingSource?.id ?? request.id,
-          !navigate && !exactBranchRoute && !pendingSource
+          direct
+            ? request.id
+            : openingBranch(
+                family.branches,
+                request.id,
+                request.requestedBranch ?? null,
+                pendingSource?.id
+              )
         );
       controller.setBranches(family.branches, family.promptGroups);
-      if (existing && (navigate || exactBranchRoute)) {
-        controller.selectBranch(request.id);
+      if (!existing && bootstrap) {
+        controller.hydrate(bootstrap.branchId, bootstrap.snapshot);
+        queryClient.setQueryData(
+          trpc.eve.branches.queryKey({ id: identity.chatId }),
+          bootstrap.family
+        );
+      }
+      if (existing && direct) {
+        controller.selectBranch(request.id, undefined, request.edit);
       }
       const runtime = {
         ...existing,
@@ -437,14 +462,9 @@ const EveRuntimeProvider = ({
       }
       registry.current.set(identity.chatId, runtime);
       setRuntimes([...registry.current.values()]);
-      showChat(
-        identity.chatId,
-        source,
-        navigate,
-        request.operation?.operationId
-      );
+      showChat(identity.chatId, source, navigate, request);
     },
-    [queryClient, trpc, registry, navigation]
+    [queryClient, trpc, registry, navigation, resolveFamily]
   );
   const active = runtimes.find(
     (runtime: Readonly<Pick<Runtime, "ownerId" | "chatId">>) =>
@@ -501,10 +521,12 @@ const EveRuntimeRoute = ({
   chatId,
   title,
   creationOperationId,
+  bootstrap,
 }: OpenRequest & {
   readonly creationOperationId: string;
 }): ReactJSX.Element => {
   const open = useEveRuntime();
+  const requestedBranch = useSearchParams().get("branch");
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const registerRoute = async (): Promise<void> => {
@@ -516,20 +538,29 @@ const EveRuntimeRoute = ({
           handoffEveComposerDraft(ownerId, chatId, followUp);
           saveCreationFollowUp(sessionStorage, ownerId, "", scope);
         }
-        await open({ chatId, id, ownerId, sessionId, title }, false);
+        await open(
+          { chatId, id, ownerId, sessionId, title, requestedBranch, bootstrap },
+          false
+        );
       } catch {
         setFailed(true);
       }
     };
     void registerRoute();
-  }, [open, id, sessionId, ownerId, chatId, title, creationOperationId]);
+  }, [
+    open,
+    id,
+    sessionId,
+    ownerId,
+    chatId,
+    title,
+    creationOperationId,
+    bootstrap,
+    requestedBranch,
+  ]);
   if (failed) {
     return <ChatLoadFailure />;
   }
-  return (
-    <div className="flex h-full items-center justify-center">
-      <Spinner aria-label="Loading conversation" />
-    </div>
-  );
+  return <ChatLoadingShell />;
 };
 export { EveRuntimeProvider, EveRuntimeRoute };

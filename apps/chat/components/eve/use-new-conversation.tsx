@@ -5,7 +5,7 @@ import {
   operationId as parseOperation,
 } from "@/lib/eve/conversation-intent";
 import type { CreateState } from "@/lib/eve/conversation-intent";
-import { pendingChatPath } from "@/lib/conversations/creation-storage";
+import { creationPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 import type { CreationScope } from "@/lib/conversations/pending-create";
 
@@ -208,7 +208,7 @@ export const useNewConversation = ({
     store.set("intent", { kind: "draft" });
     if (!project) {
       setOperationId(crypto.randomUUID());
-      if (globalThis.location.pathname === pendingChatPath(operationId)) {
+      if (globalThis.location.pathname === creationPath(ownerId, operationId)) {
         globalThis.history.replaceState(null, "", "/");
       }
     }
@@ -244,13 +244,13 @@ export const useNewConversation = ({
             }),
           }));
           if (!project) {
-            // As in EVE, keep the mounted composer through dispatch. This URL
-            // has its own page, so never snapshot the home route tree into it.
-            History.prototype.replaceState.call(
+            // Keep the composer mounted. A traversal must load the chat route,
+            // never a cached copy of the home route at the chat address.
+            History.prototype[navigation.historyMode].call(
               globalThis.history,
-              { operationId: operation.operationId },
+              {},
               "",
-              pendingChatPath(operation.operationId)
+              creationPath(ownerId, operation.operationId)
             );
           }
           const sourcePath = globalThis.location.pathname;

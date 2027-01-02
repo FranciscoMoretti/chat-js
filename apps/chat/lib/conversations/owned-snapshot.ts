@@ -2,7 +2,7 @@ import { getOwnedBranchSession } from "../db/owned-branches";
 import { readConversationSnapshot } from "../eve/conversation-snapshot";
 
 /** Pin the exact binding across worker I/O. A missing binding differs from a failed read. */
-export const readOwnedSnapshot = async ({
+export const readOwnedSessionSnapshot = async ({
   ownerId,
   branchId,
   sessionId: expectedSession,
@@ -27,6 +27,15 @@ export const readOwnedSnapshot = async ({
     timeoutMs,
   });
   return (await getOwnedBranchSession(ownerId, branchId)) === sessionId
-    ? { sessionId, events: snapshot.events }
+    ? { sessionId, snapshot }
+    : null;
+};
+
+export const readOwnedSnapshot = async (
+  input: Parameters<typeof readOwnedSessionSnapshot>[0]
+) => {
+  const result = await readOwnedSessionSnapshot(input);
+  return result
+    ? { sessionId: result.sessionId, events: result.snapshot.events }
     : null;
 };

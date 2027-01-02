@@ -1,9 +1,22 @@
+import { v5 as uuidv5 } from "uuid";
+import { chatId } from "@/lib/eve/conversation-intent";
 import type { UseEveAgentReturn } from "eve/react";
 import type { EveForkKind } from "@/lib/conversations/contracts";
 import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
 import type { SessionStreamEvent } from "eve/client";
 import type { SQL } from "drizzle-orm";
 import type { Database } from "@/lib/db/client";
+
+/** Both sides can address a new root before its first delivery is acknowledged.
+ * The authenticated owner supplies the namespace. Forks inherit the source chat.
+ */
+export const rootChatId = (ownerId: string, operation: string) =>
+  chatId.parse(
+    uuidv5(
+      JSON.stringify(["chatjs:root", ownerId, operation.toLowerCase()]),
+      uuidv5.URL
+    )
+  );
 
 /** Browser-safe context for recovering a request in its original draft location. */
 export interface ChatCreationScope {

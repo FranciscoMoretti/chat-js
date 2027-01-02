@@ -109,7 +109,22 @@ export const reduceIntent = <T extends IntentTarget, Request>(
 };
 
 export type CreationRequest = ReadonlyNativeSurface<SelectedCreation>;
+export type EditPreview = Readonly<{
+  id: OperationId;
+  target: Extract<ForkTarget, { kind: "edit" }>;
+  message: CreationRequest["message"];
+}>;
 export type ForkState = IntentState<ForkTarget, CreationRequest>;
+export const previewEdit = (state: ForkState): EditPreview | undefined => {
+  if (state.kind !== "submitting" || state.attempt.target.kind !== "edit") {
+    return undefined;
+  }
+  return {
+    id: state.attempt.id,
+    target: state.attempt.target,
+    message: state.attempt.request.message,
+  };
+};
 export type CreateState = IntentState<
   Readonly<{ kind: "create"; draft: OperationId }>,
   CreationRequest

@@ -1,8 +1,10 @@
+import { openingBranch } from "./conversation-navigation";
+import { projectSession } from "./project-session";
 import {
   projectConversation,
   resolveCancellation,
 } from "./project-conversation";
-import { forkAttempt } from "./conversation-intent";
+import { forkAttempt, previewEdit } from "./conversation-intent";
 import type {
   LogicalChatSnapshot,
   LogicalBranch,
@@ -124,8 +126,8 @@ describe("logical chat over native sessions", () => {
     expect(chat.logicalId("edit", "edited-user")).not.toBe(
       chat.logicalId("root", "u2")
     );
-    expect(chat.siblings("root", "turn_1:assistant").ids).toHaveLength(1);
-    expect(chat.siblings("root", "u2").ids).toHaveLength(1);
+    expect(chat.versions("root", "turn_1:assistant").items).toHaveLength(1);
+    expect(chat.versions("root", "u2").items).toHaveLength(1);
     chat.selectNode(chat.logicalId("retry", "turn_1:assistant") ?? "missing");
     expect(chat.getSnapshot().branchId).toBe("retry");
     const reload = new LogicalChat("chat", "retry");
@@ -157,11 +159,11 @@ describe("logical chat over native sessions", () => {
     expect(chat.logicalId("right", "right-user")).toBe(
       chat.logicalId("left", "u1")
     );
-    const siblings = chat.siblings("left", "turn_0:assistant");
+    const siblings = chat.versions("left", "turn_0:assistant");
     expect(siblings.index).toBe(0);
-    expect(siblings.ids).toHaveLength(2);
+    expect(siblings.items).toHaveLength(2);
     chat.leave();
-    chat.selectNode(siblings.ids[0]);
+    chat.selectVersion(siblings.items[0]);
     chat.observe(
       "right",
       agent(
@@ -642,4 +644,193 @@ it("invalidates cancellation handles when EVE advances to another turn", () => {
   );
   chat.observe("root", native("second"));
   expect(resolveCancellation(chat.getSnapshot(), view.stop)).toBeUndefined();
+});
+
+it("chooses the URL branch before replay and ignores late histories", () => {
+  const family = [branch("old"), branch("new", { createdAt: "2027-01-01" })];
+  expect(openingBranch(family, "old", "outside")).toBe("new");
+  expect(openingBranch(family, "old", null, "old")).toBe("old");
+  expect(openingBranch(family, "new", "old")).toBe("old");
+  const chat = new LogicalChat("chat", openingBranch(family, "old", "new"));
+  chat.setBranches(family);
+  chat.observe("old", agent(original));
+  expect(chat.getSnapshot().branchId).toBe("new");
+  expect(chat.getSnapshot().cursorId).toBeNull();
+  chat.observe("new", agent(prefix));
+  chat.selectBranch("old");
+  chat.observe("new", agent(original));
+  expect(chat.getSnapshot().branchId).toBe("old");
+});
+
+it("separates turn ownership from transport work and catch-up", () => {
+  const open = native("t");
+  expect(projectSession({ ...open, status: "idle" }, true).active?.turnId).toBe(
+    "t"
+  );
+  expect(projectSession(agent(original, "busy"), true).active).toBeUndefined();
+  for (const hasMessages of [false, true]) {
+    const view = projectSession({ ...open, status: "resuming" }, hasMessages);
+    expect(view.active).toBeUndefined();
+    expect(view.inputDisabled).toBe(true);
+    expect(view.phase.kind).toBe(hasMessages ? "refreshing" : "loading");
+  }
+});
+it("retains execution, drops idle observers and resumes from a matching EVE snapshot", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([branch("root"), branch("other")]);
+  const session = { sessionId: "session-other", streamIndex: 13 };
+  const idle = { ...agent(original), session };
+  chat.observe("root", agent(prefix));
+  chat.observe("other", { ...idle, status: "busy" });
+  expect([...chat.observers(false)]).toEqual(["other"]);
+  chat.observe("other", idle);
+  expect([...chat.observers(true)]).toEqual(["root"]);
+  chat.detach("other", session.sessionId);
+  expect(chat.getSnapshot().agents.has("other")).toBe(false);
+  expect(chat.getSnapshot().paths.has("other")).toBe(true);
+  expect(chat.seed("other", session.sessionId)).toEqual({
+    initialSession: session,
+    initialEvents: idle.events,
+  });
+  expect(chat.seed("other", "different")).toEqual({
+    initialSession: { sessionId: "different", streamIndex: 0 },
+  });
+  chat.selectBranch("other");
+  expect(chat.observers(true).has("other")).toBe(true);
+  chat.setBranches([branch("other", { sessionId: "new" })]);
+  expect(chat.seed("other", session.sessionId)).toEqual({
+    initialSession: { sessionId: session.sessionId, streamIndex: 0 },
+  });
+});
+
+it("keeps one provisional edit across binding until EVE has a local prompt or a load error", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([
+    branch("root"),
+    branch("edited", {
+      parentBranchId: "root",
+      forkKind: "edit",
+      forkTurnId: "turn_1",
+    }),
+  ]);
+  chat.observe("root", agent(original));
+  const attempt = forkAttempt(
+    {
+      operationId: "11111111-1111-4111-8111-111111111111",
+      forkKind: "edit",
+      fork: { branchId: "root", beforeMessageId: "u2" },
+      message: "replacement",
+    },
+    "root"
+  );
+  const submitting = { kind: "submitting", attempt } as const;
+  const bound = { kind: "bound", id: attempt.id } as const;
+  const view = (fork: typeof submitting | typeof bound) => {
+    const snapshot = chat.getSnapshot();
+    return projectConversation(
+      snapshot,
+      snapshot,
+      { editing: undefined, fork, delivery: { kind: "draft" } },
+      snapshot.agents
+    );
+  };
+  const expected = {
+    messages: prefix,
+    placement: {
+      kind: "provisional",
+      edit: { id: attempt.id, message: "replacement" },
+    },
+    stop: null,
+  };
+  expect(view(submitting)).toMatchObject(expected);
+  chat.selectBranch("edited", undefined, previewEdit(submitting));
+  chat.observe("edited", agent(seededPrefix, "resuming"));
+  expect(view(bound)).toMatchObject(expected);
+  chat.observe("edited", { ...agent([]), error: new Error("offline") });
+  expect(chat.getSnapshot().branchId).toBe("edited");
+  expect(view(bound)).toMatchObject({
+    presentation: { phase: { kind: "unavailable" } },
+  });
+  chat.observe(
+    "edited",
+    agent([...seededPrefix, message("new", "user", "turn_1", "replacement")])
+  );
+  expect(view(bound)).toMatchObject({ placement: { kind: "notice" } });
+});
+
+it("indexes unopened edits and regenerated answers by their durable anchors", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([
+    branch("root"),
+    branch("first", {
+      forkKind: "edit",
+      parentBranchId: "root",
+      forkMessageId: "u2",
+      forkPrefixLength: 2,
+    }),
+    branch("next", {
+      forkKind: "edit",
+      parentBranchId: "first",
+      forkMessageId: "changed",
+      forkPrefixLength: 2,
+    }),
+    branch("regen", {
+      forkKind: "regenerate",
+      parentBranchId: "root",
+      forkMessageId: "u2",
+      forkPrefixLength: 2,
+    }),
+  ]);
+  chat.observe("root", agent(original));
+  expect([...chat.observers(true)]).toEqual(["root"]);
+  const versions = chat.versions("root", "u2");
+  expect(versions.items).toMatchObject([
+    { kind: "node" },
+    { kind: "branch", id: "first" },
+    { kind: "branch", id: "next" },
+  ]);
+  expect(chat.versions("root", "turn_1:assistant").items).toMatchObject([
+    { kind: "node" },
+    { kind: "branch", id: "regen" },
+  ]);
+  chat.selectVersion(versions.items[1]);
+  expect(chat.getSnapshot().branchId).toBe("first");
+  expect(chat.observers(true)).toEqual(new Set(["root", "first"]));
+  chat.observe(
+    "first",
+    agent([...seededPrefix, message("changed", "user", "turn_0")])
+  );
+  expect(chat.versions("first", "changed")).toMatchObject({
+    index: 1,
+    items: [{ kind: "node" }, { kind: "node" }, { kind: "branch", id: "next" }],
+  });
+});
+
+it("hydrates only the chosen binding and never overwrites a newer local cursor", () => {
+  const chat = new LogicalChat("chat", "root");
+  chat.setBranches([branch("root"), branch("other")]);
+  const snapshot = {
+    session: { sessionId: "session-root", streamIndex: 18 },
+    events: native("t").events,
+  };
+  const cold = {
+    initialSession: { sessionId: "session-root", streamIndex: 0 },
+  };
+  chat.hydrate("other", snapshot);
+  chat.hydrate("root", {
+    ...snapshot,
+    session: { sessionId: "session-other", streamIndex: 18 },
+  });
+  expect(chat.seed("root", "session-root")).toEqual(cold);
+  chat.hydrate("root", snapshot);
+  expect(chat.seed("root", "session-root")).toEqual({
+    initialSession: snapshot.session,
+    initialEvents: snapshot.events,
+  });
+  chat.observe("root", {
+    ...agent(original),
+    session: { ...snapshot.session, streamIndex: 21 },
+  });
+  chat.hydrate("root", snapshot);
+  expect(chat.seed("root", "session-root").initialSession.streamIndex).toBe(21);
 });

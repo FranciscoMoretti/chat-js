@@ -13,7 +13,10 @@ import {
   projectCreationInput,
   projectSelectionAvailable,
 } from "@/lib/conversations/project-creation";
-import { CreationConflictError } from "@/chatjs/core/chat/contracts";
+import {
+  CreationConflictError,
+  rootChatId,
+} from "@/chatjs/core/chat/contracts";
 import { CreationRejectedError } from "@/lib/conversations/creation-contract";
 import { chat } from "@/integrations/chat/server";
 import { reserveConversationWorkspace } from "./eve-workspaces";
@@ -101,7 +104,10 @@ const resolveCreationChat = async (
   if (source !== undefined) {
     assertCreationAvailable(source);
   }
-  const chatId = source?.chatId ?? creationChatId ?? crypto.randomUUID();
+  const chatId =
+    source?.chatId ??
+    creationChatId ??
+    rootChatId(value.ownerId, value.operationId);
   return { chatId, source };
 };
 

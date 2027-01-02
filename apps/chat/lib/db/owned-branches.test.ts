@@ -227,3 +227,42 @@ test("public visibility grants no gallery access and deletion fences reads, save
   );
   expect(rows).toEqual([{ favorite: true }, { favorite: false }]);
 });
+
+test("cold hydration authorizes the exact binding and falls back on worker failure or deletion", async () => {
+  const { loadChatBootstrap } = await import("../conversations/chat-bootstrap");
+  const request = {
+    ownerId: "owner",
+    chatId,
+    routeId: chatId,
+    branch: branchId,
+  };
+  const prefix = {
+    session: { sessionId: "branch", streamIndex: 17 },
+    events: [],
+  };
+  snapshot.mockReset();
+  expect(
+    await loadChatBootstrap({ ...request, ownerId: "someone-else" })
+  ).toBeNull();
+  expect(snapshot).not.toHaveBeenCalled();
+  snapshot.mockResolvedValueOnce(prefix);
+  expect(await loadChatBootstrap(request)).toMatchObject({
+    branchId,
+    snapshot: prefix,
+  });
+  snapshot.mockResolvedValueOnce({
+    ...prefix,
+    session: { sessionId: "mismatched", streamIndex: 17 },
+  });
+  expect(await loadChatBootstrap(request)).toBeNull();
+  snapshot.mockRejectedValueOnce(new Error("offline"));
+  expect(await loadChatBootstrap(request)).toBeNull();
+  snapshot.mockImplementationOnce(async () => {
+    await postgres.query(
+      `UPDATE "EveConversation" SET state='deleted' WHERE id=$1`,
+      [branchId]
+    );
+    return prefix;
+  });
+  expect(await loadChatBootstrap(request)).toBeNull();
+});

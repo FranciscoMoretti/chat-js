@@ -20,6 +20,7 @@ import {
   branchId as parseBranch,
   messageId as parseMessage,
   forkAttempt,
+  previewEdit,
   reduceIntent,
   operationId,
 } from "@/lib/eve/conversation-intent";
@@ -257,26 +258,40 @@ export const useEveFork = (
       active.attempt.request,
       { branchId }
     );
-    dispatch({ kind: "bind", id });
-    startTransition(() => {
-      setEditingMessageId(undefined);
+    // Keep the preview in place through the handoff. A confirmed operation
+    // must never become retryable if refreshing the family fails.
+    await withTaskCleanup(
+      async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: trpc.eve.branches.pathKey(),
+            refetchType: stillSelected() ? "none" : "active",
+          }),
+          queryClient.invalidateQueries({ queryKey: trpc.eve.list.pathKey() }),
+        ]);
+        if (stillSelected()) {
+          await openRuntime({
+            ...binding,
+            operation,
+            ownerId,
+            stillSelected,
+            edit: previewEdit(active),
+          });
+        }
+      },
+      () => {
+        dispatch({ kind: "bind", id });
+        startTransition(() => {
+          setEditingMessageId(undefined);
 
-      setDraft("");
-      setSelectedTool(null);
-      setModelSelectionValue(undefined);
-      setEditRestoreFailed(false);
-      setAttachments([]);
-    });
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: trpc.eve.branches.pathKey(),
-        refetchType: stillSelected() ? "none" : "active",
-      }),
-      queryClient.invalidateQueries({ queryKey: trpc.eve.list.pathKey() }),
-    ]);
-    if (stillSelected()) {
-      await openRuntime({ ...binding, operation, ownerId, stillSelected });
-    }
+          setDraft("");
+          setSelectedTool(null);
+          setModelSelectionValue(undefined);
+          setEditRestoreFailed(false);
+          setAttachments([]);
+        });
+      }
+    );
   };
   const clearRejectedRequest = (): void => {
     const state = store.getSnapshot().intent;

@@ -1,4 +1,10 @@
-import type { BranchId, ChatId, NodeId } from "./conversation-intent";
+import { activeTurn } from "eve/events";
+import type {
+  BranchId,
+  ChatId,
+  NodeId,
+  EditPreview,
+} from "./conversation-intent";
 import {
   initialSelection,
   navigate,
@@ -14,12 +20,13 @@ import type { ChatBranchGroup } from "@/chatjs/core/chat/contracts";
 import { LogicalCommands } from "./logical-commands";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
-import type { EveMessage } from "eve/client";
+import type { EveMessage, SessionSnapshot } from "eve/client";
 import type { UseEveAgentReturn } from "eve/react";
 
 import type { EveForkKind } from "../conversations/contracts";
 
 interface EveBranchReference {
+  readonly forkPrefixLength?: number | null;
   forkKind?: EveForkKind | null;
   forkMessageId?: string | null;
   forkTurnId: string | null;
@@ -28,6 +35,8 @@ interface EveBranchReference {
 }
 
 type NativeChatAgent = UseEveAgentReturn;
+
+type History = Pick<NativeChatAgent, "events" | "messages" | "session">;
 
 type LogicalBranch = EveBranchReference & {
   readonly sessionId: string | null;
@@ -43,6 +52,8 @@ interface LogicalNode {
   message: EveMessage;
 }
 interface LogicalChatSnapshot {
+  readonly pendingEdit?: EditPreview;
+  readonly destination?: BranchId;
   readonly promptGroups: readonly ChatBranchGroup[];
   readonly readyBranches: ReadonlySet<string>;
   readonly chatId: ChatId;
@@ -70,31 +81,89 @@ const busy = (agent?: NativeChatAgent): boolean => {
   return agent.status === "busy" || agent.status === "resuming";
 };
 
-const latestMessageTime = (
-  agent: NativeChatAgent | undefined,
-  createdAt: string | Date
-): number => {
-  let time = new Date(createdAt).getTime();
-  if (!agent) {
-    return time;
-  }
-  for (const event of agent.events ?? []) {
-    if (
-      (event.type === "delivery.consumed" || event.type === "model.started") &&
-      event.meta?.at
-    ) {
-      time = Math.max(time, new Date(event.meta.at).getTime());
+const startsAtRoot = (branch: Readonly<EveBranchReference>): boolean =>
+  branch.forkKind === "edit" && branch.forkPrefixLength === 0;
+// Database timestamps may tie. Resolve ancestry once per family update,
+// independently of the order in which native sessions attach.
+const parentsFirst = (branches: readonly LogicalBranch[]): LogicalBranch[] => {
+  const remaining = new Map(branches.map((branch) => [branch.id, branch]));
+  const ordered: LogicalBranch[] = [];
+  for (const branch of branches) {
+    const chain: LogicalBranch[] = [];
+    let entry = remaining.get(branch.id);
+    while (entry) {
+      remaining.delete(entry.id);
+      chain.push(entry);
+      entry = isNonEmptyString(entry.parentBranchId)
+        ? remaining.get(entry.parentBranchId)
+        : undefined;
     }
+    ordered.push(...chain.toReversed());
   }
-  return time;
+  return ordered;
 };
 
-/** A comparison continuation copies the parent history. Explicit boundaries truncate the copied prefix. */
+const needsParent = (
+  branch: LogicalBranch,
+  paths: ReadonlyMap<string, readonly string[]>
+): boolean =>
+  !startsAtRoot(branch) &&
+  isNonEmptyString(branch.parentBranchId) &&
+  !paths.has(branch.parentBranchId);
+type Version =
+  | Readonly<{ kind: "node"; id: string }>
+  | Readonly<{ kind: "branch"; id: BranchId }>;
+
+// A second edit of the same copied prefix shares its first edit's anchor.
+// Never guess from the text of a prompt or parse EVE's opaque message IDs.
+const forkParent = (
+  branch: LogicalBranch,
+  snapshot: LogicalChatSnapshot,
+  branches: ReadonlyMap<string, LogicalBranch>
+): string | null | undefined => {
+  let current = branch;
+  const seen = new Set<string>();
+  while (!seen.has(current.id)) {
+    seen.add(current.id);
+    if (startsAtRoot(current) || !isNonEmptyString(current.parentBranchId)) {
+      return null;
+    }
+    if (!isNonEmptyString(current.forkMessageId)) {
+      return undefined;
+    }
+    const boundary = snapshot.aliases.get(
+      aliasKey(current.parentBranchId, current.forkMessageId)
+    );
+    if (boundary !== undefined) {
+      if (current.forkKind === "regenerate") {
+        return boundary;
+      }
+      return current.forkKind === "edit"
+        ? snapshot.nodes.get(boundary)?.parentId
+        : undefined;
+    }
+    const parent = branches.get(current.parentBranchId);
+    if (
+      !parent ||
+      current.forkKind !== parent.forkKind ||
+      typeof current.forkPrefixLength !== "number" ||
+      current.forkPrefixLength !== parent.forkPrefixLength
+    ) {
+      return undefined;
+    }
+    current = parent;
+  }
+  return undefined;
+};
+
 const branchPrefix = (
   branch: LogicalBranch,
   paths: ReadonlyMap<string, readonly string[]>,
   aliases: ReadonlyMap<string, string>
 ): { prefix: readonly string[]; replaced?: string } => {
+  if (startsAtRoot(branch)) {
+    return { prefix: [] };
+  }
   if (
     branch.forkKind === "comparison" &&
     isNonEmptyString(branch.parentBranchId) &&
@@ -140,7 +209,7 @@ const inheritedHistoryId = (
 const projectBranch = (
   branch: LogicalBranch,
   promptGroupId: string | undefined,
-  agent: NativeChatAgent,
+  agent: History,
   nodes: Map<string, LogicalNode>,
   aliases: Map<string, string>,
   paths: ReadonlyMap<string, readonly string[]>
@@ -206,21 +275,19 @@ class LogicalChat {
   private branches: LogicalBranch[] = [];
   private promptGroups: readonly ChatBranchGroup[] = [];
   private groupByOperation = new Map<string, ChatBranchGroup>();
+  private readonly histories = new Map<string, History>();
   private readonly agents = new Map<string, NativeChatAgent>();
   private readonly listeners = new Set<() => void>();
   private selection: ReturnType<typeof initialSelection>;
   private visible = false;
   private onSelected: (() => void) | undefined;
   private snapshot: LogicalChatSnapshot;
+  private versionIndex = new Map<string | null, Version[]>();
 
   public readonly chatId: ChatId;
-  public constructor(
-    chatId: string,
-    initialBranchId: string,
-    hydrateLatest = false
-  ) {
+  public constructor(chatId: string, initialBranchId: string) {
     this.chatId = parseChat.parse(chatId);
-    this.selection = initialSelection(initialBranchId, hydrateLatest);
+    this.selection = initialSelection(initialBranchId);
     this.snapshot = {
       promptGroups: this.promptGroups,
       agents: new Map(),
@@ -248,6 +315,13 @@ class LogicalChat {
     branches: readonly LogicalBranch[],
     promptGroups: readonly ChatBranchGroup[] = []
   ): void {
+    const nextSessions = new Map(branches.map((b) => [b.id, b.sessionId]));
+    for (const previous of this.branches) {
+      if (nextSessions.get(previous.id) !== previous.sessionId) {
+        this.histories.delete(previous.id);
+        this.agents.delete(previous.id);
+      }
+    }
     this.promptGroups = promptGroups;
     this.groupByOperation = new Map(
       promptGroups.flatMap((group) =>
@@ -259,38 +333,174 @@ class LogicalChat {
     );
     const emitted = new Set<string>();
     // Keep unrelated branches chronological and insert siblings in their prompt's declared order.
-    this.branches = branches
-      .toSorted(
-        (left, right) =>
-          new Date(left.createdAt).getTime() -
-            new Date(right.createdAt).getTime() ||
-          left.id.localeCompare(right.id)
-      )
-      .flatMap((branch) => {
-        const group = this.groupByOperation.get(branch.operationId);
-        if (!group) {
-          return [branch];
-        }
-        if (emitted.has(group.id)) {
-          return [];
-        }
-        emitted.add(group.id);
-        return group.operationIds.flatMap((id) => byOperation.get(id) ?? []);
-      });
+    this.branches = parentsFirst(
+      branches
+        .toSorted(
+          (left, right) =>
+            new Date(left.createdAt).getTime() -
+              new Date(right.createdAt).getTime() ||
+            left.id.localeCompare(right.id)
+        )
+        .flatMap((branch) => {
+          const group = this.groupByOperation.get(branch.operationId);
+          if (!group) {
+            return [branch];
+          }
+          if (emitted.has(group.id)) {
+            return [];
+          }
+          emitted.add(group.id);
+          return group.operationIds.flatMap((id) => byOperation.get(id) ?? []);
+        })
+    );
     this.publish();
   }
 
+  public hydrate(id: string, snapshot: SessionSnapshot): void {
+    if (
+      id !== this.selection.branch ||
+      this.histories.has(id) ||
+      this.agents.has(id)
+    ) {
+      return;
+    }
+    if (
+      !this.branches.some(
+        (b) => b.id === id && b.sessionId === snapshot.session.sessionId
+      )
+    ) {
+      return;
+    }
+    // Never reduce server events here. Only EVE materializes the initial messages.
+    this.histories.set(id, {
+      session: snapshot.session,
+      events: snapshot.events,
+      messages: [],
+    });
+  }
+  public seed(id: string, sessionId: string) {
+    const history = this.histories.get(id);
+    // EVE's source cursor counts stream lines, not events. Restore the pair atomically.
+    if (history?.session?.sessionId === sessionId) {
+      return { initialSession: history.session, initialEvents: history.events };
+    }
+    return { initialSession: { sessionId, streamIndex: 0 } };
+  }
+
+  public detach(id: string, sessionId: string): void {
+    if (
+      this.branches.some((b) => b.id === id && b.sessionId === sessionId) &&
+      this.agents.delete(id)
+    ) {
+      this.publish();
+    }
+  }
+
+  public observers(active: boolean): ReadonlySet<string> {
+    const ids = new Set<string>();
+    for (const [id, agent] of this.agents) {
+      if (busy(agent) || activeTurn(agent.view)) {
+        ids.add(id);
+      }
+    }
+    if (!active) {
+      return ids;
+    }
+    const byId = new Map(this.branches.map((b) => [b.id, b]));
+    const lineage = new Set<string>();
+    const addPath = (id: string): void => {
+      let current = byId.get(id);
+      while (current && !lineage.has(current.id)) {
+        lineage.add(current.id);
+        if (startsAtRoot(current)) {
+          break;
+        }
+        current = isNonEmptyString(current.parentBranchId)
+          ? byId.get(current.parentBranchId)
+          : undefined;
+      }
+    };
+    addPath(this.selection.branch);
+    if (this.selection.kind === "selecting") {
+      addPath(this.selection.target);
+    }
+    const comparisons = new Set<string>();
+    for (const id of lineage) {
+      ids.add(id);
+      const branch = byId.get(id);
+      const group = branch && this.groupByOperation.get(branch.operationId);
+      for (const op of group?.operationIds ?? []) {
+        comparisons.add(op);
+      }
+    }
+    for (const branch of this.branches) {
+      // Modern forks have explicit anchors. Only legacy and comparison branches
+      // need replay to discover which version they represent.
+      if (
+        comparisons.has(branch.operationId) ||
+        this.needsDiscovery(branch, lineage)
+      ) {
+        ids.add(branch.id);
+      }
+    }
+    return ids;
+  }
+
+  private needsDiscovery(
+    branch: LogicalBranch,
+    lineage: ReadonlySet<string>
+  ): boolean {
+    if (this.histories.has(branch.id)) {
+      return false;
+    }
+    const parent = branch.parentBranchId;
+    if (!isNonEmptyString(parent)) {
+      return this.groupByOperation.has(branch.operationId);
+    }
+    if (!lineage.has(parent)) {
+      return false;
+    }
+    if (
+      branch.forkKind === "regenerate" &&
+      this.groupByOperation.has(
+        this.branches.find((b) => b.id === parent)?.operationId ?? ""
+      )
+    ) {
+      return true;
+    }
+    return (
+      !isNonEmptyString(branch.forkMessageId) ||
+      this.groupByOperation.has(branch.operationId)
+    );
+  }
+
   public observe(branchId: string, agent: NativeChatAgent): void {
+    if (
+      agent.session &&
+      !this.branches.some(
+        (b) => b.id === branchId && b.sessionId === agent.session?.sessionId
+      )
+    ) {
+      return;
+    }
     const previous = this.agents.get(branchId);
     if (
       previous?.messages === agent.messages &&
       previous.events === agent.events &&
+      previous.session?.streamIndex === agent.session?.streamIndex &&
       previous.status === agent.status &&
       previous.error === agent.error
     ) {
       return;
     }
     this.agents.set(branchId, agent);
+    if (agent.status !== "resuming") {
+      this.histories.set(branchId, {
+        events: agent.events,
+        session: agent.session,
+        messages: agent.messages,
+      });
+    }
     this.publish();
   }
 
@@ -309,9 +519,14 @@ class LogicalChat {
     this.selection = navigate(this.selection, { kind: "leave" });
     this.onSelected = undefined;
   }
-  public selectBranch(branchId: string, onSelected?: () => void): void {
+  public selectBranch(
+    branchId: string,
+    onSelected?: () => void,
+    edit?: EditPreview
+  ): void {
     this.selection = navigate(this.selection, {
       kind: "select",
+      edit,
       branch: parseBranch.parse(branchId),
     });
     this.onSelected = onSelected;
@@ -342,46 +557,71 @@ class LogicalChat {
     return this.snapshot.aliases.get(aliasKey(branchId, nativeId));
   }
 
-  public siblings(
-    branchId: string,
-    nativeId: string
-  ): { ids: readonly string[]; index: number } {
-    const id = this.logicalId(branchId, nativeId);
-    if (!isNonEmptyString(id)) {
-      return { ids: [], index: -1 };
+  private indexVersions(): void {
+    const { nodes, paths } = this.snapshot;
+    const perBranch = new Map<string, LogicalNode[]>();
+    for (const node of nodes.values()) {
+      const list = perBranch.get(node.branchId) ?? [];
+      list.push(node);
+      perBranch.set(node.branchId, list);
     }
-    const node = this.snapshot.nodes.get(id);
-    if (!node) {
-      return { ids: [], index: -1 };
-    }
-    const ids = this.snapshot.children.get(node.parentId) ?? [];
-    return { ids, index: ids.indexOf(id) };
-  }
-
-  private selectHydratedBranch(
-    paths: ReadonlyMap<string, readonly string[]>
-  ): void {
-    if (
-      this.selection.kind === "hydrate" &&
-      paths.size === this.branches.length &&
-      this.branches.every(
-        (branch) => this.agents.get(branch.id)?.status !== "resuming"
-      )
-    ) {
-      const newest = this.branches
-        .toSorted(
-          (left, right) =>
-            latestMessageTime(this.agents.get(left.id), left.createdAt) -
-            latestMessageTime(this.agents.get(right.id), right.createdAt)
-        )
-        .at(-1);
-      if (newest) {
-        this.selection = navigate(this.selection, {
-          kind: "hydrate",
-          branch: parseBranch.parse(newest.id),
-        });
+    const byId = new Map(this.branches.map((branch) => [branch.id, branch]));
+    const index = new Map<string | null, Version[]>();
+    const add = (parent: string | null, item: Version): void => {
+      const versions = index.get(parent) ?? [];
+      versions.push(item);
+      index.set(parent, versions);
+    };
+    // Interleave replayed nodes and unopened destinations in durable reservation order.
+    for (const branch of this.branches) {
+      for (const node of perBranch.get(branch.id) ?? []) {
+        add(node.parentId, { kind: "node", id: node.id });
+      }
+      if (
+        paths.has(branch.id) ||
+        !isNonEmptyString(branch.sessionId) ||
+        this.groupByOperation.has(branch.operationId)
+      ) {
+        continue;
+      }
+      const parent = forkParent(branch, this.snapshot, byId);
+      if (parent !== undefined) {
+        add(parent, { kind: "branch", id: parseBranch.parse(branch.id) });
       }
     }
+    this.versionIndex = index;
+  }
+
+  public versions(
+    branchId: string,
+    nativeId: string
+  ): { items: readonly Version[]; index: number } {
+    const id = this.logicalId(branchId, nativeId);
+    const node = id === undefined ? undefined : this.snapshot.nodes.get(id);
+    if (!node) {
+      return { items: [], index: -1 };
+    }
+    const items = this.versionIndex.get(node.parentId) ?? [];
+    return {
+      items,
+      index: items.findIndex((item) => item.kind === "node" && item.id === id),
+    };
+  }
+
+  public selectVersion(version: Version): void {
+    if (version.kind === "node") {
+      this.selectNode(version.id);
+      return;
+    }
+    if (!this.branches.some((branch) => branch.id === version.id)) {
+      return;
+    }
+    this.onSelected = undefined;
+    this.selection = navigate(this.selection, {
+      kind: "open",
+      branch: version.id,
+    });
+    this.publish();
   }
 
   private selectReadyBranch(
@@ -389,17 +629,27 @@ class LogicalChat {
     readyBranches: ReadonlySet<string>
   ): (() => void) | undefined {
     const pending = this.selection;
-    if (pending.kind !== "selecting" || !readyBranches.has(pending.target)) {
+    if (pending.kind !== "selecting") {
       return undefined;
     }
+    const agent = this.agents.get(pending.target);
+    // An accepted edit owns recovery on its destination. A failed read
+    // must expose Reconnect instead of leaving the source preview spinning.
+    const unavailable =
+      pending.edit !== undefined &&
+      agent?.status === "idle" &&
+      agent.error !== undefined;
     const tail = paths.get(pending.target)?.at(-1);
-    if (tail === undefined) {
+    if (
+      !unavailable &&
+      (!readyBranches.has(pending.target) || tail === undefined)
+    ) {
       return undefined;
     }
     this.selection = navigate(pending, {
       kind: "ready",
       branch: pending.target,
-      cursor: parseNode.parse(tail),
+      cursor: tail === undefined ? null : parseNode.parse(tail),
       revision: pending.revision,
     });
     const callback = this.onSelected;
@@ -407,60 +657,57 @@ class LogicalChat {
     return callback;
   }
 
+  private pendingNavigation() {
+    const current = this.selection;
+    return current.kind === "selecting"
+      ? { destination: current.target, pendingEdit: current.edit }
+      : {};
+  }
   private publish(): void {
     const nodes = new Map<string, LogicalNode>();
     const paths = new Map<string, string[]>();
     const readyBranches = new Set<string>();
     const aliases = new Map<string, string>();
     const children = new Map<string | null, string[]>();
-    const waiting = new Map(this.branches.map((branch) => [branch.id, branch]));
     let error: string | undefined;
-    // Parents must be reduced before descendants, regardless of stream arrival.
-    while (waiting.size > 0) {
-      let progressed = false;
-      for (const [id, branch] of waiting) {
-        if (
-          isNonEmptyString(branch.parentBranchId) &&
-          !paths.has(branch.parentBranchId)
-        ) {
-          continue;
-        }
-        const agent = this.agents.get(id);
-        if (agent === undefined || agent.messages.length === 0) {
-          continue;
-        }
-        try {
-          const stagedNodes = new Map(nodes);
-          const stagedAliases = new Map(aliases);
-          const projection = projectBranch(
-            branch,
-            this.groupByOperation.get(branch.operationId)?.id,
-            agent,
-            stagedNodes,
-            stagedAliases,
-            paths
-          );
-          for (const [key, node] of stagedNodes) {
-            nodes.set(key, node);
-          }
-          for (const [key, alias] of stagedAliases) {
-            aliases.set(key, alias);
-          }
-          paths.set(id, projection.path);
-          if (projection.hasLocalMessage) {
-            readyBranches.add(id);
-          }
-        } catch (projectionError) {
-          error =
-            projectionError instanceof Error
-              ? projectionError.message
-              : "Unable to restore the chat tree.";
-        }
-        waiting.delete(id);
-        progressed = true;
+    for (const branch of this.branches) {
+      const { id } = branch;
+      if (needsParent(branch, paths)) {
+        continue;
       }
-      if (!progressed) {
-        break;
+      const agent = this.agents.get(id) ?? this.histories.get(id);
+      if (agent === undefined || agent.messages.length === 0) {
+        continue;
+      }
+      try {
+        const stagedNodes = new Map(nodes);
+        const stagedAliases = new Map(aliases);
+        const projection = projectBranch(
+          branch,
+          this.groupByOperation.get(branch.operationId)?.id,
+          agent,
+          stagedNodes,
+          stagedAliases,
+          paths
+        );
+        for (const [key, node] of stagedNodes) {
+          nodes.set(key, node);
+        }
+        for (const [key, alias] of stagedAliases) {
+          aliases.set(key, alias);
+        }
+        paths.set(id, projection.path);
+        if (projection.hasLocalMessage) {
+          readyBranches.add(id);
+        }
+      } catch (projectionError) {
+        if (id !== this.selection.branch) {
+          continue;
+        }
+        error =
+          projectionError instanceof Error
+            ? projectionError.message
+            : "Unable to restore the chat tree.";
       }
     }
     // Insertion order follows durable branch reservation order, never stream arrival.
@@ -469,7 +716,7 @@ class LogicalChat {
       siblings.push(node.id);
       children.set(node.parentId, siblings);
     }
-    this.selectHydratedBranch(paths);
+
     const onSelected = this.selectReadyBranch(paths, readyBranches);
     this.selection = selectTail(this.selection, paths);
     this.snapshot = {
@@ -481,11 +728,13 @@ class LogicalChat {
       children,
       branchId: this.selection.branch,
       cursorId: this.selection.cursor,
+      ...this.pendingNavigation(),
       error,
       nodes,
       paths,
       readyBranches,
     };
+    this.indexVersions();
     onSelected?.();
     for (const listener of this.listeners) {
       listener();

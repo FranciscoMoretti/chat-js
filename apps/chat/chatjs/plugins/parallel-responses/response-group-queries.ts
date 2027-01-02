@@ -1,3 +1,4 @@
+import { rootChatId } from "@/chatjs/core/chat/contracts";
 import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 import { createHash } from "node:crypto";
@@ -100,6 +101,8 @@ const reserveGroupRow = async (
   const [group] = await tx
     .insert(eveResponseGroup)
     .values({
+      id:
+        sourceId === null ? rootChatId(ownerId, input.operationId) : undefined,
       candidateOperationIds: candidates.map(
         (candidate: Readonly<{ modelId: string; operationId: string }>) =>
           candidate.operationId

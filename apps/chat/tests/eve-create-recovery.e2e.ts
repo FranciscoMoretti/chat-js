@@ -1,3 +1,4 @@
+import { rootChatId } from "../chatjs/core/chat/contracts";
 import { expect, test } from "@playwright/test";
 import { Client } from "eve/client";
 import { z } from "zod";
@@ -348,23 +349,39 @@ test("a missing project preserves an unreserved request until definitive rejecti
   await recovery
     .getByRole("button", { name: "Continue without project" })
     .click();
-  await expect(page).toHaveURL(/\/chat\/pending\//u);
+  await expect(page).toHaveURL(/\/chat\/[a-f0-9-]{36}$/u);
   await expect(page.getByText(operation.message)).toBeVisible();
   const saved = await page.evaluate(
     ({
       key: savedStorageKey,
       ownerId,
+      message,
     }): { next: unknown; old: string | null } => ({
-      next: JSON.parse(
-        sessionStorage.getItem(
-          `chatjs.eve.pending:${ownerId}:operation:${location.pathname.slice("/chat/pending/".length)}`
-        ) ?? "null"
-      ),
+      next: Object.keys(sessionStorage)
+        .filter(
+          (name) =>
+            name.startsWith(`chatjs.eve.pending:${ownerId}:operation:`) &&
+            !name.endsWith(":follow-up")
+        )
+        .map((name): unknown =>
+          JSON.parse(sessionStorage.getItem(name) ?? "null")
+        )
+        .find(
+          (request) =>
+            typeof request === "object" &&
+            request !== null &&
+            "message" in request &&
+            request.message === message
+        ),
       old: sessionStorage.getItem(savedStorageKey),
     }),
-    { key, ownerId: session.user.id }
+    { key, ownerId: session.user.id, message: operation.message }
   );
   expect(saved.old).toBeNull();
+  const next = z.object({ operationId: z.uuid() }).parse(saved.next);
+  expect(new URL(page.url()).pathname).toBe(
+    `/chat/${rootChatId(session.user.id, next.operationId)}`
+  );
   expect(saved.next).toMatchObject({
     message: operation.message,
     modelId: operation.modelId,

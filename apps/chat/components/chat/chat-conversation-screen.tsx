@@ -8,7 +8,10 @@ import {
   ChatConversationBody,
   ChatConversationFooter,
 } from "./chat-conversation";
-import { EveThinkingMessage } from "../eve/eve-thinking-message";
+import {
+  EveThinkingMessage,
+  visibleTranscript,
+} from "../eve/eve-thinking-message";
 import { TranscriptViewport } from "./transcript-viewport";
 import type { ChatMessageListProps } from "./chat-message-list";
 import { ChatHeaderView } from "../chat-header-view";
@@ -99,7 +102,10 @@ export const ChatConversationScreen = ({
       <ChatConversationBody>
         <TranscriptViewport key={branchId} preserveScrollOnPrepend>
           {leading}
-          <TranscriptView {...messageList} />
+          <TranscriptView
+            {...messageList}
+            messages={visibleTranscript(messageList.messages, status)}
+          />
           <EveThinkingMessage messages={messageList.messages} status={status} />
           {trailing}
         </TranscriptViewport>

@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { TrpcFixtureError, route } from "./route";
 
-import PendingPage from "@/app/(chat)/chat/pending/[operationId]/page";
+import { rootChatId } from "@/chatjs/core/chat/contracts";
 import ChatPage from "@/app/(chat)/chat/[chatId]/page";
 import ChatLayout from "@/app/(chat)/layout";
 import SharePage from "@/app/(chat)/share/[id]/page";
@@ -85,7 +85,9 @@ vi.mock("@/integrations/tools/ui", async (importOriginal) => {
             <div className="grid max-w-sm grid-cols-2 gap-2">
               {tool.output.variations.map(({ color }, index) => (
                 <figure
-                  aria-label={`${tool.preliminary === true ? "Draft" : "Finished"} variation ${index + 1}`}
+                  aria-label={`${
+                    tool.preliminary === true ? "Draft" : "Finished"
+                  } variation ${index + 1}`}
                   className="rounded-md border p-2"
                   key={color}
                 >
@@ -147,6 +149,123 @@ test("opening a saved conversation shows the history loading state", async () =>
   await expect
     .element(page.getByTestId("message-assistant-loading"))
     .not.toBeInTheDocument();
+});
+
+test("a branch URL never renders the earlier version during replay", async () => {
+  const [root] = invoicesTrpc["eve.branches"].branches;
+  const id = "55555555-5555-4555-8555-555555555555";
+  await renderRoute(conversation, {
+    ...request,
+    search: `?branch=${id}`,
+    agentStatus: "resuming",
+    transcripts: { ...invoicesTranscripts, delayed: [] },
+    trpc: {
+      ...invoicesTrpc,
+      "eve.branches": {
+        ...invoicesTrpc["eve.branches"],
+        branches: [
+          root,
+          {
+            ...root,
+            id,
+            operationId: id,
+            parentBranchId: root.id,
+            sessionId: "delayed",
+            forkKind: "edit",
+          },
+        ],
+      },
+    },
+  });
+  await expect
+    .element(page.getByRole("textbox", { name: "Message" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("invoices_account_status_due_idx"))
+    .not.toBeInTheDocument();
+  await page.screenshot({ path: "__screenshots__/branch-loading.png" });
+});
+
+test("the version picker lists an unopened edit and attaches only on selection", async () => {
+  const [root] = invoicesTrpc["eve.branches"].branches;
+  const [[source]] = Object.values(invoicesTranscripts);
+  const id = "55555555-5555-4555-8555-555555555555";
+  const draft = "Show open invoices only";
+  await renderRoute(conversation, {
+    ...request,
+    search: `?branch=${root.id}`,
+    transcripts: {
+      ...invoicesTranscripts,
+      unopened: [
+        { id: "changed", role: "user", parts: [{ type: "text", text: draft }] },
+      ],
+    },
+    trpc: {
+      ...invoicesTrpc,
+      "eve.branches": {
+        ...invoicesTrpc["eve.branches"],
+        branches: [
+          root,
+          {
+            ...root,
+            id,
+            operationId: id,
+            parentBranchId: root.id,
+            sessionId: "unopened",
+            forkKind: "edit",
+            forkMessageId: source.id,
+            forkPrefixLength: 0,
+          },
+        ],
+      },
+    },
+  });
+  const next = page.getByRole("button", { name: "Next version" });
+  await expect.element(next).toBeEnabled();
+  expect(route.agentEventHandlers.has("unopened")).toBe(false);
+  await page.screenshot({ path: "__screenshots__/lazy-versions.png" });
+  await next.click();
+  await expect.element(page.getByText(draft, { exact: true })).toBeVisible();
+  expect(route.agentEventHandlers.has("unopened")).toBe(true);
+  await page.getByRole("button", { name: "Previous version" }).click();
+  await expect
+    .element(page.getByText("invoices_account_status_due_idx"))
+    .toBeVisible();
+});
+
+test("busy without an active turn offers no Stop action", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    agentStatus: "streaming",
+    events: {},
+  });
+  await expect
+    .element(page.getByText("invoices_account_status_due_idx"))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Stop", exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByTestId("multimodal-input").fill("Keep drafting");
+  await expect
+    .element(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeDisabled();
+  await page.screenshot({ path: "__screenshots__/session-submitting.png" });
+});
+
+test("unavailable history offers recovery without exposing transport errors", async () => {
+  await renderRoute(conversation, {
+    ...request,
+    agentError: "Private transport error",
+    events: {},
+    transcripts: {},
+  });
+  await expect
+    .element(page.getByRole("button", { name: "Reconnect" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Private transport error"))
+    .not.toBeInTheDocument();
+  await page.screenshot({ path: "__screenshots__/session-unavailable.png" });
 });
 
 test("validated tools preserve receipt results, failures and native fallbacks", async () => {
@@ -282,6 +401,11 @@ test("active native turn swaps Stop for Send when a follow-up is drafted", async
     events: steeringModelEvents,
     transcripts: {
       [invoicesConversation.sessionId ?? ""]: [
+        {
+          id: "question",
+          role: "user",
+          parts: [{ type: "text", text: "Which invoices are overdue?" }],
+        },
         { id: "pending", role: "assistant", parts: [] },
       ],
     },
@@ -289,6 +413,9 @@ test("active native turn swaps Stop for Send when a follow-up is drafted", async
   await expect
     .element(page.getByTestId("message-assistant-loading"))
     .toBeVisible();
+  // The streaming placeholder and its loading dot occupy one reply row.
+  expect(document.querySelectorAll('[data-role="assistant"]')).toHaveLength(1);
+  await captureVariants("waiting-for-reply");
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
   const stop = page.getByRole("button", { name: "Stop", exact: true });
   const send = page.getByRole("button", { name: "Send", exact: true });
@@ -783,14 +910,16 @@ test("pending creation reload recovers only the addressed message", async () => 
     operationId,
   });
   prepareCreation(sessionStorage, session.user.id, "Another attempt");
+  const chatId = rootChatId(session.user.id, operationId);
+  globalThis.history.replaceState(null, "", `/chat/${chatId}`);
   await renderRoute(
     <ChatLayout>
-      <PendingPage params={Promise.resolve({ operationId })} />
+      <ChatPage params={Promise.resolve({ chatId })} />
     </ChatLayout>,
     {
       ...signedIn,
-      path: `/chat/pending/${operationId}`,
-      params: { operationId },
+      path: `/chat/${chatId}`,
+      params: { chatId },
     }
   );
   await expect
@@ -1344,6 +1473,7 @@ test("an interrupted attachment edit recovers only inside the original turn", as
     .element(log.getByRole("alert"))
     .toHaveTextContent("We couldn’t confirm your edit.");
   const fetcher = globalThis.fetch;
+  const release = Promise.withResolvers<null>();
   const bodies: string[] = [];
   const mock = vi
     .spyOn(globalThis, "fetch")
@@ -1354,6 +1484,7 @@ test("an interrupted attachment edit recovers only inside the original turn", as
       if (typeof init?.body === "string") {
         bodies.push(init.body);
       }
+      await release.promise;
       return Response.json(
         { error: "Internal detail", code: "spending_check_unavailable" },
         { status: 503 }
@@ -1361,6 +1492,21 @@ test("an interrupted attachment edit recovers only inside the original turn", as
     });
   try {
     await retry.click();
+    await expect.element(log.getByText(draft, { exact: true })).toBeVisible();
+    await expect.element(editor).not.toBeInTheDocument();
+    await expect
+      .element(log.getByText("invoices_account_status_due_idx"))
+      .not.toBeInTheDocument();
+    await expect.element(log.getByText("summary.md")).toBeVisible();
+    const footer = log
+      .element()
+      .querySelector(
+        '[data-role="user"]:last-of-type [data-slot="message-footer"]'
+      );
+    expect(footer?.getBoundingClientRect().height).toBeGreaterThan(0);
+    await page.screenshot({ path: "__screenshots__/edit-submitting.png" });
+    release.resolve(null);
+
     await expect
       .element(log.getByRole("alert"), { timeout: 6000 })
       .toHaveTextContent("We couldn’t check your credits.");
@@ -1374,6 +1520,7 @@ test("an interrupted attachment edit recovers only inside the original turn", as
     await page.screenshot({ path: "__screenshots__/inline-edit-recovery.png" });
     await captureVariants("inline-edit-recovery");
   } finally {
+    release.resolve(null);
     mock.mockRestore();
   }
 });

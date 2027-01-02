@@ -17,8 +17,7 @@ test("page not found", async () => {
   await expect.element(page.getByText("Page Not Found")).toBeVisible();
 });
 
-// The route's loading.tsx: a skeleton laid over the page frame. The chat layout's own
-// fallback is the conversation shell, whose skeletons are nested, not overlaid.
+// Root and settings overlay the frame. Chat reserves its conversation layout.
 const routeLoading = () =>
   document.querySelector('.h-dvh ~ [data-slot="skeleton"]') !== null;
 const conversationShells = () =>
@@ -37,8 +36,8 @@ test("chat loading skeleton beside the sidebar", async () => {
     { ...signedIn, viewports: ["desktop"] }
   );
   await expect.element(page.getByText("Maya Chen")).toBeVisible();
-  await expect.poll(routeLoading).toBe(true);
-  expect(conversationShells()).toBe(0);
+  await expect.poll(conversationShells).toBe(1);
+  expect(routeLoading()).toBe(false);
 });
 
 test("settings loading skeleton inside the settings frame", async () => {

@@ -49,7 +49,7 @@ export const UserMessageView = ({
     author="user"
     primitives={{ Message, MessageContent }}
     messageId={messageId}
-    actions={<MessageFooter>{actions}</MessageFooter>}
+    actions={<MessageFooter className="min-h-7">{actions}</MessageFooter>}
   >
     {!hasCustomContent(editor) && responses}
     {!hasCustomContent(editor) && hasCustomContent(attachments) && (

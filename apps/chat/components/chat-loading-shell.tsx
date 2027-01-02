@@ -1,24 +1,78 @@
-import React from "react";
+"use client";
 
+import { usePathname } from "next/navigation";
+import type { JSX, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Composer } from "./composer/composer";
+import {
+  ChatConversation,
+  ChatConversationBody,
+  ChatConversationFooter,
+} from "./chat/chat-conversation";
+import { ChatHeader } from "./chat/chat-header";
+import { ChatWelcomeView } from "./chat/chat-welcome-view";
 
-export const ChatLoadingShell = (): React.JSX.Element => (
-  <div className="bg-background flex h-dvh w-full flex-col">
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 px-2 md:px-2">
-      <Skeleton className="size-8 shrink-0 md:hidden" />
-      <Skeleton className="h-5 w-36" />
-      <div className="ml-auto flex items-center gap-2">
-        <Skeleton className="size-8" />
-        <Skeleton className="size-8" />
-      </div>
-    </header>
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 py-6">
-      <Skeleton className="h-16 w-3/4 max-w-xl rounded-2xl" />
-      <Skeleton className="ml-auto h-14 w-2/3 max-w-lg rounded-2xl" />
-      <Skeleton className="h-20 w-4/5 max-w-2xl rounded-2xl" />
-    </div>
-    <div className="shrink-0 p-4">
-      <Skeleton className="mx-auto h-14 w-full max-w-3xl rounded-2xl" />
+const inactive = (): void => {
+  // The loading form is inert.
+};
+
+export const TranscriptSkeleton = (): JSX.Element => (
+  <div className="space-y-8" aria-hidden="true">
+    <Skeleton className="ml-auto h-14 w-2/3 max-w-lg rounded-2xl" />
+    <div className="space-y-3">
+      <Skeleton className="h-4 w-11/12" />
+      <Skeleton className="h-4 w-4/5" />
+      <Skeleton className="h-4 w-1/2" />
     </div>
   </div>
 );
+
+export const ChatLoadingShell = ({
+  children,
+  header,
+}: {
+  readonly children?: ReactNode;
+  readonly header?: ReactNode;
+}): JSX.Element => {
+  const home = usePathname() === "/";
+  const composer = (
+    <div inert aria-hidden="true">
+      <Composer
+        draft=""
+        readOnly
+        disabled
+        onDraftChange={inactive}
+        onSubmit={inactive}
+        tools={
+          <Skeleton className="bg-foreground/5 h-8 w-40 rounded-lg @[500px]:h-10" />
+        }
+      />
+    </div>
+  );
+  return (
+    <ChatConversation aria-busy="true" aria-label="Loading conversation">
+      {header ?? (
+        <ChatHeader>
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="size-8" />
+        </ChatHeader>
+      )}
+      {home ? (
+        <ChatWelcomeView>{composer}</ChatWelcomeView>
+      ) : (
+        <ChatConversationBody>
+          <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-hidden p-4">
+            {children === false ||
+            children === null ||
+            children === undefined ? (
+              <TranscriptSkeleton />
+            ) : (
+              children
+            )}
+          </div>
+          <ChatConversationFooter>{composer}</ChatConversationFooter>
+        </ChatConversationBody>
+      )}
+    </ChatConversation>
+  );
+};

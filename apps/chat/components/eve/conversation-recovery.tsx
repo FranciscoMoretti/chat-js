@@ -4,7 +4,7 @@ import type {
   CreateState,
   CreationRequest,
 } from "@/lib/eve/conversation-intent";
-import { pendingChatPath } from "@/lib/conversations/creation-storage";
+import { creationPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 
 import { withTaskCleanup } from "@/components/task-cleanup";
@@ -229,7 +229,10 @@ export const ConversationRecovery = ({
           ) {
             return;
           }
-          if (hasText(followUpDraft)) {
+          if (
+            hasText(followUpDraft) ||
+            sourcePath === creationPath(ownerId, pending.operationId)
+          ) {
             await openRuntime({
               ...binding,
               operation: pending,
@@ -281,7 +284,7 @@ export const ConversationRecovery = ({
         context,
         pending.operationId
       );
-      globalThis.location.assign(pendingChatPath(next.operationId));
+      globalThis.location.assign(creationPath(ownerId, next.operationId));
     } catch {
       setFailure(
         "We couldn’t move your message. Check your draft in New Chat."

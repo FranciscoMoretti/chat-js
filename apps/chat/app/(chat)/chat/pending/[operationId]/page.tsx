@@ -1,10 +1,7 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import React, { Suspense } from "react";
 import { z } from "zod";
-import { ChatLoadingShell } from "@/components/chat-loading-shell";
-import { ChatHeaderView } from "@/components/chat-header-view";
-import { NewConversation } from "@/components/eve/new-conversation";
+import { creationPath } from "@/lib/conversations/creation-storage";
 import { getEveCreation } from "@/lib/db/eve-creation";
 import { resolveEvePrincipal } from "@/lib/eve/principal";
 
@@ -14,7 +11,7 @@ interface PendingProps {
 
 const PendingConversation = async ({
   params,
-}: PendingProps): Promise<React.JSX.Element> => {
+}: PendingProps): Promise<never> => {
   const principal = await resolveEvePrincipal(await headers());
   if (!principal) {
     redirect("/");
@@ -26,31 +23,11 @@ const PendingConversation = async ({
   }
   const operationId = parsed.data;
   const existing = await getEveCreation(principal.ownerId, operationId);
-  if (existing?.state === "bound") {
-    redirect(`/chat/${existing.chatId}`);
-  }
-  if (
-    existing &&
-    existing.state !== "creating" &&
-    existing.state !== "uncertain"
-  ) {
-    notFound();
-  }
-  return (
-    <section className="flex h-full min-h-0 flex-col">
-      <ChatHeaderView breadcrumb={null} />
-      <NewConversation
-        key={operationId}
-        ownerId={principal.ownerId}
-        resume={{ operationId, firstMessage: existing?.firstMessage ?? "" }}
-      />
-    </section>
+  redirect(
+    existing
+      ? `/chat/${existing.chatId}`
+      : creationPath(principal.ownerId, operationId)
   );
 };
 
-const PendingPage = (props: PendingProps): React.JSX.Element => (
-  <Suspense fallback={<ChatLoadingShell />}>
-    <PendingConversation {...props} />
-  </Suspense>
-);
-export default PendingPage;
+export default PendingConversation;

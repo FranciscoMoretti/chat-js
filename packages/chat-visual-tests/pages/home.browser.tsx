@@ -1,3 +1,4 @@
+import { addressedOperation } from "@/lib/conversations/creation-storage";
 import { TrpcFixtureError, route } from "./route";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -21,6 +22,7 @@ import {
   pendingSession,
   signedIn,
   signedInTrpc,
+  steeringModelEvents,
   creationFailure,
   expiredGuestBinding,
   guestTranscript,
@@ -570,6 +572,7 @@ test("signed-in creation retry saves the follow-up even if the destination draft
   await renderRoute(home, {
     ...signedIn,
     trpc: invoicesTrpc,
+    events: steeringModelEvents,
     agentStatus: "streaming",
   });
   const composer = page.getByTestId("multimodal-input");
@@ -793,7 +796,12 @@ test("New Chat separates a failed first send from the next request", async () =>
   await send.click();
   await expect.element(retry).toBeVisible();
   const first = readCreationRequest(sessionStorage, session.user.id, {
-    operationId: globalThis.location.pathname.slice("/chat/pending/".length),
+    operationId:
+      addressedOperation(
+        sessionStorage,
+        session.user.id,
+        globalThis.location.pathname
+      ) ?? "",
   });
   if (!first) {
     throw new Error("Missing first request");
@@ -821,7 +829,12 @@ test("New Chat separates a failed first send from the next request", async () =>
   expect(bodies[1]).not.toContain("First request");
   expect(
     readCreationRequest(sessionStorage, session.user.id, {
-      operationId: globalThis.location.pathname.slice("/chat/pending/".length),
+      operationId:
+        addressedOperation(
+          sessionStorage,
+          session.user.id,
+          globalThis.location.pathname
+        ) ?? "",
     })?.operationId
   ).not.toBe(first.operationId);
   expect(
@@ -849,7 +862,12 @@ test("New Chat separates the next composer from a late first response", async ()
   await expect.element(page.getByText("First pending request")).toBeVisible();
   await composer.fill("Follow-up for first request");
   const first = readCreationRequest(sessionStorage, session.user.id, {
-    operationId: globalThis.location.pathname.slice("/chat/pending/".length),
+    operationId:
+      addressedOperation(
+        sessionStorage,
+        session.user.id,
+        globalThis.location.pathname
+      ) ?? "",
   });
   if (!first) {
     throw new Error("Missing first request");
