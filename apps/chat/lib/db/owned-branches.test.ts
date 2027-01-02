@@ -52,6 +52,7 @@ beforeAll(async () => {
   `);
 }, 30_000);
 beforeEach(async () => {
+  snapshot.mockReset();
   await postgres.exec(`
     DELETE FROM "ImageGalleryEntry";
     DELETE FROM "EveFileReference";
@@ -240,7 +241,6 @@ test("cold hydration authorizes the exact binding and falls back on worker failu
     session: { sessionId: "branch", streamIndex: 17 },
     events: [],
   };
-  snapshot.mockReset();
   expect(
     await loadChatBootstrap({ ...request, ownerId: "someone-else" })
   ).toBeNull();
