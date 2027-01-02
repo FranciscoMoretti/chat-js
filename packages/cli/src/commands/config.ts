@@ -1,6 +1,6 @@
 import { projectDirectory } from "#cli/helpers/project-options";
 import { Command } from "commander";
-import type { PackageManager } from "#cli/types";
+import { createRequire } from "node:module";
 import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
 import { once } from "node:events";
@@ -26,8 +26,10 @@ const recipeHosting = z.object({
   selection: z.object({ hosting: hostingSchema.optional() }),
 });
 
-const inspection = async (cwd: string) => {
-  const { app, hosting } = await installedProject(cwd);
+const inspection = async (
+  cwd: string,
+  { app, hosting }: Awaited<ReturnType<typeof installedProject>>
+) => {
   const recipe = await optionalFile(path.join(cwd, recipePath));
   const selected = recipe
     ? recipeHosting.parse(JSON.parse(recipe.toString("utf-8"))).selection
@@ -64,26 +66,22 @@ ${plan.channelOnly ? "" : 'import { agentOptions } from "./agent/options.ts";'}
 console.log(JSON.stringify({ ...config, ai: { gateway: gatewayType, ...modelPolicy }, ${plan.channelOnly ? "" : "agentOptions,"} installation: ${JSON.stringify(installation)} }, null, 2));`;
 };
 
-const getTsEvalCommand = (
-  pm: PackageManager,
-  script: string
-): [string, string[]] => {
-  switch (pm) {
-    case "bun": {
-      return ["bun", ["--eval", script]];
-    }
-    case "pnpm": {
-      return ["pnpm", ["dlx", "tsx", "--eval", script]];
-    }
-    case "yarn": {
-      return ["yarn", ["dlx", "tsx", "--eval", script]];
-    }
-    case "npm": {
-      return ["npx", ["tsx", "--eval", script]];
-    }
-    // No default
+const getTsEvalCommand = async (cwd: string): Promise<[string, string[]]> => {
+  const project = await installedProject(cwd);
+  const script = await inspection(cwd, project);
+  const pm = inferPackageManager(cwd);
+  if (pm === "bun") {
+    return ["bun", ["--eval", script]];
   }
-  return ["npx", ["tsx", "--eval", script]];
+  // Web starters already install tsx. Use that version even on Yarn Classic.
+  if (project.app.kind !== "none") {
+    const projectRequire = createRequire(path.join(cwd, "package.json"));
+    return ["node", [projectRequire.resolve("tsx/cli"), "--eval", script]];
+  }
+  // Standalone EVE has no dependency on tsx.
+  return pm === "npm"
+    ? ["npx", ["tsx", "--eval", script]]
+    : [pm, ["dlx", "tsx", "--eval", script]];
 };
 
 export const config = new Command()
@@ -96,8 +94,7 @@ export const config = new Command()
     try {
       const cwd = path.resolve(opts.cwd);
 
-      const pm = inferPackageManager(cwd);
-      const [cmd, args] = getTsEvalCommand(pm, await inspection(cwd));
+      const [cmd, args] = await getTsEvalCommand(cwd);
 
       const child = spawn(cmd, args, {
         cwd,
@@ -114,7 +111,7 @@ export const config = new Command()
         closeEvent = await once(child, "close");
       } catch (error) {
         throw new Error(
-          `Could not spawn ${cmd}. Make sure ${pm} is installed. ${error instanceof Error ? error.message : String(error)}`,
+          `Could not spawn ${cmd}. Make sure ${cmd} is installed. ${error instanceof Error ? error.message : String(error)}`,
           {
             cause: error,
           }
