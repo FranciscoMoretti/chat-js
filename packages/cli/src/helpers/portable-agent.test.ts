@@ -11,7 +11,12 @@ import {
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { readPortableAgent, installPortableAgent } from "./portable-agent";
-import { boardEntry } from "./portable-options";
+import {
+  boardEntry,
+  nativeOptions,
+  portableDefaults,
+} from "./portable-options";
+import { writeAgentConfiguration } from "./agent-configuration";
 import { requireTemplateDir } from "./template-directory";
 
 const withAgent = async (check: (root: string) => Promise<void>) => {
@@ -20,6 +25,7 @@ const withAgent = async (check: (root: string) => Promise<void>) => {
     await cp(path.join(requireTemplateDir("agent"), "scaffold"), root, {
       recursive: true,
     });
+    await writeAgentConfiguration(root, {});
     await mkdir(path.join(root, "agent/tools"));
     await check(root);
   } finally {
@@ -35,7 +41,7 @@ test("an agent cannot silently inherit application imports or outside files", as
     await writeFile(tool, 'export { db } from "@/lib/db";');
     expect(readPortableAgent(root)).rejects.toThrow("move the integration");
     await symlink(
-      path.join(root, "agent.config.ts"),
+      path.join(root, "agent/agent.ts"),
       path.join(root, "agent/options.ts")
     );
     expect(readPortableAgent(root)).rejects.toThrow("symlink");
@@ -92,12 +98,12 @@ test("installation keeps developer source local, and detects collisions and edit
 
 test("workflow storage follows the destination without exporting the old deployment", async () => {
   await withAgent(async (root) => {
-    const file = path.join(root, "agent.config.ts");
+    const file = path.join(root, "agent/agent.ts");
     const defaults = await readFile(file, "utf-8");
     const original = await readPortableAgent(root);
     const withWorkflow = defaults.replace(
-      "{ model:",
-      "{ experimental: { workflow: { world: '@workflow/world-postgres' } }, model:"
+      "model:",
+      "experimental: { workflow: { world: '@workflow/world-postgres' } }, model:"
     );
     expect(withWorkflow).not.toBe(defaults);
     await writeFile(file, withWorkflow);
@@ -106,7 +112,7 @@ test("workflow storage follows the destination without exporting the old deploym
     await withAgent(async (target) => {
       await installPortableAgent(target, next);
       expect(
-        await readFile(path.join(target, "agent.config.ts"), "utf-8")
+        await readFile(path.join(target, "agent/agent.ts"), "utf-8")
       ).not.toContain("world-postgres");
     });
     await writeFile(
@@ -118,7 +124,7 @@ test("workflow storage follows the destination without exporting the old deploym
 });
 
 test("portable Board entry accepts reordered imports and rejects extra execution or changed bindings", () => {
-  const source = `import {agentOptions} from '../agent.config'
+  const source = `import {agentOptions} from './options'
  import {withBoardThreads} from './lib/board-threads/standalone'
  import {defineAgent} from 'eve'
  export const board=withBoardThreads(agentOptions)
@@ -135,4 +141,18 @@ test("portable Board entry accepts reordered imports and rejects extra execution
     false
   );
   expect(boardEntry(`import "./side-effects";\n${source}`)).toBe(false);
+});
+
+test("portable model inheritance needs the installed gateway binding", () => {
+  const options =
+    "export const agentOptions = { model: gatewayModelDefaults.defaultModel };";
+  expect(() =>
+    portableDefaults(nativeOptions(options), "test/default")
+  ).toThrow("self-contained");
+  const bound = nativeOptions(
+    `import { gatewayModelDefaults } from "../chatjs/providers/gateway-defaults"; ${options}`
+  );
+  expect(portableDefaults(bound, "test/default").selection.model).toBe(
+    "test/default"
+  );
 });

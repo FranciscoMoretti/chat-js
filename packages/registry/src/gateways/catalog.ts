@@ -17,7 +17,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
       icon: "route",
       chatjs: {
         capabilities: { image: true, video: false },
-        contractVersion: 1,
+        contractVersion: 2,
         defaults: {
           curatedDefaults: [
             "openai/gpt-5.4-mini",
@@ -27,18 +27,8 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           ],
           disabledModels: [],
           providerOrder: ["openai"],
-          roles: {
-            guest: "openai/gpt-5-nano",
-            fast: "openai/gpt-5.4-mini",
-            balanced: "openai/gpt-5.4-mini",
-            smart: "openai/gpt-5.4",
-          },
-          workflows: {
-            chat: "openai/gpt-5.4-mini",
-            chatImageCompatible: "openai/gpt-5.4-mini",
-            pdf: "openai/gpt-5.4-mini",
-            title: "openai/gpt-5.4-mini",
-          },
+          roles: { guest: "openai/gpt-5-nano", light: "openai/gpt-5.4-mini" },
+          defaultModel: "openai/gpt-5.4-mini",
         },
         envRequirements: [{ options: [["LITELLM_BASE_URL"]] }],
         id: "litellm",
@@ -63,7 +53,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
       icon: "setup/openai",
       chatjs: {
         capabilities: { image: true, video: false },
-        contractVersion: 1,
+        contractVersion: 2,
         defaults: {
           curatedDefaults: [
             "gpt-5-nano",
@@ -75,17 +65,10 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           providerOrder: ["openai"],
           roles: {
             guest: "gpt-5-nano",
-            fast: "gpt-5-nano",
-            balanced: "gpt-5-mini",
-            smart: "gpt-5-mini",
+            light: "gpt-5-nano",
             image: "gpt-image-1",
           },
-          workflows: {
-            chat: "gpt-5-mini",
-            chatImageCompatible: "gpt-6-luna",
-            pdf: "gpt-5-mini",
-            title: "gpt-5-nano",
-          },
+          defaultModel: "gpt-5-mini",
         },
         envRequirements: [{ options: [["OPENAI_API_KEY"]] }],
         id: "openai",
@@ -110,7 +93,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
       icon: "plug",
       chatjs: {
         capabilities: { image: true, video: false },
-        contractVersion: 1,
+        contractVersion: 2,
         defaults: {
           curatedDefaults: [
             "gpt-5-nano",
@@ -122,17 +105,10 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           providerOrder: ["openai"],
           roles: {
             guest: "gpt-5-nano",
-            fast: "gpt-5-nano",
-            balanced: "gpt-5-mini",
-            smart: "gpt-5-mini",
+            light: "gpt-5-nano",
             image: "gpt-image-1",
           },
-          workflows: {
-            chat: "gpt-5-mini",
-            chatImageCompatible: "gpt-5.4-mini",
-            pdf: "gpt-5-mini",
-            title: "gpt-5-nano",
-          },
+          defaultModel: "gpt-5-mini",
         },
         envRequirements: [{ options: [["OPENAI_COMPATIBLE_BASE_URL"]] }],
         id: "openai-compatible",
@@ -157,7 +133,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
       icon: "setup/openrouter",
       chatjs: {
         capabilities: { image: false, video: false },
-        contractVersion: 1,
+        contractVersion: 2,
         defaults: {
           curatedDefaults: [
             "openai/gpt-5-nano",
@@ -175,16 +151,9 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           providerOrder: ["openai", "google", "anthropic"],
           roles: {
             guest: "openai/gpt-5-nano",
-            fast: "google/gemini-2.5-flash-lite",
-            balanced: "openai/gpt-5-mini",
-            smart: "google/gemini-3-flash",
+            light: "google/gemini-2.5-flash-lite",
           },
-          workflows: {
-            chat: "openai/gpt-5-mini",
-            chatImageCompatible: "openai/gpt-5.4-mini",
-            pdf: "openai/gpt-5-mini",
-            title: "openai/gpt-5-nano",
-          },
+          defaultModel: "openai/gpt-5-mini",
         },
         envRequirements: [{ options: [["OPENROUTER_API_KEY"]] }],
         id: "openrouter",
@@ -209,7 +178,7 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
       icon: "setup/vercel",
       chatjs: {
         capabilities: { image: true, video: true },
-        contractVersion: 1,
+        contractVersion: 2,
         defaults: {
           curatedDefaults: [
             "openai/gpt-5-nano",
@@ -225,18 +194,11 @@ export const builtInGateways: CatalogItem<"gateway">[] = [
           providerOrder: ["openai", "google", "anthropic"],
           roles: {
             guest: "openai/gpt-5-nano",
-            fast: "google/gemini-2.5-flash-lite",
-            balanced: "openai/gpt-5-mini",
-            smart: "google/gemini-3-flash",
+            light: "google/gemini-2.5-flash-lite",
             image: "google/gemini-3-pro-image",
             video: "xai/grok-imagine-video",
           },
-          workflows: {
-            chat: "openai/gpt-5-mini",
-            chatImageCompatible: "openai/gpt-6-luna",
-            pdf: "openai/gpt-5-mini",
-            title: "openai/gpt-5-nano",
-          },
+          defaultModel: "openai/gpt-5-mini",
         },
         envRequirements: [
           { options: [["AI_GATEWAY_API_KEY"], ["VERCEL_OIDC_TOKEN"]] },

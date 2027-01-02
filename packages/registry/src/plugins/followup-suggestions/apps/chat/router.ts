@@ -1,4 +1,3 @@
-import { agentConfig } from "@/lib/agent-config";
 import { z } from "zod";
 import { createTRPCRouter } from "@/trpc/init";
 import { eveOwnedProcedure } from "@/trpc/eve-owned-procedure";
@@ -22,10 +21,7 @@ const followupSuggestionsProcedures = {
           readonly branchId: string;
           readonly eventId: string;
         };
-      }) =>
-        agentConfig.tools.followupSuggestions.enabled
-          ? await getEveFollowup(ctx.eveOwnerId, input.branchId, input.eventId)
-          : []
+      }) => await getEveFollowup(ctx.eveOwnerId, input.branchId, input.eventId)
     ),
 };
 

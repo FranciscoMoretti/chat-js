@@ -1,3 +1,4 @@
+import type { AppPlugins } from "../../../registry/infrastructure";
 import { resolveAgentCapabilities } from "../../../registry/agent-capabilities";
 import {
   resolveInfrastructure,
@@ -541,6 +542,11 @@ const catalogTitles = (ids: readonly string[]): string =>
 
 const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
   const { app, sandbox, tools, eve } = selection;
+  if (resolveInfrastructure(selection).channelOnly) {
+    return ["Connected worker", catalogTitles(eve ?? [])]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const sandboxName =
     sandboxOptions.find(({ value }) => value === sandbox)?.label ?? sandbox;
   const id = app?.kind ?? "chat";
@@ -561,7 +567,8 @@ const summarizeAgent = (selection: Readonly<InstallationSelection>): string => {
 const summarize = (
   selection: Readonly<InstallationSelection>,
   preset: string | undefined,
-  shadcnArgs: readonly string[]
+  shadcnArgs: readonly string[],
+  targetPlugins?: AppPlugins
 ): void => {
   const { gateway, plugins, storage } = selection;
   const gatewayName =
@@ -572,19 +579,20 @@ const summarize = (
   const auth = (selection.auth ?? defaultAuthProviders).map(
     (provider) => authProviderLabels[provider]
   );
-  const plan = resolveInfrastructure(selection);
+  const plan = resolveInfrastructure(selection, targetPlugins);
   const services = [
     plan.target,
     plan.database && databaseChoices[plan.database].label,
     plan.backend && `${applications[plan.app.kind].label} (${plan.backend})`,
     plan.storage !== undefined && storageName,
     plan.redis && "Redis",
+    plan.channelOnly && plan.appGateway && `Board gateway · ${gatewayName}`,
   ].filter(Boolean);
   log.info(
     [
       `Appearance  ${preset ?? (shadcnArgs.length ? "Supplied shadcn options" : "Rhea")}`,
       `Plugins     ${catalogTitles(plugins) || "None selected"}`,
-      `Agent       ${summarizeAgent(selection)} · ${gatewayName}`,
+      `Agent       ${summarizeAgent(selection)}${plan.channelOnly ? "" : ` · ${gatewayName}`}`,
       `Setup       ${services.join(" · ")}`,
       `Platforms   ${selection.targets?.includes("electron") === true ? "Web and Electron" : "Web"}`,
       `Sign-in     ${auth.join(", ")}${selection.restrictAccess === true ? " (restricted)" : ""}`,
@@ -602,7 +610,8 @@ const interactiveSections = (selection: InstallationSelection) => {
 const reviewDraft = (
   planned: InstallationSelection,
   draft: Draft,
-  args: readonly string[]
+  args: readonly string[],
+  targetPlugins?: AppPlugins
 ) => {
   if (planned.app?.kind === "none") {
     const plan = resolveInfrastructure(planned);
@@ -617,7 +626,7 @@ const reviewDraft = (
         .join("\n")
     );
   } else {
-    summarize(planned, draft.preset, args);
+    summarize(planned, draft.preset, args, targetPlugins);
   }
 };
 export const promptCreateMenu = async <Setup>(
@@ -626,6 +635,7 @@ export const promptCreateMenu = async <Setup>(
   shadcnArgs: readonly string[],
   prepare: (draft: Readonly<Draft>) => Promise<{
     setup: Setup;
+    targetPlugins?: AppPlugins;
     selection: Readonly<InstallationSelection>;
   }>
 ): Promise<{ setup: Setup; appearance: readonly string[] }> => {
@@ -668,8 +678,12 @@ export const promptCreateMenu = async <Setup>(
         await editSetup(draft, cwd);
       }
       if (action === "review") {
-        const { setup, selection: plannedSelection } = await prepare(draft);
-        reviewDraft(plannedSelection, draft, shadcnArgs);
+        const {
+          setup,
+          selection: plannedSelection,
+          targetPlugins,
+        } = await prepare(draft);
+        reviewDraft(plannedSelection, draft, shadcnArgs, targetPlugins);
         const answer = await choose(`Ready to create ${project.projectName}?`, [
           { value: "create", label: "Create app" },
           { ...back, label: "Edit selections" },

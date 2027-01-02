@@ -6,6 +6,7 @@ import {
   authenticator,
   boardId,
   boardRequest,
+  checkBoardCallback,
   deliveryThread,
 } from "./connection";
 import { directReply } from "./direct-reply";
@@ -29,7 +30,7 @@ export const connectedChannel = () =>
   boardThreads({
     authenticate,
     boardId,
-    connected: true,
+    checkCallback: checkBoardCallback,
     deliveryThread,
     publish: async (session, { operation, text }) => {
       const answer = boardAnswer(

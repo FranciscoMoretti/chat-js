@@ -7,7 +7,6 @@
     "dev": "bun run host:sync && node scripts/run-board.mts",
     "build": "bun run host:sync && tsx lib/db/migrate.ts --deployment && bun run eve:build --next-host && next build",
     "start": "next start",
-    "board:connect": "node --env-file-if-exists=.env.local scripts/board-connect.mts",
     "board:seed": "node --env-file-if-exists=.env.local scripts/seed-board.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.generate.config.ts",
     "db:migrate": "bunx tsx lib/db/migrate.ts",
@@ -25,13 +24,13 @@
     "@better-auth/core": "1.7.32",
     "@chat-adapter/github": "4.45.0",
     "@chat-adapter/slack": "4.45.0",
-    "@eve/board": "0.7.0",
+    "@eve/board": "0.8.0",
     "@shadcn/react": "0.3.1",
     "@streamdown/code": "^1.1.1",
     "@t3-oss/env-nextjs": "^0.13.8",
     "@tanstack/react-query": "^5.104.1",
     "@vercel/blob": "2.8.0",
-    "@vercel/board": "0.88.0",
+    "@vercel/board": "0.89.0",
     "@vercel/connect": "2.9.2",
     "@vercel/functions": "3.7.5",
     "@vercel/oidc": "3.2.0",
@@ -47,7 +46,7 @@
     "cn": "^0.5.0",
     "dotenv": "^17.2.3",
     "drizzle-orm": "0.45.4",
-    "eve": "1.32.0",
+    "eve": "1.33.0",
     "files-sdk": "2.5.0",
     "lucide-react": "0.553.0",
     "mdast-util-from-markdown": "2.1.0",
@@ -90,6 +89,8 @@
     "postcss-selector-parser": "7.2.1"
   },
   "chatjs": {
-    "app": "board"
+    "app": "board",
+    "backend": "managed",
+    "hosting": "vercel"
   }
 }

@@ -3,7 +3,6 @@ import { resolveGateway } from "#cli/registry/gateways";
 import type { GatewaySelection } from "#cli/registry/gateways";
 import type { planInstallation } from "#cli/utils/installation-plan";
 import { registryMetadataKind } from "#cli/utils/installation-requirements";
-import { gatewayConfigEdit } from "#cli/utils/provider-config";
 import type { ReadonlyInput } from "./readonly-input";
 import { generatedRegistrationSource } from "#cli/utils/generated-registration-source";
 import path from "node:path";
@@ -105,11 +104,7 @@ export const planGatewayConfiguration = async (
       previous !== "" &&
       previous !== next
   );
-  const configEdit =
-    gatewayChange && selectedGateway
-      ? await gatewayConfigEdit(cwd, selectedGateway)
-      : undefined;
-  return { selectedGateway, gatewayChange, configEdit };
+  return { selectedGateway, gatewayChange };
 };
 
 /**

@@ -42,7 +42,7 @@ interface OpenAICompatibleGatewayOptions {
 | `id`, `title` | Match the folder ID and set the name shown in Create. The example builds `public/r/acme-gateway.json`. |
 | `baseURL` | Supply an HTTPS API root without credentials, query or fragment. HTTP is allowed only for `localhost`, `127.0.0.1` and `[::1]`. |
 | `apiKeyEnv` | Name the server variable containing the token. The user supplies its value in the installed app. |
-| `defaultModel` | Sets all three language roles, all four workflows and the single curated model. Image and video generation are disabled. |
+| `defaultModel` | Sets the default agent model, the `light` role and the single curated model. Image and video generation are disabled. |
 | `description`, `dependencies`, `registryDependencies` | Optional summary, extra npm packages and other registry items. The builder includes the OpenAI-compatible SDK. |
 
 ### Model discovery
@@ -65,13 +65,8 @@ export default defineGatewayItem({
   dependencies: ["@ai-sdk/openai-compatible@3.0.92"],
   capabilities: { image: false, video: false },
   defaults: {
-    roles: { fast: model, balanced: model, smart: model },
-    workflows: {
-      chat: model,
-      chatImageCompatible: model,
-      pdf: model,
-      title: model,
-    },
+    defaultModel: model,
+    roles: { light: model },
     curatedDefaults: [model],
     disabledModels: [],
     providerOrder: [],
@@ -97,27 +92,40 @@ interface GatewayItemOptions {
     disabledModels: string[];
     providerOrder: string[];
     roles: {
-      fast: string;
-      balanced: string;
-      smart: string;
+      light: string;
       guest?: string;
+      standard?: string;
+      advanced?: string;
+      frontier?: string;
       image?: string;
       video?: string;
     };
-    workflows: {
-      chat: string;
-      chatImageCompatible: string;
-      pdf: string;
-      title: string;
-    };
+    defaultModel: string;
   };
   optionalEnv?: string[];
 }
 ```
 
 - `capabilities` describes generation. To support image or video generation, enable its flag, supply its role ID and implement the corresponding model factory.
-- `defaults` requires `fast`, `balanced`, `smart` and all workflow IDs. Set `defaults.roles.guest` to choose a specific model for [Guest Chat](/plugins/guest-chat). If omitted, guests use `fast`. Set the initial model list, disabled models and provider order explicitly. Empty arrays are valid.
+- Set `defaults.defaultModel` for the worker. Set the initial model list, disabled models and provider order explicitly. Empty arrays are valid.
 - `envRequirements` requires one satisfied alternative per entry. Use `[]` for a public endpoint. `optionalEnv` defaults to `[]`. Access declared variables through `this.env`.
+
+## Model roles
+
+Gateway contract version 2 uses `light` in place of `fast`. If you publish shadcn JSON directly, set `meta.chatjs.contractVersion` to `2` and rename the role. The registry builder sets the version for you.
+
+Use `defaults.roles` to map task difficulty to model IDs supported by your gateway. ChatJS follows the tier names from [Vercel AI Gateway Auto Routing](https://vercel.com/docs/ai-gateway/models-and-providers/auto-routing). Each feature chooses a role in code. ChatJS does not classify prompts or enable `vercel/auto`.
+
+| Role       | Intended work                             | Required |
+| ---------- | ----------------------------------------- | -------- |
+| `light`    | Short tasks such as naming a conversation | Yes      |
+| `standard` | Routine writing and coding                | No       |
+| `advanced` | Reasoning across ambiguous requirements   | No       |
+| `frontier` | Complex, open-ended problems              | No       |
+
+An omitted optional tier is `undefined`. A plugin can choose its own fallback, for example `modelRoles.standard ?? modelRoles.light`. Changing a role leaves the worker’s default model alone.
+
+The optional `guest` model serves [Guest Chat](/plugins/guest-chat), which falls back to `light`. The optional `image` and `video` roles select media models and require the corresponding gateway capability.
 
 ## Custom adapter example
 

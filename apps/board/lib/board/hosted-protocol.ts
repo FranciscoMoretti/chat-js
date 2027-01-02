@@ -2,7 +2,7 @@ import type { Board } from "@vercel/board";
 import { extractBearerToken, verifyOidc } from "eve/channels/auth";
 import { z } from "zod";
 import { getDb } from "../db/client";
-import { channel } from "../project";
+import { workspaceGrant } from "./permissions";
 import {
   managedBoard,
   nativeAgentBoardUrl,
@@ -73,10 +73,10 @@ export const hostedProtocol = async (request: Request, service: Board) => {
   }
   const profile = scoped.headers.get("x-board-profile");
   // The deployment may only look up its own identity and read thread roots.
+  const grant = workspaceGrant();
   const client = service.as(profile, {
     can: {
-      [`${channel()}/`]:
-        profile === null ? ["read"] : ["read", "post", "react", "label"],
+      [grant.path]: profile === null ? ["read"] : grant.permissions,
     },
   });
   const headers: Record<string, string> = {};

@@ -1,28 +1,23 @@
 import { z } from "zod";
 
-const GATEWAY_CONTRACT_VERSION = 1;
+export const GATEWAY_CONTRACT_VERSION = 2;
 const MIN_REQUIRED_COUNT = 1;
 const model = z.string().min(MIN_REQUIRED_COUNT);
 const roles = z.object({
   guest: model.optional(),
-  fast: model,
-  balanced: model,
-  smart: model,
+  light: model,
+  standard: model.optional(),
+  advanced: model.optional(),
+  frontier: model.optional(),
   image: model.optional(),
   video: model.optional(),
-});
-const workflows = z.object({
-  chat: model,
-  chatImageCompatible: model,
-  pdf: model,
-  title: model,
 });
 const defaults = z.object({
   curatedDefaults: z.array(model),
   disabledModels: z.array(model),
   providerOrder: z.array(z.string()),
   roles,
-  workflows,
+  defaultModel: model,
 });
 const envName = z.string().regex(/^[A-Z_][A-Z0-9_]*$/u);
 const envAlternative = z.array(envName).min(MIN_REQUIRED_COUNT);

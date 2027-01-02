@@ -1,6 +1,9 @@
 import { Output, generateText } from "ai";
+import { modelRoles } from "@/lib/ai/gateways/models";
 import type { SessionModel } from "@/chatjs/core/session/contracts";
 import { eveFollowupSuggestions } from "./suggestion-output";
+
+export const suggestionModel = modelRoles.light;
 
 const FOLLOWUP_TIMEOUT_MS = 15_000;
 

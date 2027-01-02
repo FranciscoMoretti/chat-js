@@ -30,13 +30,8 @@ export const compatibleGateway = (
     ],
     definition: {
       defaults: {
-        roles: { fast: model, balanced: model, smart: model },
-        workflows: {
-          chat: model,
-          pdf: model,
-          title: model,
-          chatImageCompatible: model,
-        },
+        roles: { light: model },
+        defaultModel: model,
         curatedDefaults: [model],
         disabledModels: [],
         providerOrder: [],

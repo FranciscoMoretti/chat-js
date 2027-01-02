@@ -25,7 +25,7 @@ import { assertUiCompatibility } from "#cli/utils/ui-compatibility";
 import { readInstalledPlugins } from "#cli/utils/installed-plugins";
 import { configureSandboxProvider } from "#cli/helpers/sandbox-provider";
 import { resolveSandbox } from "#cli/registry/sandboxes";
-import { access, writeFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import { syncPlugins } from "#cli/utils/sync-plugins";
 import {
   configureStorageProvider,
@@ -92,7 +92,6 @@ interface AddSetup {
   electron?: "create" | "keep";
   reviewedReceipt?: Readonly<Record<string, string>>;
   verifyOwnership?: () => Promise<void>;
-  configEdit: string | undefined;
   gatewayChange: boolean;
   keepStorageOptions: boolean;
   plan: InstallationPlan;
@@ -317,7 +316,7 @@ const logReplacementPlan = ({
   }
   if (gatewayChange) {
     log.info(
-      "Preserving model IDs and other runtime configuration in agent.config.ts. Review your model IDs and configure credentials for the new gateway."
+      "Gateway defaults follow the new provider. Review explicit models in lib/model-policy.ts and agent/options.ts and configure the new credentials."
     );
   }
 };
@@ -432,7 +431,6 @@ const applyAdd = async (
     selectedGateway,
     selectedSandbox,
     selectedStorage,
-    configEdit,
     keepStorageOptions,
   } = setup;
   await using _lock = await lockInstallation(cwd);
@@ -494,7 +492,6 @@ const applyAdd = async (
       reviewedReceipt: setup.reviewedReceipt,
       rollbackTargets: [
         ...(setup.electron === "create" ? ["tsconfig.json"] : []),
-        ...(hasNonEmptyValue(configEdit) ? ["agent.config.ts"] : []),
         ...(selectedGateway || selectedStorage || selectedSandbox
           ? [".env.example"]
           : []),
@@ -509,9 +506,6 @@ const applyAdd = async (
       }
       if (selectedStorage && !keepStorageOptions) {
         await configureStorageProvider(cwd, selectedStorage);
-      }
-      if (hasNonEmptyValue(configEdit)) {
-        await writeFile(path.join(cwd, "agent.config.ts"), configEdit);
       }
       await syncTools(cwd, { expected: plan.expected });
       await syncPlugins(cwd, {
@@ -580,7 +574,7 @@ export const add = selectionCommand("add")
           await exportAddSelection(cwd, items, options);
           return;
         }
-        await access(path.join(cwd, "agent.config.ts"));
+        await access(path.join(cwd, "app.config.ts"));
         await assertUiCompatibility(cwd, [
           ...(await readInstalledPlugins(cwd)),
           ...(await readInstalledTools(cwd)),

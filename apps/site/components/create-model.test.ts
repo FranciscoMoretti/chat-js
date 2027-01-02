@@ -197,13 +197,13 @@ void test("Board forwards the native appearance preset and direction", () => {
 void test("Board edits retain unavailable items and only adjust selectable defaults", () => {
   const agent = agentConfigurationSchema.parse({
     model: "test/primary",
-    modelIds: ["test/secondary"],
     limits: { sessionTimeoutMs: false },
     disabledDefaultTools: ["tool/agent", "tool/web_search"],
   });
   const project = {
     ...startingInstallation,
     agent,
+    app: { kind: "chat" as const, modelIds: ["test/secondary"] },
     eve: ["memory/file", "@acme/custom"],
     eveRegistries: { "@acme": "https://example.com/{name}.json" },
   };
@@ -219,7 +219,6 @@ void test("Board edits retain unavailable items and only adjust selectable defau
       ...selection,
       agent: {
         ...agent,
-        modelIds: undefined,
         reasoning: "high",
         disabledDefaultTools: ["tool/web_fetch"],
       },
@@ -227,6 +226,7 @@ void test("Board edits retain unavailable items and only adjust selectable defau
     "chat",
     inactive
   ).selection;
+  assert.deepEqual(changed.app, project.app);
   assert.deepEqual(changed.agent, {
     ...agent,
     reasoning: "high",

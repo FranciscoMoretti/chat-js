@@ -5,7 +5,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getAccountUserId } from "@/lib/account-session";
-import { config } from "@/lib/config";
+import {
+  attachmentPolicy,
+  isInlineAttachment,
+} from "@/lib/eve/attachment-type";
 import { uploadOwnedAttachment } from "@/lib/eve/upload-attachment";
 import { createModuleLogger } from "@/lib/logger";
 
@@ -24,15 +27,14 @@ const FileSchema = z.object({
     .instanceof(Blob)
     .refine(
       (file: Readonly<Pick<Blob, "size">>): boolean =>
-        file.size <= config.attachments.maxBytes,
+        file.size <= attachmentPolicy.maxBytes,
       {
         error: "File exceeds the upload size limit",
       }
     )
     .refine(
       (file: Readonly<Pick<Blob, "type">>): boolean =>
-        config.attachments.allowWorkspaceFiles === true ||
-        Object.hasOwn(config.attachments.acceptedTypes, file.type),
+        attachmentPolicy.allowWorkspaceFiles || isInlineAttachment(file.type),
       {
         error: "Unsupported file type",
       }
@@ -109,9 +111,7 @@ const validateUploadForm = (
   }
 
   return {
-    file: Object.hasOwn(config.attachments.acceptedTypes, file.type)
-      ? file
-      : workspaceFile(file),
+    file: isInlineAttachment(file.type) ? file : workspaceFile(file),
   };
 };
 
@@ -147,7 +147,7 @@ export const POST = async (
   }
 
   const maxRequestBytes =
-    config.attachments.maxBytes + MAX_MULTIPART_OVERHEAD_BYTES;
+    attachmentPolicy.maxBytes + MAX_MULTIPART_OVERHEAD_BYTES;
   if (Number(request.headers.get("content-length")) > maxRequestBytes) {
     return requestTooLarge();
   }

@@ -17,11 +17,17 @@ npx chat-js@beta config [options]
 
 ## How it works
 
-In a web project the CLI loads `agent.config.ts` and `app.config.ts` in a separate process. It prints the resolved web and AI defaults alongside `application` and `agentOptions`. Standalone projects print the native `agentOptions` from `agent.config.ts`. JSON omits functions such as approval callbacks.
+The command evaluates project code in a separate process. Run it only in a trusted checkout. Web projects print the resolved public and model settings. The CLI reads `ai.gateway` from the installed gateway and the other `ai` fields from `modelPolicy` in `lib/model-policy.ts`. Projects with worker source also include `agentOptions`. Standalone projects print the `defineAgent` result. JSON omits functions such as approval callbacks.
+
+## Installation details
+
+`installation.app` identifies the starter and its backend or connection settings. `installation.infrastructure` shows the hosting target, workflow backend and database selection when applicable. The CLI uses project settings, then the creation recipe and starter defaults. These describe the deployment plan. They do not check live services.
+
+Web projects also list installed plugin and tool IDs from local descriptors, the file storage provider or included backend storage, and the sandbox when present. These reflect changes after creation. Native EVE tools and channels are listed by `eve info` in the worker project. Use `chat-js setup` to check required credentials.
 
 ## Example
 
-The following Chat excerpt shows runtime configuration, including model defaults and behavior settings. Installed implementations are selected separately through the CLI.
+The following Chat excerpt shows runtime configuration, including model defaults and behavior settings. The installed Model Picker appears separately from the model settings.
 
 ```bash
 npx chat-js@beta config
@@ -30,14 +36,22 @@ npx chat-js@beta config
 ```json
 {
   "appName": "My Chat App",
+  "installation": {
+    "app": { "kind": "chat" },
+    "infrastructure": {
+      "target": "vercel",
+      "database": "postgres",
+      "workflows": "vercel",
+      "storage": "vercel-blob",
+      "sandbox": "default"
+    },
+    "plugins": ["model-picker"],
+    "tools": []
+  },
   "ai": {
     "gateway": "vercel",
-    "tools": {
-      "followupSuggestions": { "enabled": true }
-    }
-  },
-  "features": {
-    "parallelResponses": true
+    "disabledModels": [],
+    "providerOrder": ["openai", "google", "anthropic"]
   },
   "authentication": {
     "github": true
@@ -45,14 +59,12 @@ npx chat-js@beta config
 }
 ```
 
-An agent-only project returns a smaller object. For example, a worker using the default reasoning policy might print the following.
+A default standalone worker includes the options from `agent/agent.ts` alongside the installation details.
 
 ```json
 {
   "agentOptions": {
-    "model": "openai/gpt-5-mini",
-    "reasoning": "provider-default",
-    "defaultTools": true
+    "model": "openai/gpt-5-mini"
   }
 }
 ```

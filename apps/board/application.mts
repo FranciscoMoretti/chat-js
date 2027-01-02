@@ -33,7 +33,6 @@ export const application = defineApplication((z) => ({
     backend: z.enum(["managed", "postgres"]).default("managed"),
   }),
   installer: "custom",
-  dependencies: ["database", "board"],
   infrastructure: {
     ...web.infrastructure,
     sandbox: false,

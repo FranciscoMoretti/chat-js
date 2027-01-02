@@ -1,5 +1,8 @@
 import { generateText } from "ai";
+import { modelRoles } from "@/lib/ai/gateways/models";
 import type { SessionModel } from "@/chatjs/core/session/contracts";
+
+export const titleModel = modelRoles.light;
 
 const TITLE_GENERATION_TIMEOUT_MS = 15_000;
 const surroundingQuotes = /^[\s"'“”‘’]+|[\s"'“”‘’]+$/gu;

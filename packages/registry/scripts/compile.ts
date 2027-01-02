@@ -11,7 +11,10 @@ import {
 } from "../item-conventions";
 import { boardPreviewSchema, toolDefinitionSchema } from "../metadata";
 import { pluginItem } from "../plugin-item";
-import { gatewayDefinitionSchema } from "../src/gateways/definition";
+import {
+  GATEWAY_CONTRACT_VERSION,
+  gatewayDefinitionSchema,
+} from "../src/gateways/definition";
 import { sandboxDefinitionSchema } from "../sandbox-definition";
 import registryPackage from "../package.json";
 import { isCreateIcon } from "../create-icons";
@@ -24,7 +27,7 @@ const toolMetadata = (
   files: string[]
 ) => {
   const { composer, tools, native, ...settings } = options;
-  const inferred = toolEntries(id, files, settings.config?.key, composer);
+  const inferred = toolEntries(id, files, composer);
   if (tools && composer) {
     throw new Error("Set composer on each entry when specifying tools.");
   }
@@ -155,7 +158,7 @@ const manifest = (
         ...(generated?.definition ?? options),
         id,
         kind: "gateway",
-        contractVersion: 1,
+        contractVersion: GATEWAY_CONTRACT_VERSION,
       });
       return {
         ...base,

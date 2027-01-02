@@ -337,7 +337,8 @@ test("file kinds separate application policy, installed source, generated wiring
   ];
   const application = [
     "integrations/chat/server.ts",
-    "agent.config.ts",
+    "agent/options.ts",
+    "lib/model-policy.ts",
     ".env.example",
   ];
   await Promise.all(
@@ -514,7 +515,7 @@ export const SidebarActions = () => null;`
       "alpha: could not find <SidebarActions />"
     );
     const stale = "chatjs/generated/installed-app-ui.ts";
-    const missing = "chatjs/generated/installed-config.ts";
+    const missing = "chatjs/generated/installed-chat.ts";
     await put(root, stale, "// custom edits");
     await rm(path.join(root, missing));
     const changed = await snapshot(root);

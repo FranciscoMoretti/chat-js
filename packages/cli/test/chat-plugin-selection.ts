@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { verifyFileViewers } from "./file-viewers";
 import { verifyCustomizedChat } from "./customized-chat";
 import { verifyInstallationParity } from "./installation-parity";
@@ -8,9 +9,17 @@ import { pluginRegistrationTargets } from "../src/utils/sync-plugins";
 import { pluginDefinitionSchema } from "../../registry/metadata";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import { expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { rejects } from "node:assert/strict";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
@@ -161,6 +170,85 @@ const createPluginArgs = (
         ),
       ];
 
+const discovery = z.object({
+  diagnosticsSummary: z.object({ errors: z.literal(0) }),
+  sources: z.array(z.object({ logicalPath: z.string() })),
+});
+
+const verifyWorkerInstallation = async (
+  cwd: string,
+  cliEntry: string,
+  selection: (typeof selections)[number]
+) => {
+  const manifest = discovery.parse(
+    await Bun.file(
+      path.join(cwd, ".output/.eve/discovery/agent-discovery-manifest.json")
+    ).json()
+  );
+  const paths = new Set(manifest.sources.map((source) => source.logicalPath));
+  expect(paths.has("hooks/conversation.ts")).toBe(true);
+  for (const plugin of ["projects", "followup-suggestions", "search"]) {
+    expect(paths.has(`hooks/${plugin}.ts`)).toBe(selection === plugin);
+  }
+  if (selection === "ai-titles" || selection === "followup-suggestions") {
+    const feature = selection === "ai-titles" ? "title" : "suggestion";
+    const file = `chatjs/plugins/${selection}/${feature}-model.ts`;
+    const policy = path.join(cwd, "lib/model-policy.ts");
+    const original = await readFile(policy, "utf-8");
+    const checkModel = async (installed: boolean) => {
+      expect(existsSync(path.join(cwd, file))).toBe(installed);
+      expect(await readFile(policy, "utf-8")).toBe(original);
+      await run(cwd, [
+        "bun",
+        "-e",
+        `import assert from "node:assert/strict";
+import { modelPolicy } from "./lib/model-policy";
+import { gatewayModelDefaults } from "./chatjs/providers/gateway-defaults";
+assert.equal("tools" in modelPolicy, false);
+${
+  installed
+    ? `const { ${feature}Model } = await import("./${file}");
+assert.equal(${feature}Model, gatewayModelDefaults.roles.light);`
+    : ""
+}`,
+      ]);
+    };
+    await checkModel(true);
+    await run(cwd, ["node", cliEntry, "remove", selection, "--yes"]);
+    await checkModel(false);
+    await run(cwd, ["node", cliEntry, "add", selection, "--yes"]);
+    await checkModel(true);
+  }
+  if (selection === "none") {
+    await run(cwd, [
+      "bun",
+      "-e",
+      `import assert from "node:assert/strict";
+import { agentOptions } from "./agent/options";
+import { modelPolicy } from "./lib/model-policy";
+import { isWebChatModelAllowed } from "./lib/ai/web-chat-models";
+assert.deepEqual(modelPolicy.modelIds, ["gpt-5-nano"]);
+assert.equal("modelIds" in (await Bun.file("package.json").json()).chatjs, false);
+assert.deepEqual((await Bun.file("chatjs/agent-recipe.json").json()).selection.app.modelIds, modelPolicy.modelIds);
+assert.equal(isWebChatModelAllowed("gpt-5-nano"), true);
+assert.equal(isWebChatModelAllowed("gpt-5-mini"), false);
+assert.equal("modelIds" in agentOptions, false);`,
+    ]);
+    // Non-Bun projects have no replay recipe. Hosting must survive its absence.
+    await rm(path.join(cwd, "chatjs/agent-recipe.json"));
+    const config = execFileSync("node", [cliEntry, "config"], {
+      cwd,
+      encoding: "utf-8",
+    });
+    expect(JSON.parse(config)).toMatchObject({
+      installation: {
+        infrastructure: { target: "self-hosted", workflows: "postgres" },
+      },
+    });
+    await verifyFileViewers(cwd, cliEntry, "components/attachment-card.tsx");
+  }
+};
+
 /** Reuse the packed CLI/registry fixture, keeping each app outside the workspace. */
 export const testChatPluginSelections = (
   root: string,
@@ -185,6 +273,10 @@ export const testChatPluginSelections = (
       const cwd = path.join(root, name);
       const installed = {
         ...baseSelection,
+        ...(selection === "none" && {
+          app: { kind: "chat" as const, modelIds: ["gpt-5-nano"] },
+          hosting: { target: "self-hosted" as const },
+        }),
         plugins: selection === "none" ? [] : [selection],
       };
       await run(root, [
@@ -471,22 +563,7 @@ for (const plugin of installedChat) {
       expect(
         await Bun.file(path.join(cwd, ".output/server/index.mjs")).exists()
       ).toBe(true);
-      const compiledManifest = await readFile(
-        path.join(cwd, ".output/.eve/compile/compiled-agent-manifest.json"),
-        "utf-8"
-      );
-      for (const plugin of ["projects", "followup-suggestions", "search"]) {
-        expect(compiledManifest.includes(`"hooks/${plugin}.ts"`)).toBe(
-          selection === plugin
-        );
-      }
-      if (selection === "none") {
-        await verifyFileViewers(
-          cwd,
-          cliEntry,
-          "components/attachment-card.tsx"
-        );
-      }
+      await verifyWorkerInstallation(cwd, cliEntry, selection);
     },
     300_000
   );

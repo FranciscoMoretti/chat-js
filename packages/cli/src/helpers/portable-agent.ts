@@ -1,3 +1,4 @@
+import { readProviderLiteral } from "#cli/utils/provider-config";
 import { bindPrivateMemory } from "./private-memory";
 import { createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
@@ -9,9 +10,10 @@ import {
   boardEntry,
   inlineOptions,
   nativeOptions,
+  usesGatewayDefault,
   portableDefaults,
-  applyPortableDefaults,
 } from "./portable-options";
+import { applyPortableDefaults } from "./agent-configuration";
 import { isEveWorkerPath } from "../../../registry/eve-catalog";
 import { isTestSource } from "../../../registry/test-source";
 import {
@@ -28,13 +30,13 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/u);
 // Receipts contain only fingerprints. Replay requires an explicit local source.
 export const portableReceipt = z.strictObject({
-  digest: fingerprint,
+  digest: fingerprint.optional(),
   host: z.record(z.string().refine(isEveWorkerPath), fingerprint),
 });
 type Receipt = z.infer<typeof portableReceipt>;
 
 const entry = "agent/agent.ts";
-const config = "agent.config.ts";
+const config = "agent/options.ts";
 const instructions = "agent/instructions.md";
 const http = "agent/channels/eve.ts";
 const read = async (root: string, file: string) =>
@@ -134,10 +136,10 @@ const importsFor = (
   );
 };
 
-const detachBoard = async (files: Map<string, string>, scaffold: string) => {
+const detachBoard = async (files: Map<string, string>) => {
   if (!boardEntry(files.get(entry) ?? "")) {
     throw new Error(
-      "Custom Board binding in agent/agent.ts. Use the standard withBoardThreads(agentOptions) entry and keep authored behavior in agent.config.ts and agent/lib/."
+      "Custom Board binding in agent/agent.ts. Use the standard withBoardThreads(agentOptions) entry and keep authored behavior in agent/options.ts and agent/lib/."
     );
   }
   const manifest = await read(
@@ -156,7 +158,22 @@ const detachBoard = async (files: Map<string, string>, scaffold: string) => {
     }
     files.delete(file);
   }
-  files.set(entry, await read(scaffold, entry));
+};
+
+const inheritsGateway = (options: ts.ObjectLiteralExpression) =>
+  options.properties.some(
+    (property) =>
+      ts.isPropertyAssignment(property) &&
+      usesGatewayDefault(property.initializer)
+  );
+
+const inheritedGatewayModel = async (root: string) => {
+  const file = "chatjs/providers/gateway-defaults.ts";
+  await preflight(root, [file]);
+  return z
+    .object({ defaultModel: z.string() })
+    .parse(await readProviderLiteral(root, file, "gatewayModelDefaults"))
+    .defaultModel;
 };
 
 // An imported web project can be a source again. Leave its host files behind,
@@ -178,11 +195,11 @@ export const readPortableAgent = async (directory: string) => {
     : undefined;
   const files = await workerFiles(root);
   const scaffold = path.join(requireTemplateDir("agent"), "scaffold");
-  if (
+  const attached =
     files.has("agent/channels/board-threads.ts") &&
-    previous?.host["agent/channels/board-threads.ts"] === undefined
-  ) {
-    await detachBoard(files, scaffold);
+    previous?.host["agent/channels/board-threads.ts"] === undefined;
+  if (attached) {
+    await detachBoard(files);
   }
   const original = files.get(entry);
   if (original === undefined || original === "") {
@@ -190,13 +207,8 @@ export const readPortableAgent = async (directory: string) => {
       "Missing agent/agent.ts. Provide a project with a native EVE entry."
     );
   }
-  let options: ts.ObjectLiteralExpression;
+  const web = previous?.host[entry] !== undefined;
   if (previous) {
-    if (previous.host[entry] === undefined) {
-      throw new Error(
-        "Missing agent/agent.ts. Provide a project with a native EVE entry."
-      );
-    }
     for (const [name, expected] of Object.entries(previous.host)) {
       const current = files.get(name);
       if (current === undefined || hash(current) !== expected) {
@@ -206,14 +218,7 @@ export const readPortableAgent = async (directory: string) => {
       }
       files.delete(name);
     }
-    options = nativeOptions(await read(root, config));
   } else {
-    const scaffoldEntry = await read(scaffold, entry);
-    const standard = original.trim() === scaffoldEntry.trim();
-    options = standard
-      ? nativeOptions(await read(root, config))
-      : inlineOptions(original);
-    files.delete(entry);
     if (files.has(http)) {
       if (files.get(http) !== (await read(scaffold, http))) {
         throw new Error(
@@ -226,7 +231,20 @@ export const readPortableAgent = async (directory: string) => {
       files.delete(instructions);
     }
   }
-  const { fields, selection, interactive } = portableDefaults(options);
+  const separateOptions = web || attached;
+  const options = separateOptions
+    ? nativeOptions(await read(root, config))
+    : inlineOptions(original);
+  if (separateOptions) {
+    files.delete(config);
+  }
+  files.delete(entry);
+  const { fields, selection, interactive } = portableDefaults(
+    options,
+    web && inheritsGateway(options)
+      ? await inheritedGatewayModel(root)
+      : undefined
+  );
   const packages = importsFor(files, pkg);
   const digest = hash(
     JSON.stringify([
@@ -240,6 +258,17 @@ export const readPortableAgent = async (directory: string) => {
 
 type PortableAgent = Awaited<ReturnType<typeof readPortableAgent>>;
 
+// Fresh projects have host bindings but no external source digest for replay.
+export const fingerprintHost = async (
+  root: string,
+  paths: ReadonlySet<string>
+) =>
+  Object.fromEntries(
+    [...(await workerFiles(root))]
+      .filter(([file]) => paths.has(file))
+      .map(([file, content]) => [file, hash(content)])
+  );
+
 // Install last, in the CLI's disposable stage. Formatting and EVE installs
 // cannot rewrite imported code, and all host paths are known at this point.
 export const installPortableAgent = async (
@@ -248,9 +277,10 @@ export const installPortableAgent = async (
   web = false
 ): Promise<Receipt> => {
   const host = await workerFiles(root);
-  const configPath = path.join(root, config);
-  const generated = await read(root, config);
-  const merged = applyPortableDefaults(generated, agent.fields);
+  const optionsFile = web ? config : entry;
+  const configPath = path.join(root, optionsFile);
+  const generated = await read(root, optionsFile);
+  const merged = applyPortableDefaults(generated, agent.fields, web);
   await preflight(root, [...agent.files.keys()]);
   const placeholder = await read(
     path.join(requireTemplateDir("agent"), "scaffold"),
@@ -302,16 +332,12 @@ export const installPortableAgent = async (
       });
     })
   );
+  host.delete(optionsFile);
   // Fingerprint host slots after memory policy is applied, so switching apps
   // can verify both user-authored slots and registry-provided host slots.
   await bindPrivateMemory(root, web);
-  const assembled = await workerFiles(root);
   return {
     digest: agent.digest,
-    host: Object.fromEntries(
-      [...assembled]
-        .filter(([file]) => host.has(file))
-        .map(([file, content]) => [file, hash(content)])
-    ),
+    host: await fingerprintHost(root, new Set(host.keys())),
   };
 };

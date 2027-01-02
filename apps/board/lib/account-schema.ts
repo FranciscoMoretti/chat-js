@@ -1,5 +1,6 @@
 import type { Destination } from "./dispatch-wake";
 import {
+  boolean,
   index,
   jsonb,
   pgSchema,
@@ -91,12 +92,13 @@ export const boardNativeMatch = pgTable("BoardNativeMatch", {
 });
 
 // Only the digest is retained. Each connection has a stable Board identity
-// and grants read/post access to a single canonical team channel.
+// and grants access to one team channel. Task claims require a separate opt-in.
 export const boardConnections = pgTable("BoardConnection", {
   id: text("id").primaryKey(),
   name: text("name").notNull().unique(),
   path: text("path").notNull(),
   digest: text("digest").notNull().unique(),
+  tasks: boolean("tasks").notNull().default(false),
   createdBy: text("createdBy")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),

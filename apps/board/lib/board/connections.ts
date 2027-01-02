@@ -6,12 +6,13 @@ import { getDb } from "../db/client";
 import { channel } from "../project";
 import { isDemoDeployment } from "../workspace/demo";
 import { boardMembership } from "../workspace/policy";
-import { participantFor } from "./participants";
+import { participantFor, participantGrant } from "./participants";
 
 const fields = {
   id: boardConnections.id,
   name: boardConnections.name,
   path: boardConnections.path,
+  tasks: boardConnections.tasks,
 };
 const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -25,12 +26,20 @@ export const listConnections = async () =>
 export const issueConnection = async (
   name: string,
   path: string,
-  createdBy: string
+  createdBy: string,
+  tasks: boolean
 ) => {
   const token = `board_${randomBytes(32).toString("base64url")}`;
   const [connection] = await getDb()
     .insert(boardConnections)
-    .values({ id: randomUUID(), name, path, createdBy, digest: digest(token) })
+    .values({
+      id: randomUUID(),
+      name,
+      path,
+      createdBy,
+      tasks,
+      digest: digest(token),
+    })
     .onConflictDoNothing()
     .returning(fields);
   return connection === undefined ? null : { connection, token };
@@ -59,12 +68,5 @@ export const authenticateParticipant = async (token: string | null) => {
   ) {
     return null;
   }
-  return {
-    channel: row.path,
-    identity: {
-      id: `local:user:${row.id}`,
-      handle: `bot-${row.name}`,
-      kind: "person" as const,
-    },
-  };
+  return participantGrant(row.id, `bot-${row.name}`, row.path, row.tasks);
 };

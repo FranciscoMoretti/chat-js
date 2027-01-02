@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { webConfigSchema } from "./web-config";
 import { authSessionOptions } from "./auth-session-options";
 import { getAuthBaseUrl, getBaseUrl, getMetadataBaseUrl } from "./url";
 
@@ -18,6 +19,16 @@ it("does not use the preview branch hostname outside previews", () => {
   expect(getBaseUrl()).toBe("https://deployment.example.com");
 });
 
+it("uses the same deployment origin for sign-in and metadata without an authored URL", () => {
+  vi.stubEnv("VERCEL_ENV", "production");
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "board.example.org");
+  const { appUrl } = webConfigSchema.parse({});
+  expect(getAuthBaseUrl(appUrl)).toBe("https://board.example.org");
+  expect(getMetadataBaseUrl(appUrl)).toBe(getAuthBaseUrl(appUrl));
+  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+  expect(getAuthBaseUrl(appUrl)).toBe("https://deployment.example.com");
+});
+
 it("shares the configured URL between account callbacks and hosted routes", () => {
   const scaffoldDefault = "http://localhost:3000";
   expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://branch.example.com");
@@ -33,20 +44,19 @@ it("shares the configured URL between account callbacks and hosted routes", () =
   expect(getAuthBaseUrl(scaffoldDefault)).toBe("https://explicit.example.com");
 });
 
-it.each([
-  "http://localhost:3000",
-  "http://127.0.0.1:3229",
-  "https://your-domain.com",
-])("resolves deployed metadata for the starter URL %s", (url) => {
-  expect(getMetadataBaseUrl(url)).toBe("https://branch.example.com");
-  vi.stubEnv("VERCEL_ENV", "production");
-  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "project.example.com");
-  expect(getMetadataBaseUrl(url)).toBe("https://project.example.com");
-  vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
-  expect(getMetadataBaseUrl(url)).toBe("https://deployment.example.com");
-  vi.stubEnv("APP_URL", "https://public.example.com");
-  expect(getMetadataBaseUrl(url)).toBe("https://public.example.com");
-});
+it.each(["http://localhost:3000", "http://127.0.0.1:3229"])(
+  "resolves deployed metadata for the starter URL %s",
+  (url) => {
+    expect(getMetadataBaseUrl(url)).toBe("https://branch.example.com");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "project.example.com");
+    expect(getMetadataBaseUrl(url)).toBe("https://project.example.com");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", undefined);
+    expect(getMetadataBaseUrl(url)).toBe("https://deployment.example.com");
+    vi.stubEnv("APP_URL", "https://public.example.com");
+    expect(getMetadataBaseUrl(url)).toBe("https://public.example.com");
+  }
+);
 
 it("preserves a configured public domain on self-hosted installations", () => {
   vi.stubEnv("VERCEL_ENV", undefined);

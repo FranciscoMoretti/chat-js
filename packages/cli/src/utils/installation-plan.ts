@@ -1,4 +1,5 @@
 import { installationReasons } from "../../../registry/installation-graph";
+import { environmentVariables } from "./environment-example";
 import type { RegistryItem } from "shadcn/schema";
 import { validatePluginContributions } from "../../../registry/plugin-contributions";
 import { sandboxIssue } from "../../../registry/infrastructure";
@@ -8,7 +9,7 @@ import {
   defaultPlugins,
   registryToolIssue,
 } from "../../../registry/applications";
-import { installedApp } from "./installed-app";
+import { installedProject } from "./installed-app";
 import { hasPluginEntry } from "../../../registry/plugin-entry";
 import { resolveItemPayload } from "#cli/registry/resolved-items";
 import { assertCurrentInstallationLayout } from "./installation-layout";
@@ -71,7 +72,7 @@ interface PlanOptions {
   readonly useDefaultModelPicker?: boolean;
 }
 
-export const planInstallation = async (
+const resolveTarget = async (
   cwd: string,
   input: ReadonlyNative<InstallationSelection>,
   options: PlanOptions = {}
@@ -79,9 +80,25 @@ export const planInstallation = async (
   if (options.fresh !== true) {
     await assertCurrentInstallationLayout(cwd);
   }
-  const app = options.fresh === true ? input.app : await installedApp(cwd);
-  const selection = installationSelectionSchema.parse({ ...input, app });
-  const { distribution, descriptor: host } = resolveProject(selection);
+  const project = options.fresh === true ? input : await installedProject(cwd);
+  const selection = installationSelectionSchema.parse({ ...input, ...project });
+  const { distribution, descriptor: host, issues } = resolveProject(selection);
+  if (issues.length) {
+    throw new Error(issues.join("\n"));
+  }
+  return { selection, distribution, host };
+};
+
+export const planInstallation = async (
+  cwd: string,
+  input: ReadonlyNative<InstallationSelection>,
+  options: PlanOptions = {}
+) => {
+  const { selection, distribution, host } = await resolveTarget(
+    cwd,
+    input,
+    options
+  );
   const installed = options.fresh === true ? [] : await readInstalledTools(cwd);
   const expected = new Map<string, ToolDefinition>();
   const toolSources = new Map<string, string>();
@@ -204,7 +221,7 @@ export const planInstallation = async (
         break;
       }
       case "sandbox": {
-        const issue = sandboxIssue(app ?? { kind: "chat" });
+        const issue = sandboxIssue(selection.app ?? { kind: "chat" });
         if (issue !== undefined) {
           throw new Error(issue);
         }
@@ -328,7 +345,7 @@ export const planInstallation = async (
           )
         )),
   ];
-  validatePluginContributions(targetPlugins, app);
+  validatePluginContributions(targetPlugins, selection);
   await checkNativeTools(cwd, targetPlugins, targetTools, {
     fresh: options.fresh,
     toolSources: Object.fromEntries(toolSources),
@@ -358,19 +375,10 @@ export const planInstallation = async (
     targetPlugins,
     toolSources: Object.fromEntries(toolSources),
     targetTools,
-    environmentVariables: [
-      ...targetTools.flatMap(
-        (tool: ReadonlyNative<ToolDefinition>) => tool.envRequirements
-      ),
-      ...targetPlugins.flatMap(
-        (plugin: ReadonlyNative<PluginDefinition>) =>
-          plugin.envRequirements ?? []
-      ),
-    ].flatMap(
-      (
-        requirement: ReadonlyNative<ToolDefinition["envRequirements"][number]>
-      ) => requirement.options.flat()
-    ),
+    environmentVariables: environmentVariables([
+      ...targetTools,
+      ...targetPlugins,
+    ]),
     expected: [...expected.values()],
     plugins: [...plugins.values()],
     items: [...items.values()],

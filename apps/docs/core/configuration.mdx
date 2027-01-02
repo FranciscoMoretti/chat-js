@@ -40,14 +40,15 @@ Check the services a feature needs as well as its code. A tool may need a model 
 Keep public settings separate from the model and tool policy that the worker enforces. Supply credentials through the deployment environment. In generated projects, the settings are split across these locations.
 
 - **`app.config.ts`** controls public behavior in the web starters, including branding and sign-in choices.
-- **`agent.config.ts`** supplies model defaults, tool settings and EVE options. Keep worker policy on the server.
-- **Environment variables** supply credentials and service connections. Keep secrets out of both config files and `--storage-config`.
+- **`agent/agent.ts`** defines a standalone agent. Web starters with a worker keep reusable behavior in `agent/options.ts` and bind it to the app in `agent/agent.ts`.
+- **`lib/model-policy.ts`** holds web model overrides for the installed gateway. Edit [feature models](/customization/models#tool-and-plugin-model-defaults) in the feature that uses them.
+- **Environment variables** supply credentials and service connections. Keep secrets out of source and `--storage-config`.
 
-Agent-only projects use the named `agentOptions` export from `agent.config.ts` directly. They have no `app.config.ts`. See [Models](/customization/models) and [Config reference](/reference/config) for examples and defaults.
+Agent-only projects need no web settings. Connected Board runs no local worker. Configure its connected agent in the worker project. See [Models](/customization/models) and [Config reference](/reference/config).
 
 ## Replace providers
 
-The installed adapter implements the connection. Editing `ai.gateway` alone cannot replace it. Use [provider replacement](/cli/add#replace-providers), then review the model IDs and credentials before sending a test request.
+The installed gateway supplies its model defaults. Use [provider replacement](/cli/add#replace-providers) to switch adapters. Review explicit model choices and credentials before sending a test request.
 
 ## Runtime policy and credentials
 

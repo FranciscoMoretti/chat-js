@@ -1,0 +1,1 @@
+ALTER TABLE "BoardConnection" ADD COLUMN "tasks" boolean DEFAULT false NOT NULL;

@@ -62,28 +62,12 @@ For example, attach `notes.md` and ask the agent to summarize it. The agent uses
 
 ### Options
 
-Set limits and accepted types under `attachments` in `app.config.ts`:
+Chat checks attachments when sending a message, even if the file came from a saved draft. Edit `attachmentPolicy` in `lib/eve/attachment-type.ts` to change the limits shared by Chat and the upload plugin.
 
-```ts title="app.config.ts"
-import type { AppConfig } from "@/lib/web-config";
+- `maxBytes` defaults to 1 MiB per file after compression.
+- `allowWorkspaceFiles` defaults to `true`. Set it to `false` to accept only JPEG, PNG and PDF files. The selected model still needs to support the input.
 
-export default {
-  attachments: {
-    allowWorkspaceFiles: true,
-    maxBytes: 1024 * 1024,
-    maxDimension: 2048,
-    acceptedTypes: {
-      "image/png": [".png"],
-      "image/jpeg": [".jpg", ".jpeg"],
-      "application/pdf": [".pdf"],
-    },
-  },
-} satisfies AppConfig;
-```
-
-New Chat projects enable `allowWorkspaceFiles`. Omit it or set it to `false` in an explicit attachment configuration to restrict uploads to `acceptedTypes`.
-
-`maxBytes` limits the uploaded size after compression. `maxDimension` limits image width and height when compressing JPEG or PNG files that exceed `maxBytes`. Images already within the byte limit are uploaded unchanged, even if their dimensions are larger.
+The plugin compresses oversized JPEG and PNG images in `chatjs/plugins/attachment-uploads/upload-prep.ts`. Change `maxWidthOrHeight` there to adjust the 2048-pixel limit. Images within the byte limit keep their original bytes and dimensions.
 
 ### Storage and customization
 

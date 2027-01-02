@@ -26,16 +26,9 @@ export default defineGatewayItem({
     providerOrder: ["openai", "google", "anthropic"],
     roles: {
       guest: "openai/gpt-5-nano",
-      fast: "google/gemini-2.5-flash-lite",
-      balanced: "openai/gpt-5-mini",
-      smart: "google/gemini-3-flash",
+      light: "google/gemini-2.5-flash-lite",
     },
-    workflows: {
-      chat: "openai/gpt-5-mini",
-      chatImageCompatible: "openai/gpt-5.4-mini",
-      pdf: "openai/gpt-5-mini",
-      title: "openai/gpt-5-nano",
-    },
+    defaultModel: "openai/gpt-5-mini",
   },
   envRequirements: [
     {

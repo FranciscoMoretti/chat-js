@@ -1,6 +1,5 @@
 import { installedBoardAgentRuntime } from "../../chatjs/generated/installed-board-agent-runtime.ts";
-import { application } from "../../app.config.ts";
-import { isLocalBoard, selfHostedBoard } from "../local-board.ts";
+import { boardBackend, isLocalBoard, selfHostedBoard } from "../local-board.ts";
 import { channel } from "../project.ts";
 import { directPrefix } from "./direct.ts";
 import { isDemoDeployment } from "./demo.ts";
@@ -8,7 +7,7 @@ import { isDemoDeployment } from "./demo.ts";
 // Local and self-hosted Board have in-process sync and a separate native
 // match registration. Managed Board has one registration for watchers and sync.
 export const managedBoard = () =>
-  application.boardBackend === "managed" &&
+  boardBackend === "managed" &&
   process.env.VERCEL === "1" &&
   (process.env.VERCEL_URL ?? "") !== "";
 export const nativeAgentsEnabled = () =>

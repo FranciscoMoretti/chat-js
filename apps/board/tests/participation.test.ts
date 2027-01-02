@@ -105,7 +105,7 @@ test("an independent client cannot widen a channel grant, impersonate a profile 
   expect(participantFor(crypto.randomUUID(), config)).toBeNull();
   expect(participantFor(token, JSON.stringify([entry, entry]))).toBeNull();
   expect(participantFor(token, "malformed")).toBeNull();
-  const post = async (path: string, target = grant.channel) =>
+  const post = async (path: string, target = grant.path) =>
     await participantRequest(
       new Request(`https://example.com/api/board/${path}`, {
         method: "POST",
@@ -121,15 +121,62 @@ test("an independent client cannot widen a channel grant, impersonate a profile 
       grant
     );
   const scoped = await post("messages");
-  expect(scoped.headers.get("x-board-can")).toBe(`${grant.channel}=read,post`);
-  expect(scoped.headers.has("x-board-profile")).toBe(false);
+  expect(scoped.headers.get("x-board-can")).toBe(`${grant.path}=read,post`);
+  expect(scoped.headers.get("x-board-profile")).toBe("client");
+  expect(await post("tasks/21/claim")).toBeInstanceOf(Response);
   expect(await scoped.json()).toEqual({
-    channel: grant.channel,
+    channel: grant.path,
     text: "hello",
     noSync: true,
   });
   expect(await post("messages", "workspace/other")).toBeInstanceOf(Response);
   expect(await post("native/watchers")).toBeInstanceOf(Response);
+});
+
+test("opting into tasks allows only lease operations, never a general label grant", async () => {
+  const token = crypto.randomUUID();
+  const grant = participantFor(
+    token,
+    JSON.stringify([
+      {
+        name: "reviewer",
+        channel: "docs",
+        tasks: true,
+        sha256: createHash("sha256").update(token).digest("hex"),
+      },
+    ])
+  );
+  if (!grant) {
+    throw new Error("no task grant");
+  }
+  const post = async (path: string, target = grant.path) =>
+    await participantRequest(
+      new Request(`https://example.com/api/board/${path}`, {
+        method: "POST",
+        body: JSON.stringify({ channel: target }),
+      }),
+      grant
+    );
+  const operations = ["claim", "renew", "release", "complete", "fail"];
+  for (const result of await Promise.all(
+    operations.map(async (op) => await post(`tasks/21/${op}`))
+  )) {
+    expect(result).toBeInstanceOf(Request);
+  }
+  expect(await post("tasks/claim")).toBeInstanceOf(Request);
+  expect(await post("tasks/claim", "workspace/other")).toBeInstanceOf(Response);
+  const forbidden = [
+    "tasks",
+    "tasks/21/assign",
+    "tasks/21/cancel",
+    "messages/21/labels",
+    "native/watchers",
+  ];
+  for (const result of await Promise.all(
+    forbidden.map(async (path) => await post(path))
+  )) {
+    expect(result).toBeInstanceOf(Response);
+  }
 });
 
 test("managed Board's native route requires this deployment and the SDK's exact audience", () => {

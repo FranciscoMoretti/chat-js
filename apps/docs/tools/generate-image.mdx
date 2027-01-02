@@ -19,8 +19,6 @@ In an existing ChatJS app with registry-based image tools:
 npx chat-js@beta add generate-image
 ```
 
-Set `ai.tools.image.default` in `agent.config.ts`. Installation makes the tool available. There is no separate `enabled` flag.
-
 You receive `chatjs/tools/generate-image/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates the registration and credential configuration. Fresh apps without image generation receive neither this implementation nor its renderer. Shared image viewing and storage helpers remain available to other app features.
 
 ## Behavior
@@ -42,20 +40,7 @@ On success, the tool receipt’s `output` contains `fileId`, `imageUrl`, and `pr
 
 ### Model selection
 
-If the selected chat model supports image output, the tool uses it. Otherwise, it uses `ai.tools.image.default`. The gateway supplies either a dedicated image model or a language model that supports image output.
-
-```ts title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
-
-export default defineConfig({
-  ai: {
-    gateway: "vercel",
-    tools: {
-      image: { default: "google/gemini-3-pro-image" },
-    },
-  },
-});
-```
+The tool uses the selected chat model when it supports image output. Otherwise, it tries the gateway’s [`image` role](/reference/registry/gateway#model-roles). To use a specific fallback, replace `modelRoles.image` in `chatjs/tools/generate-image/image-model.ts` with a model ID supported by your gateway. Without either model, generation fails before the provider call.
 
 ### Editing images
 

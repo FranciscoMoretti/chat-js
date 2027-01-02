@@ -6,15 +6,13 @@ import boardPackage from "../../../../apps/board/package.json";
 import { installationSelectionSchema } from "../../../registry/installation";
 import { planApplication, prepareWorker } from "./application-assembly";
 import { parsePackageJson } from "./package-manifest";
-import { renderBoardApplication } from "./board-application";
 
-test("the default Board selection matches the reference project", async () => {
-  const reference = await Bun.file(
-    new URL("../../../../apps/board/app.config.ts", import.meta.url)
-  ).text();
-  expect(reference).toContain(
-    renderBoardApplication({ kind: "board", backend: "managed" })
-  );
+test("the reference Board declares its deployment in the package manifest", () => {
+  expect(boardPackage.chatjs).toEqual({
+    app: "board",
+    backend: "managed",
+    hosting: "vercel",
+  });
 });
 
 for (const repository of [false, true]) {

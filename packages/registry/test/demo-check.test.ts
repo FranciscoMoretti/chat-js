@@ -1,3 +1,4 @@
+import { builtInGateways } from "../src/gateways/catalog";
 import { generateDemo } from "../scripts/demo-generator";
 import { createDemoMirror } from "../scripts/demo-mirror";
 import { expect, test } from "bun:test";
@@ -18,8 +19,12 @@ const required = (
 const verifyGatewayAndTool = (
   expected: Readonly<Record<string, string>>
 ): void => {
+  const gateway = builtInGateways.find(
+    (item) => item.meta.chatjs.id === "vercel"
+  );
+  expect(gateway).toBeDefined();
   expect(required(expected, "chatjs/providers/gateway-defaults.ts")).toContain(
-    'chat: "google/gemini-2.5-flash-lite"'
+    `defaultModel: "${gateway?.meta.chatjs.defaults.defaultModel}"`
   );
   expect(
     required(expected, "chatjs/tools/attach-workspace-file/renderer.tsx")

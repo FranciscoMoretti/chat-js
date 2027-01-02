@@ -13,7 +13,6 @@ import { checkPluginTypes } from "../utils/plugin-upgrade";
 import { preflight } from "../utils/preflight";
 import { planPluginRegistrations } from "../utils/sync-plugins";
 import { renderToolRegistrations } from "../utils/sync-tools";
-import { planToolConfig } from "../utils/tool-config";
 
 // Resolve exactly as a positional add would, without writing into the target,
 // installing dependencies or evaluating the proposed source.
@@ -61,18 +60,12 @@ export const checkTarget = async (
         proposed.set(target, entry.content);
       }
     }
-    const { selectedGateway, configEdit } = await planGatewayConfiguration(
-      cwd,
-      plan
-    );
+    const { selectedGateway } = await planGatewayConfiguration(cwd, plan);
     if (selectedGateway) {
       proposed.set(
         path.join(cwd, gatewayDefaultsPath),
         gatewayDefaultsSource(selectedGateway.definition)
       );
-    }
-    if (configEdit !== undefined) {
-      proposed.set(path.join(cwd, "agent.config.ts"), configEdit);
     }
     await preflight(
       cwd,
@@ -87,11 +80,7 @@ export const checkTarget = async (
       proposed.set(path.join(cwd, target), text);
     }
     if (plan.expected.length) {
-      const config = await planToolConfig(cwd, plan.targetTools, proposed);
-      for (const [target, text] of renderToolRegistrations(
-        plan.targetTools,
-        config
-      )) {
+      for (const [target, text] of renderToolRegistrations(plan.targetTools)) {
         proposed.set(path.join(cwd, target), text);
       }
     }

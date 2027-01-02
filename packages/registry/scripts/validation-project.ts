@@ -7,10 +7,13 @@ import registryPackage from "../package.json";
 import { scaffoldFromTemplate } from "../../cli/src/helpers/scaffold";
 import { prepareScaffoldUi } from "../../cli/src/helpers/scaffold-ui";
 import { renderAgentConfiguration } from "../../cli/src/helpers/agent-configuration";
-import { buildConfigTs } from "../../cli/src/helpers/config-builder";
+import {
+  buildConfigTs,
+  renderModelPolicy,
+  webProjectSettings,
+} from "../../cli/src/helpers/config-builder";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import { readProjectFiles } from "@chat-js/registry-validation";
-import { gatewayDefinitionSchema } from "../src/gateways/definition";
 import type { InstallationSelection } from "../installation";
 import { generateInstallation } from "./installation-generator";
 
@@ -61,31 +64,27 @@ export const renderValidationProject = async (
   for (const [file, content] of installation.files) {
     put(file, content);
   }
-  const gateway = gatewayDefinitionSchema.parse(
-    installation.items.find(
-      (item) => gatewayDefinitionSchema.safeParse(item.meta?.chatjs).success
-    )?.meta?.chatjs
-  );
-  const config = buildConfigTs({
-    product: "chat",
-    appName: identity.title,
-    appPrefix: identity.name,
-    appUrl: "http://localhost:3000",
-    gateway: gateway.id,
-    gatewayDefaults: gateway.defaults,
-    auth: AUTHENTICATION_DEFAULTS,
-  });
   put(
     "app.config.ts",
-    `${config.app}\nexport const application = { dependencies: ["database"] as const };\n`
+    buildConfigTs({
+      product: "chat",
+      appName: identity.title,
+      appPrefix: identity.name,
+      auth: AUTHENTICATION_DEFAULTS,
+    })
   );
+  const { source } = renderAgentConfiguration(selection.agent, true);
+  put("agent/options.ts", source);
   put(
-    "agent.config.ts",
-    renderAgentConfiguration(selection.agent, config.agent).source
+    "lib/model-policy.ts",
+    renderModelPolicy(
+      selection.app?.kind === "chat" ? selection.app.modelIds : undefined
+    )
   );
   const manifest = parsePackageJson(
     new TextDecoder().decode(files.get("package.json"))
   );
+  manifest.chatjs = webProjectSettings(selection);
   const dependencies = { ...manifest.dependencies };
   // The offline matrix starts from the complete Base UI reference set.
   // Packed parity already ran shadcn and must keep its exact files and versions.

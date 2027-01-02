@@ -20,16 +20,9 @@ export default defineGatewayItem({
     providerOrder: ["openai"],
     roles: {
       guest: "openai/gpt-5-nano",
-      fast: "openai/gpt-5.4-mini",
-      balanced: "openai/gpt-5.4-mini",
-      smart: "openai/gpt-5.4",
+      light: "openai/gpt-5.4-mini",
     },
-    workflows: {
-      chat: "openai/gpt-5.4-mini",
-      chatImageCompatible: "openai/gpt-5.4-mini",
-      pdf: "openai/gpt-5.4-mini",
-      title: "openai/gpt-5.4-mini",
-    },
+    defaultModel: "openai/gpt-5.4-mini",
   },
   envRequirements: [
     {

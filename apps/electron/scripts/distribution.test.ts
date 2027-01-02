@@ -6,6 +6,14 @@ const app = {
   appPrefix: "board",
   appUrl: "https://board.example.com",
 };
+test("desktop development works without a public web origin", () => {
+  const identity = { appName: app.appName, appPrefix: app.appPrefix };
+  expect(distribution(identity, {}).appUrl).toBe("http://localhost:3000");
+  expect(distribution(identity, { DESKTOP_ORIGIN: app.appUrl })).toEqual(app);
+  expect(() =>
+    distribution(identity, { DESKTOP_UPDATE_REPOSITORY: "acme/board" })
+  ).toThrow("HTTPS");
+});
 test("an unsigned Board companion uses the selected app identity and never infers an update feed", () => {
   expect(
     distribution(

@@ -15,9 +15,9 @@ The app still checks [conversation ownership](/core/chat#conversation-ownership)
 
 ## Restrict app access
 
-Pass `--restrict-access` when creating Chat or Board, or set `restrictedAccess` to `true` in `lib/access-config.ts`. The default is off. The web app and worker read this setting independently. Create offers **Restrict access** under **Setup → Authentication** once its selected CLI supports the setting.
+Pass `--restrict-access` when creating Chat or Board, or set `restrictedAccess` to `true` in `app.config.ts`. The default is off. Create offers **Restrict access** under **Setup → Authentication** once its selected CLI supports the setting.
 
-Keep the actual addresses in your server environment. For example, to admit employees and a contractor while excluding a former employee, set these values locally in `.env.local` and in your hosting environment.
+Set the address lists on the web server. A [separately deployed Chat worker](/deployment#connect-a-running-worker) sends scoped guest commands back to Chat for authorization. You can change who has access without copying the lists to the worker. For example, to admit employees and a contractor while excluding a former employee, set these values locally in `.env.local` and in your hosting environment.
 
 ```dotenv
 AUTH_ALLOWED_DOMAINS=example.com
@@ -31,10 +31,10 @@ Restart or redeploy after changing the lists. Restricted apps check the current 
 
 ## Enabling Providers
 
-Update the `authentication` key in the existing default export of `app.config.ts`. Keep your other settings and the named `application` export.
+Update the `authentication` key in the existing default export of `app.config.ts`. Keep your other settings.
 
 ```ts title="app.config.ts"
-import type { AppConfig } from "@/lib/web-config";
+import type { AppConfig } from "@/lib/config";
 
 export default {
   authentication: {
@@ -45,9 +45,7 @@ export default {
 } satisfies AppConfig;
 ```
 
-Provider toggles in `app.config.ts` control validation and which sign-in buttons are shown. Runtime provider registration in `lib/auth.ts` is based on provider env vars being present.
-
-To fully disable a provider, set its toggle to `false` and remove its env vars.
+A provider needs both an enabled toggle and valid credentials. To disable one, set its toggle to `false`. You can then remove its credentials from the deployment.
 
 Config validation runs at build time via `bun run prebuild`. A missing env var for an enabled provider fails the build. At least one provider must be enabled and fully configured.
 
@@ -155,8 +153,8 @@ openssl rand -base64 32
 
 Better Auth supports many OAuth 2.0 / OIDC providers (Discord, Twitter/X, Apple, LinkedIn, and more). To add one:
 
-1. Add a provider flag to `authenticationConfigObjectSchema` and `AUTHENTICATION_DEFAULTS` in `lib/web-config.ts`. Update the `authentication` selections in `app.config.ts`.
-2. Declare its credentials in `lib/env-schema.ts` and its requirements in `authEnvRequirements` in `lib/config-requirements.ts` so `check-env` validates enabled providers.
+1. Declare its default and credential names in `lib/auth-providers.mts`. Add a flag to `authenticationConfigSchema` in `lib/web-config.ts` and update `authentication` in `app.config.ts`.
+2. Validate its credentials in `lib/env-schema.ts`. The environment check uses the requirements in `lib/auth-providers.mts` for enabled providers.
 3. Add the provider to the explicit `socialProviders` return type and registration object in `lib/auth.ts`, using those credentials.
 4. Add its ID and order to `SOCIAL_AUTH_PROVIDER_ORDER` in `lib/social-auth.ts`. Add its label and icon to `AUTH_PROVIDER_METADATA` in `components/auth-providers.tsx`. The existing button list then renders it using the Better Auth client.
 5. Register the OAuth app with the provider, setting the redirect URI to `/api/auth/callback/[provider]`.

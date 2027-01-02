@@ -15,4 +15,4 @@ const fetchChatModels = async (): Promise<AppModelDefinition[]> => {
 
 export { fetchChatModels };
 export type { AppModelDefinition } from "./web-chat-models";
-export type { AppModelId } from "./app-model-id";
+export type AppModelId = AppModelDefinition["id"];

@@ -37,7 +37,8 @@ export const installProjectChannels = async (
   projectRoot: string,
   channels: readonly ProjectChannelId[],
   packageManager: PackageManager,
-  starter: ApplicationId
+  starter: ApplicationId,
+  external = false
 ): Promise<void> => {
   if (channels.length === 0) {
     return;
@@ -82,7 +83,7 @@ export const installProjectChannels = async (
       (name) => !new RegExp(`^${name}=`, "mu").test(env)
     )
   );
-  if (additions.length > 0) {
+  if (!external && additions.length > 0) {
     await writeFile(
       envFile,
       `${env.trimEnd()}\n\n# Messaging channel credentials\n${additions.map((name) => `${name}=`).join("\n")}\n`
@@ -111,6 +112,11 @@ export const installProjectChannels = async (
     path.join(projectRoot, "CHANNELS.md"),
     [
       "# Messaging channels",
+      ...(external
+        ? [
+            "Deploy these channel files with the Chat worker. Set the following credentials only on that worker. The web server does not receive messaging events.",
+          ]
+        : []),
       `From the project root, run \`${run} eve info --json\` to check discovery. Set credentials in \`${envName}\` at the project root or in the hosting environment, then restart the worker. Confirm each connection with a message from that provider.`,
       ...sections,
       "",

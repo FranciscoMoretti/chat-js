@@ -32,17 +32,19 @@ vi.mock("next/headers", () => ({ headers: (): Headers => new Headers() }));
 vi.mock("@/lib/auth", () => ({
   getAppSession: () => ({ user: { id: "owner" } }),
 }));
-vi.mock("@/lib/config", () => ({
-  config: {
-    attachments: {
+vi.mock(import("@/lib/eve/attachment-type"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    attachmentPolicy: {
+      ...actual.attachmentPolicy,
       get allowWorkspaceFiles() {
         return mocks.allowWorkspaceFiles;
       },
-      acceptedTypes: { "image/png": [".png"] },
       maxBytes: 10,
     },
-  },
-}));
+  };
+});
 vi.mock("@/lib/env", () => ({
   env: { WORKFLOW_POSTGRES_URL: "postgresql://localhost/fixture" },
 }));

@@ -7,7 +7,7 @@ Every ChatJS starter uses one EVE worker. You can give it several [messaging cha
 
 ## Find your worker
 
-Edit `agent.config.ts` at the project root for [model defaults](/customization/models), [reasoning effort](/core/reasoning) and tool policy. The worker loads that configuration from its `agent/agent.ts` entry point.
+Set [model defaults](/customization/models), [reasoning effort](/core/reasoning) and approvals in `agent/agent.ts` for standalone EVE or `agent/options.ts` for a worker bundled with an app. The app keeps its session and authorization bindings in `agent/agent.ts`.
 
 | Starter | How the app connects |
 | --- | --- |
@@ -15,7 +15,7 @@ Edit `agent.config.ts` at the project root for [model defaults](/customization/m
 | Board | Board controls thread access and routes eligible posts to the worker’s thread session. |
 | Agent only | EVE runs directly. You can connect messaging channels without installing a web app. |
 
-All starters use the project root as the worker directory. Put skills under `agent/skills/`. Create the directory if the starter has no skills yet.
+When an app connects to an existing worker, edit capabilities in the project that runs EVE. Put skills under `agent/skills/`. Create the directory if the starter has no skills yet.
 
 ## Choose where to add a capability
 

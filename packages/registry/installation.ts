@@ -1,3 +1,4 @@
+import { authProviders as authEnvRequirements } from "../web/next/lib/auth-providers.mts";
 import type { Application } from "./define-application";
 import {
   hostingSchema,
@@ -25,19 +26,15 @@ export const authSelectionSchema = z
   .array(z.enum(authProviders))
   .min(1)
   .transform((providers) => [...new Set(providers)]);
-export const defaultAuthProviders = [
-  "github",
-] satisfies (typeof authProviders)[number][];
+export const defaultAuthProviders = authProviders.filter(
+  (provider) => authEnvRequirements[provider].enabledByDefault
+);
 export const authProviderLabels = {
   google: "Google OAuth",
   github: "GitHub OAuth",
   vercel: "Vercel OAuth",
 } satisfies Record<(typeof authProviders)[number], string>;
-export const authProviderEnv = {
-  google: ["AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET"],
-  github: ["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET"],
-  vercel: ["VERCEL_APP_CLIENT_ID", "VERCEL_APP_CLIENT_SECRET"],
-} as const satisfies Record<(typeof authProviders)[number], readonly string[]>;
+export { authProviders as authEnvRequirements } from "../web/next/lib/auth-providers.mts";
 
 const NONEMPTY_ADDRESS_LENGTH = 1;
 export const registryAddressSchema = z

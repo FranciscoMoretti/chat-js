@@ -12,9 +12,6 @@ export default defineToolItem({
   ],
   agentCategory: "tool",
   requiresChatJS: true,
-  config: {
-    key: "video",
-  },
   requiresGateway: ["video"],
   requiresStorage: true,
   slot: "generateVideo",

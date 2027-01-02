@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  access,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-} from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,17 +14,14 @@ test("native configuration preserves model settings without generating authored 
       cwd,
       {
         model: "test/model",
-        modelIds: ["test/model", "test/alternative"],
         reasoning: "high",
       },
-      { aiSource: "export default {};", modelPicker: true }
+      { web: true }
     );
-    const source = await readFile(path.join(cwd, "agent.config.ts"), "utf-8");
-    expect(source).toContain('"model": "test/model"');
+    const source = await readFile(path.join(cwd, "agent/options.ts"), "utf-8");
+    expect(source).toContain('model: "test/model"');
     expect(source).not.toContain("approval:");
-    expect(
-      await readFile(path.join(cwd, "integrations/models.ts"), "utf-8")
-    ).toContain('modelIds: ["test/model","test/alternative"]');
+    expect(source).not.toContain("modelIds");
     for (const directory of ["skills", "subagents", "instructions"]) {
       expect(access(path.join(cwd, "agent", directory))).rejects.toThrow();
     }
@@ -39,25 +29,6 @@ test("native configuration preserves model settings without generating authored 
     await rm(cwd, { recursive: true, force: true });
   }
 });
-
-test.each([{ modelIds: undefined }, { modelIds: [] }])(
-  "generates an unrestricted catalog for %j",
-  async ({ modelIds }) => {
-    const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-agent-discovery-"));
-    try {
-      await writeAgentConfiguration(
-        cwd,
-        { modelIds },
-        { aiSource: "export default {};", modelPicker: true }
-      );
-      expect(
-        await readFile(path.join(cwd, "integrations/models.ts"), "utf-8")
-      ).toContain("= {};");
-    } finally {
-      await rm(cwd, { recursive: true, force: true });
-    }
-  }
-);
 
 test.each([
   ["always", 'approval: () => "user-approval"'],
@@ -69,9 +40,9 @@ test.each([
   const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-agent-approval-"));
   try {
     await writeAgentConfiguration(cwd, { approval });
-    expect(
-      await readFile(path.join(cwd, "agent.config.ts"), "utf-8")
-    ).toContain(expected);
+    expect(await readFile(path.join(cwd, "agent/agent.ts"), "utf-8")).toContain(
+      expected
+    );
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
@@ -86,9 +57,11 @@ test.each([undefined, true, false])(
         cwd,
         defaultTools === undefined ? undefined : { defaultTools }
       );
-      expect(
-        await readFile(path.join(cwd, "agent.config.ts"), "utf-8")
-      ).toContain(`"defaultTools": ${defaultTools ?? true}`);
+      const source = await readFile(path.join(cwd, "agent/agent.ts"), "utf-8");
+      expect(source.includes("defaultTools: false")).toBe(
+        defaultTools === false
+      );
+      expect(source).toContain("defineAgent(");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -101,8 +74,8 @@ test("writes native disable overrides only for unchecked defaults", async () => 
     await writeAgentConfiguration(cwd, {
       disabledDefaultTools: ["tool/bash", "tool/web_fetch"],
     });
-    const source = await readFile(path.join(cwd, "agent.config.ts"), "utf-8");
-    expect(source).toContain('"defaultTools": true');
+    const source = await readFile(path.join(cwd, "agent/agent.ts"), "utf-8");
+    expect(source).not.toContain("defaultTools");
     expect(source).not.toContain("disabledDefaultTools");
     const paths = ["bash.ts", "web_fetch.ts"].map((file) =>
       path.join(cwd, "agent/tools", file)
@@ -137,27 +110,21 @@ test("standalone defaults match the tool picker and generated overrides typechec
     const entries = await Promise.all(
       settingsCases.map(async ([name, settings]) => {
         const directory = path.join(cwd, name);
-        await mkdir(path.join(directory, "agent"), { recursive: true });
-        await copyFile(
-          path.join(agentPackage, "scaffold/agent/agent.ts"),
-          path.join(directory, "agent/agent.ts")
-        );
         await writeAgentConfiguration(directory, settings);
         return path.join(directory, "agent/agent.ts");
       })
     );
     const implicit = await readFile(
-      path.join(cwd, "implicit/agent.config.ts"),
+      path.join(cwd, "implicit/agent/agent.ts"),
       "utf-8"
     );
-    expect(implicit).toContain('"model": "openai/gpt-5-mini"');
+    expect(implicit).toContain('model: "openai/gpt-5-mini"');
     expect(implicit).not.toContain("config-schema");
     expect(implicit).toBe(
-      await readFile(path.join(cwd, "empty/agent.config.ts"), "utf-8")
+      await readFile(path.join(cwd, "empty/agent/agent.ts"), "utf-8")
     );
-    expect(implicit).toContain(
-      `"defaultTools": ${enabledEveDefaultTools().length > 0}`
-    );
+    expect(implicit).not.toContain("defaultTools");
+    expect(enabledEveDefaultTools().length).toBeGreaterThan(0);
     execFileSync(
       process.execPath,
       [

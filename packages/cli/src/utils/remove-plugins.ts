@@ -1,3 +1,5 @@
+import { planEnvironment } from "./environment-example";
+import { readToolSources } from "./sync-tools";
 import { isDeepStrictEqual } from "node:util";
 import { installationActivation } from "./installation-activation";
 import { existsSync } from "node:fs";
@@ -168,6 +170,11 @@ export const planPluginRemoval = async (
   const registrations = await planPluginRegistrations(cwd, remaining, {
     retainedSchemas: retained,
   });
+  const { definitions } = await readToolSources(cwd);
+  const example = await planEnvironment(cwd, remaining, definitions);
+  if (example !== null) {
+    registrations.set(".env.example", example);
+  }
   await assertNoRemovedImports(
     cwd,
     new Set(files),

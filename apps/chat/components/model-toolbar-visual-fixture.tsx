@@ -9,8 +9,6 @@ import React from "react";
 
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { gatewayModelDefaults } from "@/chatjs/providers/gateway-defaults";
-
 const defaultModelOptions: Pick<AppModelDefinition, "reasoning" | "toolCall"> =
   {
     reasoning: false,
@@ -53,20 +51,19 @@ const createModel = (
 });
 
 const primaryFixtureModel = createModel(
-  gatewayModelDefaults.workflows.title,
+  "openai/gpt-5-nano",
   "Primary fixture model"
 );
 
 const alternativeFixtureModels = [
-  createModel(gatewayModelDefaults.roles.balanced, "Reasoning fixture model", {
+  createModel("openai/gpt-5-mini", "Reasoning fixture model", {
     reasoning: true,
     toolCall: true,
   }),
-  createModel(
-    gatewayModelDefaults.workflows.chatImageCompatible,
-    "Alternative fixture model",
-    { reasoning: false, toolCall: true }
-  ),
+  createModel("google/gemini-3-flash", "Alternative fixture model", {
+    reasoning: false,
+    toolCall: true,
+  }),
 ];
 
 const fixtureModels = [

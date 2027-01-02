@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LoginPrompt } from "@/components/upgrade-cta/login-prompt";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { config } from "@/lib/config";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import { useSession } from "@/providers/session-provider";
 
 type AttachControlProps = Readonly<
@@ -35,9 +35,9 @@ const AttachFilesControl = ({
           return;
         }
         onAttach(
-          config.attachments.allowWorkspaceFiles === true
+          attachmentPolicy.allowWorkspaceFiles
             ? ""
-            : Object.keys(config.attachments.acceptedTypes).join(",")
+            : attachmentPolicy.inlineTypes.join(",")
         );
       }}
     >

@@ -6,6 +6,7 @@ import { OpenAICompatibleGateway } from "./openai-compatible/src/gateway";
 import { OpenAIGateway } from "./openai/src/gateway";
 import { OpenRouterGateway } from "./openrouter/src/gateway";
 import { VercelGateway } from "./vercel/src/gateway";
+import { gatewayDefinitionSchema } from "./definition";
 import { builtInGateways } from "./catalog";
 import registryPackage from "../../package.json";
 
@@ -112,6 +113,8 @@ describe.each(adapters)("$name gateway contract", (adapter) => {
     const item = builtInGateways.find(
       (candidate) => candidate.meta.chatjs.id === adapter.name
     );
+    expect(item?.meta.chatjs.defaults.defaultModel).toBeTruthy();
+    expect(item?.meta.chatjs.defaults.roles.light).toBeTruthy();
     expect(item?.meta.chatjs.capabilities).toEqual({
       image: adapter.image,
       video: adapter.video,
@@ -144,4 +147,22 @@ describe.each(adapters)("$name gateway contract", (adapter) => {
     });
     await rejects(gateway.fetchModels(), /503/u);
   });
+});
+
+it("accepts explicit text tiers without inventing targets for omitted tiers", () => {
+  const gateway = builtInGateways[0].meta.chatjs;
+  const parse = (roles: Record<string, string>) =>
+    gatewayDefinitionSchema.parse({
+      ...gateway,
+      defaults: { ...gateway.defaults, roles },
+    }).defaults.roles;
+  expect(parse({ light: "local/small" })).toEqual({ light: "local/small" });
+  const tiers = {
+    light: "local/small",
+    standard: "local/general",
+    advanced: "local/large",
+    frontier: "local/pro",
+  };
+  expect(parse(tiers)).toEqual(tiers);
+  expect(() => parse({ ...tiers, advanced: "" })).toThrow();
 });

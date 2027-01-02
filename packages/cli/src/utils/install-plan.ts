@@ -16,7 +16,7 @@ import {
 
 import { installResolvedItems } from "#cli/registry/resolved-items";
 
-import { updateEnvironmentExample } from "./environment-example";
+import { planEnvironment } from "./environment-example";
 
 import { prepareDependencyUpdate } from "./installation-dependencies";
 import { directoryFiles, optionalFile } from "./installation-files";
@@ -57,7 +57,30 @@ const sourceTargets = (plan: ReadonlyNative<Plan>): string[] => [
   ),
 ];
 
-const plannedSourceTargets = sourceTargets;
+const updateCredentials = async (cwd: string, plan: ReadonlyNative<Plan>) => {
+  const example = await planEnvironment(
+    cwd,
+    plan.targetPlugins,
+    plan.targetTools
+  );
+  if (example !== null) {
+    await writeFile(path.join(cwd, ".env.example"), example);
+  }
+};
+
+const plannedSourceTargets = (plan: ReadonlyNative<Plan>) => {
+  const targets = sourceTargets(plan);
+  if (
+    plan.selection.app?.kind === "board" &&
+    plan.selection.app.connectAgent &&
+    targets.some((target) => target.startsWith("agent/"))
+  ) {
+    throw new Error(
+      "This installation writes agent files. Install them in the worker project or use Board’s own worker."
+    );
+  }
+  return targets;
+};
 
 const hasProviderKind = (
   metadata: unknown,
@@ -128,7 +151,10 @@ const installPlan = async (
   register: () => Promise<void>
 ): Promise<void> => {
   await assertUiCompatibility(cwd, [...plan.plugins, ...plan.expected]);
-  const targets = [...sourceTargets(plan), ...(options.managedTargets ?? [])];
+  const targets = [
+    ...plannedSourceTargets(plan),
+    ...(options.managedTargets ?? []),
+  ];
   const retired = await Promise.all(
     plan.replacements.map(
       async ({ previous }): Promise<string[]> =>
@@ -220,11 +246,7 @@ const installPlan = async (
       staged.push({ from, to });
     }
     await register();
-    await updateEnvironmentExample(
-      cwd,
-      "installed-capabilities",
-      plan.environmentVariables
-    );
+    await updateCredentials(cwd, plan);
     await updateDependencies?.();
     await options.finalize?.();
     await recordInstalledSource(

@@ -14,8 +14,11 @@ export const SelectedChannels = ({
 }: {
   readonly onEdit: () => void;
 }) => {
-  const { ui } = useInstallation();
+  const { ui, resolution } = useInstallation();
   const { selectedChannels } = useIntegrationCatalog();
+  if (resolution?.infrastructure.channelOnly === true) {
+    return null;
+  }
   const names = selectedChannels.map((item) => item.title);
   return (
     <section

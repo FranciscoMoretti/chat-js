@@ -3,9 +3,22 @@ import { connectAgent, workerOrigin } from "./eve/worker-host.ts";
 import { serviceOrigin } from "../chatjs/shared/board/thread-protocol.ts";
 import nodePath from "node:path";
 import { timingSafeEqual } from "node:crypto";
-import { application } from "../app.config.ts";
+import project from "../package.json" with { type: "json" };
 
-export const selfHostedBoard = application.boardHosting === "self-hosted";
+const { backend } = project.chatjs;
+if (backend !== "managed" && backend !== "postgres") {
+  throw new Error("Set chatjs.backend to managed or postgres in package.json.");
+}
+if (
+  project.chatjs.hosting !== "self-hosted" &&
+  project.chatjs.hosting !== "vercel"
+) {
+  throw new Error(
+    "Set chatjs.hosting to vercel or self-hosted in package.json."
+  );
+}
+export const boardBackend: "managed" | "postgres" = backend;
+export const selfHostedBoard = project.chatjs.hosting === "self-hosted";
 export const previewBoardName = "board-local";
 export const agentProfile = "agent";
 export const boardPrincipalId = "vercel:user:local-board-worker";
@@ -14,8 +27,7 @@ const isDevelopment = (env: NodeJS.ProcessEnv) =>
 export const isLocalBoard = (env = process.env) =>
   isDevelopment(env) && env.BOARD_LOCAL === "1";
 export const isLocalBoardServer = (env = process.env) =>
-  isDevelopment(env) &&
-  (isLocalBoard(env) || application.boardBackend === "postgres");
+  isDevelopment(env) && (isLocalBoard(env) || boardBackend === "postgres");
 export const previewBoardOptions = () => ({
   dir: nodePath.resolve(process.env.BOARD_DIR ?? ".board"),
 });

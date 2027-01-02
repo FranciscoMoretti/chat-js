@@ -155,7 +155,7 @@ const verifyParticipation = async (url: string) => {
         participantFor(credential, config)?.identity,
       watch: {
         named: {
-          tail: grant.channel,
+          tail: grant.path,
           run: ({ event }) => {
             if (event.type === "message.posted") {
               received.resolve(event);
@@ -189,7 +189,7 @@ const verifyParticipation = async (url: string) => {
     assert.ok(deniedRead.status >= 400);
     assert.ok(deniedReply.status >= 400);
     const posted = await send("messages", {
-      channel: grant.channel,
+      channel: grant.path,
       text: "Independent agent",
     });
     assert.equal(posted.status, 201, await posted.text());
@@ -200,7 +200,7 @@ const verifyParticipation = async (url: string) => {
       }),
     ]);
     assert.equal(event.message?.by.principal, grant.identity.id);
-    assert.equal(event.message?.by.profile, null);
+    assert.equal(event.message?.by.profile, grant.profile);
     const pull = async (deployment: string) => {
       const response = await managedMatches(
         sql,

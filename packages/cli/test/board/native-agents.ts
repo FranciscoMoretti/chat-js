@@ -704,7 +704,7 @@ const installIntoExisting = async (
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(await Bun.file(`${cwd}/package.json`).json());
-    expect(manifest.dependencies["@eve/board"]).toBe("0.7.0");
+    expect(manifest.dependencies["@eve/board"]).toBe("0.8.0");
     expect(await Bun.file(`${cwd}/agent/extensions/board.ts`).exists()).toBe(
       true
     );

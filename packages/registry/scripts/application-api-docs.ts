@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { nextHost } from "../../web/next-host";
 import {
   applicationContracts,
@@ -14,7 +15,7 @@ const sections = [
     /^lib\/db\/|\/(?:owned-snapshot|shared-transcript)\./u,
   ],
   ["Creation and recovery", /^lib\/conversations\//u],
-  ["Models and accounting", /(?:\/model-|\/config-models\.)/u],
+  ["Models and accounting", /(?:\/model-|\/gateways\/models\.)/u],
   ["Files and attachments", /\/(?:file-storage|draft|upload-attachment)\./u],
   ["Sessions and tools", /^lib\/eve\//u],
   ["Board client requests", /^lib\/workspace\/url\./u],
@@ -38,7 +39,11 @@ export const renderApplicationIndex = async (page: string) => {
     }
     const entries = rows.get(section) ?? [];
     const modulePath = file.replace(/\.tsx?$/u, "");
-    let access = shared.has(file) ? "Chat and Board" : "Chat";
+    // A shared API can have separate implementations in the two applications.
+    const inBoard =
+      shared.has(file) ||
+      existsSync(new URL(`../../../apps/board/${file}`, import.meta.url));
+    let access = inBoard ? "Chat and Board" : "Chat";
     if (Object.hasOwn(toolContracts, file)) {
       access = "Chat tools";
     } else if (Object.hasOwn(boardContracts, file)) {

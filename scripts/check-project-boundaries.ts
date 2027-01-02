@@ -21,8 +21,9 @@ const adapters = "packages/hosting/adapters/";
 const adapterModules = layerModules("hosting/adapters");
 const adapterRoot = /^packages\/hosting\/adapters\/[^/]+\//u;
 
+// Shared code consumes each application’s validated policy, never its authored model overrides.
 const injected =
-  /^(?:chatjs\/(?:generated|providers)\/|(?:package\.json|app\.config|agent\.config|integrations\/database|lib\/db\/schema|lib\/eve\/worker-dependencies)$)/u;
+  /^(?:chatjs\/(?:generated|providers)\/|(?:package\.json|lib\/config|lib\/model-policy|integrations\/database|lib\/db\/schema|lib\/eve\/worker-dependencies)$)/u;
 const scan = new Bun.Glob("**/*.{ts,tsx,mts,js,mjs,cjs}");
 const product = new RegExp(
   `^(?:apps|@chat-?js)/(?:${webApplicationIds.join("|")})(?:/|$)`,

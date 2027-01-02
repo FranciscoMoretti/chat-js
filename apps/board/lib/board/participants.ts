@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { scopeProfile } from "./permissions.ts";
 import { channel } from "../project.ts";
 import { readBoardJson } from "../workspace/body.ts";
 import { isDemoDeployment } from "../workspace/demo.ts";
@@ -16,10 +17,28 @@ const participants = z
     z.strictObject({
       name: participantName,
       channel: participantChannel,
+      tasks: z.boolean().default(false),
       sha256: z.string().regex(/^[a-f0-9]{64}$/u),
     })
   )
   .max(64);
+
+// The profile is assigned here. A scoped request without a profile cannot
+// use Board's inbox, and a caller-chosen profile could impersonate another actor.
+export const participantGrant = (
+  id: string,
+  handle: string,
+  path: string,
+  tasks: boolean
+) => ({
+  identity: { id: `local:user:${id}`, handle, kind: "person" as const },
+  path,
+  profile: "client",
+  tasks,
+  permissions: tasks
+    ? (["read", "post", "label"] as const)
+    : (["read", "post"] as const),
+});
 
 // An operator grants one independently revocable credential per participant.
 // Only the digest lives on the Board server.
@@ -56,10 +75,7 @@ export const participantFor = (
     return null;
   }
   const handle = `guest-${grant.name}`;
-  return {
-    channel: channel(grant.channel),
-    identity: { id: `local:user:${handle}`, handle, kind: "person" as const },
-  };
+  return participantGrant(handle, handle, channel(grant.channel), grant.tasks);
 };
 
 const message = z.object({
@@ -69,40 +85,64 @@ const message = z.object({
   id: z.string().optional(),
 });
 
-// Rebuild the request. A participant may never select a service profile,
-// widen its grant, register a watcher, assign work or relay a post to Slack.
+// Board checks the target channel and claim token. Keep its broader label
+// permission behind these specific lease operations, never general label writes.
+const taskWrite =
+  /^\/tasks\/(?:claim|[\w-]+\/(?:claim|renew|release|complete|fail))$/u;
+const read =
+  /^\/(?:me(?:\/inbox(?:\/events)?)?|messages(?:\/[\w-]+)?|threads|events|channels)$/u;
+
 export const participantRequest = async (
   request: Request,
-  grant: NonNullable<ReturnType<typeof participantFor>>
+  grant: ReturnType<typeof participantGrant>
 ) => {
-  const path = new URL(request.url).pathname;
-  const read =
-    request.method === "GET" &&
-    /^\/api\/board\/(?:me|messages(?:\/[\w-]+)?|threads|events)$/u.test(path);
-  const write = request.method === "POST" && path === "/api/board/messages";
-  if (!read && !write) {
+  const url = new URL(request.url);
+  const path = url.pathname.slice("/api/board".length);
+  const post = request.method === "POST";
+  const allowed =
+    request.method === "GET"
+      ? read.test(path) || (grant.tasks && path === "/tasks")
+      : post &&
+        (path === "/messages" ||
+          path === "/me/inbox/read" ||
+          (grant.tasks && taskWrite.test(path)));
+  if (!allowed) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers({
-    "x-board-can": `${grant.channel}=read,post`,
     authorization: request.headers.get("authorization") ?? "",
   });
+  scopeProfile(headers, grant.profile, grant);
   let body: string | undefined;
-  if (write) {
-    const parsed = message.safeParse(await readBoardJson(request, 65_536));
-    if (!parsed.success) {
-      return new Response(null, { status: 400 });
+  if (post) {
+    const input = await readBoardJson(request, 65_536);
+    if (input instanceof Response) {
+      return input;
     }
-    if (
-      parsed.data.channel !== undefined &&
-      parsed.data.channel !== grant.channel
-    ) {
-      return new Response(null, { status: 403 });
+    if (path === "/messages") {
+      const parsed = message.safeParse(input);
+      if (!parsed.success) {
+        return new Response(null, { status: 400 });
+      }
+      if (
+        parsed.data.channel !== undefined &&
+        parsed.data.channel !== grant.path
+      ) {
+        return new Response(null, { status: 403 });
+      }
+      body = JSON.stringify({ ...parsed.data, noSync: true });
+    } else {
+      if (
+        path === "/tasks/claim" &&
+        !z.object({ channel: z.literal(grant.path) }).safeParse(input).success
+      ) {
+        return new Response(null, { status: 403 });
+      }
+      body = JSON.stringify(input);
     }
-    body = JSON.stringify({ ...parsed.data, noSync: true });
     headers.set("content-type", "application/json");
   }
-  return new Request(request.url, {
+  return new Request(url, {
     method: request.method,
     body,
     headers,

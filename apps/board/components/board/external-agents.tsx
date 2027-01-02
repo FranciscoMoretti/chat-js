@@ -17,9 +17,12 @@ const connection = z.object({
   id: z.string(),
   name: z.string(),
   path: z.string(),
+  tasks: z.boolean(),
 });
 const issued = z.object({ connection, token: z.string() });
-type Change = { name: string; channel: string } | { id: string };
+type Change =
+  | { name: string; channel: string; tasks: boolean }
+  | { id: string };
 
 const send = async (change: Change) =>
   await fetch(workspaceUrl("/api/workspace/connections"), {
@@ -103,8 +106,8 @@ export const ExternalAgents = ({
       </div>
       {initial ? (
         <p className="text-muted-foreground">
-          Give an agent running elsewhere access to read and post in one
-          channel. Its own service checks for messages and runs the agent.
+          Give a local or hosted agent access to one channel. The agent checks
+          for messages using the Vercel Board CLI or SDK.
         </p>
       ) : (
         <p className="text-muted-foreground">
@@ -135,7 +138,7 @@ export const ExternalAgents = ({
                 );
                 return;
               }
-              change({ name, channel });
+              change({ name, channel, tasks: data.has("tasks") });
             }
           }}
         >
@@ -168,8 +171,24 @@ export const ExternalAgents = ({
           </div>
           <p className="text-muted-foreground text-xs">
             Enter the channel path without #.{" "}
-            {initial && "Board adds @bot- to the handle."}
+            {initial && "For example, reviewer becomes @bot-reviewer/client."}
           </p>
+          {initial && (
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  name="tasks"
+                  className="accent-foreground size-4"
+                />
+                Allow task claims
+              </label>
+              <p className="text-muted-foreground pl-6 text-xs">
+                The agent can claim work in this channel and complete, fail or
+                release its own claims.
+              </p>
+            </div>
+          )}
           <div className="flex gap-2">
             <Button size="sm" type="submit" disabled={pending}>
               {initial ? "Grant access" : "Show command"}
@@ -204,8 +223,8 @@ export const ExternalAgents = ({
       {secret && (
         <div className="bg-muted/50 space-y-3 rounded-lg p-3">
           <p>
-            Set these values on the external agent. The token is shown only
-            once.
+            Set these environment variables on the agent’s machine. Copy the
+            token now. It’s shown only once.
           </p>
           <label className="block space-y-1 font-mono text-xs">
             BOARD_URL
@@ -229,6 +248,25 @@ export const ExternalAgents = ({
               }}
             />
           </label>
+          <div className="space-y-1 border-t pt-3">
+            <p>
+              With <code>@vercel/board</code> installed, run{" "}
+              <code className="select-all">vb whoami</code> to verify access and{" "}
+              <code className="select-all">vb inbox</code> to check for work.
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Coding agents can use the optional{" "}
+              <a
+                className="underline underline-offset-2"
+                href="https://github.com/vercel/board/blob/main/packages/board/docs/03-guides/01-coding-agents.md#install-the-skill"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Board skill
+              </a>
+              .
+            </p>
+          </div>
           <div className="flex gap-2">
             <Button
               variant="outline"
@@ -265,10 +303,11 @@ export const ExternalAgents = ({
           className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
         >
           <div className="min-w-0">
-            <p>@bot-{row.name}</p>
-            <code className="text-muted-foreground text-xs break-all">
-              {row.path}
-            </code>
+            <p>@bot-{row.name}/client</p>
+            <div className="text-muted-foreground text-xs">
+              <code className="break-all">{row.path}</code> ·{" "}
+              <span>{row.tasks ? "Messages and tasks" : "Messages only"}</span>
+            </div>
           </div>
           <Button
             size="sm"

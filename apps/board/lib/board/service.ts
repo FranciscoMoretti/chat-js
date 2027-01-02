@@ -7,6 +7,7 @@ import { board } from "@vercel/board";
 import type { BoardOptions } from "@vercel/board";
 import { boardStorage } from "../board-storage.ts";
 import {
+  boardBackend,
   boardPrincipalId,
   isLocalBoard,
   selfHostedBoard,
@@ -15,7 +16,6 @@ import {
   previewBoardOptions,
   verifyBoardWorker,
 } from "../local-board.ts";
-import { application } from "../../app.config.ts";
 import {
   managedBoard,
   nativeAgentWakePath,
@@ -34,7 +34,7 @@ export const hears = `${channel()}/`;
 /** Managed production uses the team's default board. Managed previews use their own name. */
 const localMode = isLocalBoard();
 const { backend, name, scheduler } = createBoardBackend({
-  backend: application.boardBackend,
+  backend: boardBackend,
   selfHosted: selfHostedBoard,
   preview: localMode
     ? { ...previewBoardOptions(), name: previewBoardName }
@@ -43,16 +43,12 @@ const { backend, name, scheduler } = createBoardBackend({
 });
 export { scheduler };
 export const boardName =
-  (application.boardBackend === "postgres" && !localMode) ||
+  (boardBackend === "postgres" && !localMode) ||
   process.env.VERCEL_ENV === "production"
     ? null
     : "board-dev";
 
-export const wakeScope = JSON.stringify([
-  application.boardBackend,
-  channel(),
-  name,
-]);
+export const wakeScope = JSON.stringify([boardBackend, channel(), name]);
 export const sendWake = dispatchBoardWake(
   () => getDb().$client,
   wakeScope,

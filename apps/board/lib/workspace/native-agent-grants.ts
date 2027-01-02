@@ -1,5 +1,5 @@
 import { nativeDirectEnabled } from "./native-agents.ts";
-import { channel } from "../project.ts";
+import { workspaceGrant } from "../board/permissions.ts";
 import { activeAgentProfile, nativeDirectHuman } from "./agent-profiles.ts";
 import { directChannel, parseDirectAgentProfile } from "./direct.ts";
 import { agentProfileHandle } from "./agent-profile.ts";
@@ -28,8 +28,7 @@ export const nativeAgentGrant = async (profile: string) => {
   return agent
     ? {
         agent,
-        path: `${channel()}/`,
-        permissions: ["read", "post", "react", "label"] as const,
+        ...workspaceGrant(),
       }
     : null;
 };

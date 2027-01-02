@@ -1,4 +1,4 @@
-import { agentConfig } from "../lib/agent-config";
+import { suggestionModel } from "../chatjs/plugins/followup-suggestions/suggestion-model";
 import { Client, conversationOf } from "eve/client";
 import { userCredit } from "@/chatjs/plugins/credits/database/tables";
 import { expect, test } from "@playwright/test";
@@ -162,9 +162,7 @@ test("fork API preserves native history in ChatJS and rejects changed retries an
       usage
         .map((entry) => modelReceipt.parse(entry.modelAttempt).modelId)
         .toSorted()
-    ).toEqual(
-      [modelId, agentConfig.tools.followupSuggestions.default].toSorted()
-    );
+    ).toEqual([modelId, suggestionModel].toSorted());
     expect(usage.every((entry) => entry.costUsd !== null)).toBe(true);
     expect(new Set(usage.map((entry) => entry.generationId)).size).toBe(2);
     const [stored] = await getDb()

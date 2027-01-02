@@ -1,48 +1,87 @@
 import { projectDirectory } from "#cli/helpers/project-options";
 import { Command } from "commander";
-import type { PackageManager } from "#cli/types";
+import { createRequire } from "node:module";
 import { handleError } from "#cli/utils/handle-error";
 import { inferPackageManager } from "#cli/utils/get-package-manager";
 import { once } from "node:events";
 import path from "node:path";
-import { installedWebApp } from "../utils/installed-app";
+import { installedProject } from "../utils/installed-app";
+import { readPluginDescriptors } from "../utils/installed-plugins";
+import { readToolSources } from "../utils/sync-tools";
+import { readProviderId } from "../utils/provider-config";
+import { optionalFile } from "../utils/installation-files";
+import { recipePath } from "../helpers/agent-recipe";
+import {
+  hostingSchema,
+  resolveInfrastructure,
+} from "../../../registry/infrastructure";
+import { z } from "zod";
 import { spawn } from "node:child_process";
 
 const EXIT_SUCCESS = 0;
 
-const EVAL_SCRIPT = `
-import { config } from "./lib/config";
-import { agentConfig } from "./lib/agent-config";
-import { agentOptions } from "./agent.config.ts";
-import { application } from "./app.config.ts";
-console.log(JSON.stringify({ ...config, ai: agentConfig, application, agentOptions }, null, 2));
-`;
+// Recipes describe installation choices. Never report a historical plugin
+// selection or provider as installed, or echo arbitrary options and credentials.
+const recipeHosting = z.object({
+  selection: z.object({ hosting: hostingSchema.optional() }),
+});
 
-const AGENT_EVAL_SCRIPT = `
-import { agentOptions } from "./agent.config.ts";
-console.log(JSON.stringify({ agentOptions }, null, 2));
-`;
-
-const getTsEvalCommand = (
-  pm: PackageManager,
-  script: string
-): [string, string[]] => {
-  switch (pm) {
-    case "bun": {
-      return ["bun", ["--eval", script]];
-    }
-    case "pnpm": {
-      return ["pnpm", ["dlx", "tsx", "--eval", script]];
-    }
-    case "yarn": {
-      return ["yarn", ["dlx", "tsx", "--eval", script]];
-    }
-    case "npm": {
-      return ["npx", ["tsx", "--eval", script]];
-    }
-    // No default
+const inspection = async (
+  cwd: string,
+  { app, hosting }: Awaited<ReturnType<typeof installedProject>>
+) => {
+  const recipe = await optionalFile(path.join(cwd, recipePath));
+  const selected = recipe
+    ? recipeHosting.parse(JSON.parse(recipe.toString("utf-8"))).selection
+    : undefined;
+  const plan = resolveInfrastructure({
+    app,
+    hosting: hosting ? { ...selected?.hosting, ...hosting } : selected?.hosting,
+  });
+  const infrastructure = {
+    target: plan.target,
+    database: plan.database,
+    workflows: plan.workflows,
+  };
+  if (app.kind === "none") {
+    return `import agentOptions from "./agent/agent.ts";
+console.log(JSON.stringify({agentOptions, installation: ${JSON.stringify({ app, infrastructure })}},null,2));`;
   }
-  return ["npx", ["tsx", "--eval", script]];
+  const [plugins, tools, storage, sandbox] = await Promise.all([
+    readPluginDescriptors(cwd),
+    readToolSources(cwd),
+    plan.includedStorage ?? readProviderId(cwd, "storage"),
+    readProviderId(cwd, "sandbox"),
+  ]);
+  const installation = {
+    app,
+    infrastructure: { ...infrastructure, storage, sandbox },
+    plugins: plugins.map((plugin) => plugin.id).toSorted(),
+    tools: tools.definitions.map((tool) => tool.id).toSorted(),
+  };
+  return `import { config } from "./lib/config";
+import { modelPolicy } from "./lib/model-policy";
+import { gatewayType } from "./chatjs/providers/gateway-defaults";
+${plan.channelOnly ? "" : 'import { agentOptions } from "./agent/options.ts";'}
+console.log(JSON.stringify({ ...config, ai: { gateway: gatewayType, ...modelPolicy }, ${plan.channelOnly ? "" : "agentOptions,"} installation: ${JSON.stringify(installation)} }, null, 2));`;
+};
+
+const getTsEvalCommand = async (cwd: string): Promise<[string, string[]]> => {
+  const project = await installedProject(cwd);
+  const script = await inspection(cwd, project);
+  const pm = inferPackageManager(cwd);
+  if (pm === "bun") {
+    return ["bun", ["--eval", script]];
+  }
+  // Web starters already install tsx. Use that version even on Yarn Classic.
+  if (project.app.kind !== "none") {
+    const projectRequire = createRequire(path.join(cwd, "package.json"));
+    return ["node", [projectRequire.resolve("tsx/cli"), "--eval", script]];
+  }
+  // Standalone EVE has no dependency on tsx.
+  return pm === "npm"
+    ? ["npx", ["tsx", "--eval", script]]
+    : [pm, ["dlx", "tsx", "--eval", script]];
 };
 
 export const config = new Command()
@@ -55,13 +94,7 @@ export const config = new Command()
     try {
       const cwd = path.resolve(opts.cwd);
 
-      const pm = inferPackageManager(cwd);
-      const [cmd, args] = getTsEvalCommand(
-        pm,
-        (await installedWebApp(cwd)) === undefined
-          ? AGENT_EVAL_SCRIPT
-          : EVAL_SCRIPT
-      );
+      const [cmd, args] = await getTsEvalCommand(cwd);
 
       const child = spawn(cmd, args, {
         cwd,
@@ -78,7 +111,7 @@ export const config = new Command()
         closeEvent = await once(child, "close");
       } catch (error) {
         throw new Error(
-          `Could not spawn ${cmd}. Make sure ${pm} is installed. ${error instanceof Error ? error.message : String(error)}`,
+          `Could not spawn ${cmd}. Make sure ${cmd} is installed. ${error instanceof Error ? error.message : String(error)}`,
           {
             cause: error,
           }

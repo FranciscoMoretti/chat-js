@@ -38,7 +38,6 @@ const toolIntegrations = (value: ToolDefinition): string[] =>
           item.composer !== undefined || item.definitionExport !== undefined
       ),
     ],
-    ["tools/configuration", value.config],
   ]);
 
 export const nativeEntries = (paths: readonly string[]) => {

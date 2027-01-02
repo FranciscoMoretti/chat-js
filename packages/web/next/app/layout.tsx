@@ -25,10 +25,10 @@ const metadata: Metadata = {
   openGraph: {
     description: config.appDescription,
     siteName: config.appName,
-    title: config.appTitle ?? config.appName,
+    title: config.appName,
     url: appUrl,
   },
-  title: config.appTitle ?? config.appName,
+  title: config.appName,
 };
 
 const viewport = {

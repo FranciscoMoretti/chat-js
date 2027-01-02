@@ -76,7 +76,8 @@ run_case() (
 
   test -f "$app_dir/package.json"
   test -f "$app_dir/app.config.ts"
-  test -f "$app_dir/agent.config.ts"
+  test -f "$app_dir/agent/options.ts"
+  test -f "$app_dir/lib/model-policy.ts"
   if [ "$electron_flag" = "true" ]; then
     test -f "$app_dir/electron/package.json"
     test -f "$app_dir/electron/forge.config.ts"
@@ -92,6 +93,13 @@ run_case() (
     yarn) yarn install ;;
     *) echo "Unsupported package manager: $package_manager" >&2; exit 1 ;;
   esac
+  node "$cli_root/dist/index.js" config | node --input-type=module -e '
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const { installation } = JSON.parse(readFileSync(0, "utf8"));
+assert.equal(installation.app.kind, "chat");
+assert.equal(installation.infrastructure.target, "vercel");
+'
   node --input-type=module -e '
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";

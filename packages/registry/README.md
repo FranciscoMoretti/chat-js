@@ -50,9 +50,7 @@ Fresh scaffolds exclude the demo's historical migrations. After installing depen
 
 ## Tool configuration
 
-Tools can declare `config: { key }` and export `configSchema` from their own `configuration-schema.ts`. Sync generates `chatjs/generated/installed-config.ts` from installed descriptors, rejecting duplicate or reserved keys. The core composes those schemas under `ai.tools`, deriving both input and output types. The editable interface remains `agent.config.ts`. Unknown tool keys are rejected at the type and runtime boundaries.
-
-Gateways supply `roles.smart`, `roles.balanced`, `roles.fast`, and optional `roles.image`/`roles.video`. Tool schemas own their defaults and choose from these roles through the pure `lib/config-models.ts` core contract. They must not import runtime configuration or credentials. Document assistant actions similarly belong to document bundles and enter core through a generated registration. Follow-up suggestions and attachment limits remain core because core runtime code consumes them independently of installable tools.
+Choose a feature’s model in its installed source using [gateway roles](../../apps/docs/reference/registry/gateway.mdx#model-roles). Keep the app’s model policy independent of the feature so removal leaves a valid app. Chat validates saved messages using `lib/eve/attachment-type.ts`. Attachment Uploads owns the picker, compression and upload route.
 
 ## Plugins and composition
 
@@ -60,7 +58,7 @@ Gateways supply `roles.smart`, `roles.balanced`, `roles.fast`, and optional `rol
 
 Plugins own their installed files under `chatjs/plugins/<id>/` and the Next and EVE files mapped from `src/adapters/` or `apps/<app>/adapters/`.
 
-Generated tool and plugin registrations live under `chatjs/generated/`. App-owned tool and renderer composition lives in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. `composer-controls.ts`, app layout JSX, `app.config.ts`, and `agent.config.ts` remain app-owned. Adding a plugin with existing contribution kinds requires no CLI whitelist change. New contribution kinds require an explicit host contract and generator support.
+Generated tool and plugin registrations live under `chatjs/generated/`. App-owned tool and renderer composition lives in `integrations/tools/execution.ts` and `integrations/tools/ui.ts`. `composer-controls.ts`, app layout JSX, `app.config.ts`, and `lib/model-policy.ts` and `agent/options.ts` remain app-owned. Adding a plugin with existing contribution kinds requires no CLI whitelist change. New contribution kinds require an explicit host contract and generator support.
 
 Export React components by slot name in `<surface>.slots.tsx`. Sync matches them to `integrations/<surface>/slots.tsx` and keeps shell contributions in a separate list. See [client slots](../../apps/docs/reference/slots/client.mdx) for Markdown and dynamic results. App-owned layouts place slot components beside ordinary JSX. Composer attachment and extension slots surround app-owned tool controls. Plugin components and wrappers remain editable source, with normal dynamic imports and Suspense for deferred UI. Installation and synchronization do not patch these files. Global layout plugins use their own list so authentication routes do not import chat plugins.
 

@@ -8,11 +8,6 @@ export const agentModelId = z
   .min(1)
   .max(200)
   .regex(/^[^\s\p{Cc}]+$/u, modelIdIssue);
-const modelIds = z
-  .array(z.string().trim().max(200))
-  .transform((models) => [...new Set(models.filter(Boolean))])
-  .pipe(z.array(agentModelId).max(30))
-  .optional();
 
 export const agentReasoningLevels = [
   "provider-default",
@@ -37,7 +32,6 @@ export const eveDefaultToolIds = [
 /** Serializable choices; native executable definitions remain project source. */
 export const agentConfigurationSchema = z.strictObject({
   model: agentModelId.optional(),
-  modelIds,
   reasoning: z.enum(agentReasoningLevels).default("provider-default"),
   defaultTools: z.boolean().default(true),
   disabledDefaultTools: z

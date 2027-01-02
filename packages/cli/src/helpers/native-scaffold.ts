@@ -42,6 +42,24 @@ const shellFiles = [
   "postcss.config.mjs",
   "app/layout.tsx",
 ];
+// Connected Board consumes the remote channel. Chat keeps one source tree
+// for both deployments so its web and worker bindings stay in sync.
+const localWorkerFiles = new Set([
+  "agent",
+  "chatjs/shared/board/thread-channel.ts",
+  "chatjs/shared/board/direct-reply.ts",
+  "lib/eve/lifecycle",
+  "lib/eve/project-agent.ts",
+  "lib/eve/session-policy.ts",
+  "scripts/worker-cli.mts",
+  "scripts/run-board.mts",
+  "chatjs/core/hosting/worker.mts",
+  "scripts/build-eve.ts",
+  "scripts/check-workflow-backend.ts",
+  "scripts/eve-setup.ts",
+  "scripts/eve-setup-config.ts",
+  "scripts/setup-workflows.ts",
+]);
 const nativeOwned = new Set([
   "components.json",
   "package.json",
@@ -56,7 +74,8 @@ export const scaffoldNativeProject = async (
   packageManager: PackageManager,
   args: readonly string[],
   recipe?: AgentRecipe,
-  app: WebApplicationId = "chat"
+  app: WebApplicationId = "chat",
+  channelOnly = false
 ): Promise<void> => {
   // Keep the core payload outside the framework root so native file discovery
   // never sees a preconfigured Base application or its primitives.
@@ -122,6 +141,7 @@ export const scaffoldNativeProject = async (
       filter: (file) => {
         const relative = path.relative(core, file).split(path.sep).join("/");
         return (
+          !(channelOnly && localWorkerFiles.has(relative)) &&
           !nativeOwned.has(relative) &&
           !/^components\/ui\/[^/]+\.tsx$/u.test(relative)
         );

@@ -24,8 +24,8 @@ test("Chat and standalone starters target the registry EVE version, Board meets 
     standalone.dependencies.eve,
   ];
   expect(new Set(versions).size).toBe(1);
-  expect(boardPackage.dependencies.eve).toBe("1.32.0");
-  expect(boardPackage.dependencies["@eve/board"]).toBe("0.7.0");
+  expect(boardPackage.dependencies.eve).toBe("1.33.0");
+  expect(boardPackage.dependencies["@eve/board"]).toBe("0.8.0");
 });
 
 test.each(applicationIds)(
@@ -216,6 +216,6 @@ test("Multi-Agent contributes routing to the starter’s single EVE Board mount"
     "chatjs/plugins/multi-agent/board/agent-runtime.ts"
   );
   expect(plugin?.meta.chatjs.files).not.toContain("agent/extensions/board.ts");
-  expect(plugin?.dependencies).not.toContain("@eve/board@0.7.0");
+  expect(plugin?.dependencies).not.toContain("@eve/board@0.8.0");
   expect(pluginItemFor(applications.chat, "multi-agent")).toBeUndefined();
 });

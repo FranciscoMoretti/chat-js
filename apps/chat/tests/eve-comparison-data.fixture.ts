@@ -1,13 +1,14 @@
+import { agentOptions } from "../agent/options";
 import { gatewayModelDefaults } from "@/chatjs/providers/gateway-defaults";
 import type { EveResponseGroupResult } from "@/chatjs/plugins/parallel-responses/response-group-contracts";
 
 const ownerId = "comparison-fixture-owner";
 
-const firstModel = gatewayModelDefaults.workflows.chat;
+const firstModel = agentOptions.model;
 
 const secondModel =
   gatewayModelDefaults.curatedDefaults.find((model) => model !== firstModel) ??
-  gatewayModelDefaults.workflows.title;
+  gatewayModelDefaults.defaultModel;
 
 const groupId = "00000000-0000-4000-8000-000000000090";
 

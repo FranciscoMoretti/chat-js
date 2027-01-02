@@ -1,8 +1,7 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { directTextModel } from "@/integrations/providers/model-options";
-import type { AppModelId } from "@/lib/ai/app-model-id";
 
-import { agentConfig } from "@/lib/agent-config";
+import { modelPolicy } from "@/lib/model-policy";
 import type { ModelData } from "@/lib/ai/model-data";
 import { loadChatModels } from "@/lib/ai/chat-catalog";
 import {
@@ -38,7 +37,7 @@ const loadDefaultEveWebModelId = async (
 const loadEveModelDefinition = async (requestedId?: string) =>
   await loadModel(
     requestedId ?? defaultEveWebModelId,
-    agentConfig.disabledModels,
+    modelPolicy.disabledModels,
     loadChatModels
   );
 const resolveEveModel = async (requestedId?: string) =>
@@ -46,7 +45,7 @@ const resolveEveModel = async (requestedId?: string) =>
 
 /** Direct text generation keeps provider IDs and separates inline xAI reasoning from text. */
 const resolveAuxiliaryModel = async (
-  modelId: AppModelId
+  modelId: string
 ): Promise<LanguageModelV4> => {
   const model = await loadEveModelDefinition(modelId);
   return directTextModel(model, createGatewayLanguageModel(model.apiModelId));

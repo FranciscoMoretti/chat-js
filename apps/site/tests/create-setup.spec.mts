@@ -731,7 +731,7 @@ test("External providers retain their addresses through sharing, export and remo
     title: "Studio Gateway",
     description,
     definition: {
-      contractVersion: 1,
+      contractVersion: 2,
       id: "openai",
       kind: "gateway",
       capabilities: { image: false, video: false },
@@ -741,13 +741,8 @@ test("External providers retain their addresses through sharing, export and remo
         curatedDefaults: [model],
         disabledModels: [],
         providerOrder: [],
-        roles: { fast: model, balanced: model, smart: model },
-        workflows: {
-          chat: model,
-          title: model,
-          pdf: model,
-          chatImageCompatible: model,
-        },
+        roles: { light: model },
+        defaultModel: model,
       },
     },
   };
@@ -800,7 +795,6 @@ test("External providers retain their addresses through sharing, export and remo
   const original = "openai/gpt-5-mini";
   const agent = {
     model: original,
-    modelIds: [original],
     compaction: { model: original },
     defaultTools: true,
     approval: "never" as const,
@@ -811,6 +805,7 @@ test("External providers retain their addresses through sharing, export and remo
     plugins: [],
     gateway: "vercel",
     sandbox: "default",
+    app: { kind: "chat", modelIds: [original] },
     agent,
   });
   await page.goto(`/create?tab=agent&app=${preset}`);
@@ -870,7 +865,7 @@ test("External providers retain their addresses through sharing, export and remo
     await page.getByTestId("create-command").textContent()
   );
   expect(recipe.gateway).toBe(gateway);
-  expect(recipe.agent?.modelIds).toBeUndefined();
+  expect(recipe.app).not.toHaveProperty("modelIds");
   expect(recipe.agent?.compaction).toBeUndefined();
   expect(recipe.sandbox).toBe(sandbox);
   await page.keyboard.press("Escape");
@@ -887,7 +882,12 @@ test("External providers retain their addresses through sharing, export and remo
     .poll(() =>
       decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
     )
-    .toMatchObject({ gateway: "vercel", sandbox: "default", agent });
+    .toMatchObject({
+      gateway: "vercel",
+      sandbox: "default",
+      agent,
+      app: { kind: "chat", modelIds: [original] },
+    });
   await page.goto(boardUrl.href);
   await expect(external).toBeChecked();
   await page.getByRole("button", { name: "Get Code", exact: true }).click();

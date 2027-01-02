@@ -73,7 +73,9 @@ If you omit the directory, the CLI asks for a project name. **Create with curren
 | **Agent** | Choose a preset, model, reasoning effort, tools, connections, channels, skills, extensions, memory and observability. Web apps also offer a gateway selector. |
 | **Setup** | Choose hosting, authentication, workflow storage, database, file storage, backend and sandbox where supported. |
 
-In both the builder and the CLI, changing gateways clears the agent’s model override. Choose a model from the new gateway or leave the ID blank to use its default. The standalone agent uses EVE’s native gateway. Managed Board includes storage. Choosing PostgreSQL for Board makes the file storage provider selectable.
+Create and the interactive CLI remember the worker model, compaction model and conversation allowlist separately for each gateway. A new gateway starts with its own defaults. Switching back restores its earlier choices. The standalone agent uses EVE’s native gateway. Managed Board includes storage. Choosing PostgreSQL for Board makes the file storage provider selectable.
+
+For a Chat installation, set `app.modelIds` in `--installation` to [restrict conversation models](/customization/models#visibility-and-preferences). Set `agent.model` separately to choose the worker default. After installation, edit the allowlist in `lib/model-policy.ts`.
 
 Chat includes the [Model Picker](/plugins/model-picker) by default. See [Board's default plugins](/core/board#add-plugins) for the workspace selection. Flags prefill your choices.
 
@@ -95,7 +97,7 @@ Share links retain the selected tab, added sources, and selections. **Get Code**
 
 ## What gets generated
 
-A fresh Chat scaffold contains the Next.js app, its native EVE agent under `agent/`, installed source under `chatjs/`, and app-owned composition in `integrations/`. The CLI writes `agent.config.ts` and `app.config.ts` for your selections and prints the environment variables they require. See [Project structure](/project-structure) for the file map.
+A fresh Chat scaffold contains the Next.js app, its native EVE agent under `agent/`, installed source under `chatjs/`, and app-owned composition in `integrations/`. The CLI writes `agent/options.ts`, `lib/model-policy.ts` and `app.config.ts` for your selections and prints the environment variables they require. See [Project structure](/project-structure) for the file map.
 
 ## Examples
 
@@ -113,7 +115,7 @@ Follow the [Board setup steps](/core/board#create-a-workspace) to select a backe
 bunx chat-js@beta create my-agent --app none --channel slack --yes
 ```
 
-The generated project contains `agent.config.ts` and editable EVE source under `agent/`. It omits `app.config.ts`. Configure the channel credentials before receiving Slack messages. The agent-only install skips shadcn setup.
+The generated project configures EVE directly in `agent/agent.ts`. It omits `app.config.ts`. Configure the channel credentials before receiving Slack messages. The agent-only install skips shadcn setup.
 
 **Connect Chat to a running agent**
 
@@ -127,11 +129,13 @@ Use this with a trusted worker running the same Chat integration. Next.js skips 
 
 **Connect Board to a running agent**
 
-Use `--app board --connect-agent` with a standalone EVE or Chat worker that has [Board threads](/plugins/board-threads) installed. Board sends direct mentions over the authenticated channel. Configure the model and workflows on the worker. Board runs its own database migrations and checks the channel with `bun run eve:check`.
+Use `--app board --connect-agent` with a standalone EVE or Chat worker that has [Board threads](/plugins/board-threads) installed. This creates a web client without a local `agent/` directory. Configure the model, workflows and direct channels in the worker project. Use `--from-agent` separately when you want to create a project that owns the agent source. Board runs its own database migrations and checks the channel with `bun run eve:check`.
 
 **Reuse an agent in another application**
 
-With a local CLI build that supports `--from-agent`, start from a standalone ChatJS project or a trusted EVE project with a `package.json` and a self-contained `agent/agent.ts`. Use a literal model ID. A native entry can call `defineAgent` with an inline object or follow the [standalone Board threads binding](/plugins/board-threads#standalone-eve) with `agentOptions` in `agent.config.ts`. For the latter, use the matching registry build. The CLI checks the installed files before leaving that connection behind.
+With Bun, start from a Chat or Board project that owns its worker. Keep `chatjs/agent-recipe.json` alongside the source. Its fingerprints distinguish application bindings from reusable behavior in `agent/options.ts` and self-contained modules under `agent/`. If you inherit the gateway model, the CLI resolves its ID from the installed defaults without running provider code. For connected Board, use the worker project as your source.
+
+You can also start from standalone ChatJS or a trusted EVE project with a `package.json` and a self-contained `agent/agent.ts`. Use a literal model ID. A native entry can call `defineAgent` with an inline object or follow the [standalone Board threads binding](/plugins/board-threads#standalone-eve) with `agentOptions` in `agent/options.ts`. For the latter, use the matching registry build. The CLI checks the installed files before leaving that connection behind.
 
 Board preserves explicit `limits.sessionUsage` settings. For unattended turns, use `{ limit, onExceed: "fail" }` to stop at your limit without requesting approval. Board leaves usage uncapped when you omit this setting. Keep local helpers under `agent/` and declare package imports in `dependencies`.
 
@@ -143,7 +147,7 @@ bun run chat-js create research-worker --from-agent ./research-board --app none 
 
 Each command creates a separate project. Your tools, skills, instructions, connections and supported agent defaults travel with the source. Each destination supplies its own application integration, HTTP authentication and hosting configuration. Select any additional channels for that destination. Review the files under `agent/` for embedded credentials before copying them. Configure environment variables in each project. Sessions, stored data and running processes stay in the original deployment.
 
-You can reuse a project created this way as the next source. The CLI stops on conflicts such as modified application bindings, custom HTTP authentication, dynamic model selection or incompatible dependencies. Board runs unattended, so the CLI accepts only approval callbacks it can verify will never prompt a user. For recipe replay, pass the same unchanged source with `--from-agent`. The recipe records a fingerprint of your source and does not contain its implementation.
+You can reuse a project created this way as the next source. The CLI stops on conflicts such as modified application bindings, custom HTTP authentication, dynamic model selection or incompatible dependencies. Board runs unattended, so the CLI accepts only approval callbacks it can verify will never prompt a user. For replay of an import, pass the same unchanged source with `--from-agent`. The recipe records a fingerprint of your source and does not contain its implementation.
 
 **Interactive setup (recommended)**
 
@@ -205,7 +209,7 @@ npm run dev
 
 `create --from-git` preserves the cloned repository's configuration, dependencies, and installed source. Combining this option with feature-selection flags causes the command to exit before cloning. Follow the cloned repository's setup instructions. Use `chat-js add` for subsequent tool installations. Fresh scaffolds assemble the selected features. Direct shadcn installations require `chat-js sync` afterward.
 
-Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **App → Features → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set model defaults in `agent.config.ts` and attachment limits in `app.config.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
+Installations determine which tools, document bundles and optional implementations exist. Chat selects [Model Picker](/plugins/model-picker) by default. Choose **No picker** under **App → Features → Model selection** to send with the effective default model. To include [Parallel Responses](/plugins/parallel-responses), pass `--plugin parallel-responses`. Set the agent model in `agent/options.ts`, picker overrides in `lib/model-policy.ts` and [attachment limits](/plugins/attachments#options) in `lib/eve/attachment-type.ts`. The maintained demo includes uploads and MCP. Agent observability uses EVE instrumentation selected in the builder’s Agent tab.
 
 ```bash
 npx chat-js@beta create my-chat-app --yes --attachments --storage-provider vercel-blob --sandbox-provider vercel --mcp

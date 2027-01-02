@@ -24,6 +24,7 @@ import { useEveAttachments } from "@/components/eve/use-eve-attachments";
 import { SettingsNav } from "@/components/settings/settings-nav";
 import { composerControls } from "@/composer-controls";
 import type { UiToolName } from "@/lib/ai/types";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import type { DraftAttachment } from "@/lib/eve/draft";
 import type { AttachmentUploadInput } from "@/chatjs/core/installation/contracts";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
@@ -103,19 +104,16 @@ vi.mock("@/components/chat/model-catalog", () => ({
     }),
   }),
 }));
-vi.mock("@/lib/config", () => ({
-  config: {
-    attachments: {
-      acceptedTypes: {
-        "application/pdf": [".pdf"],
-        "image/jpeg": [".jpg"],
-        "image/png": [".png"],
-      },
-      maxBytes: 1_048_576,
-      maxDimension: 2048,
+vi.mock(import("@/lib/eve/attachment-type"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    attachmentPolicy: {
+      ...actual.attachmentPolicy,
+      allowWorkspaceFiles: false,
     },
-  },
-}));
+  };
+});
 
 vi.mock("@/integrations/tools/catalog", async () => ({
   ...(await vi.importActual("@/integrations/tools/catalog")),
@@ -381,7 +379,7 @@ test("one ordered menu selects and clears tools, attaches files, and toggles con
         .click();
     });
     expect(state.attach).toHaveBeenCalledWith(
-      "application/pdf,image/jpeg,image/png"
+      attachmentPolicy.inlineTypes.join(",")
     );
     await act(async () => {
       await page.getByRole("button", { name: "Composer options" }).click();
@@ -461,7 +459,7 @@ test.each([
       );
     } else {
       expect(state.attach).toHaveBeenLastCalledWith(
-        "application/pdf,image/jpeg,image/png"
+        attachmentPolicy.inlineTypes.join(",")
       );
     }
   } finally {

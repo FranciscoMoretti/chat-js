@@ -1,5 +1,4 @@
 import { resolveAuxiliaryModel } from "../eve/model-selection";
-import { agentConfig } from "../agent-config";
 import {
   isEveRootTitlePending,
   replaceEveRootFallbackTitle,
@@ -27,8 +26,7 @@ export const runChatAfterCreate = async (
     await chat.afterCreate({
       ...context,
       title: {
-        resolveModel: async () =>
-          await resolveAuxiliaryModel(agentConfig.workflows.title),
+        resolveModel: resolveAuxiliaryModel,
         isPending: async () =>
           await isEveRootTitlePending(ownerId, branchId, fallback),
         suggest: async (value) => {

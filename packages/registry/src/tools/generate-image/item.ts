@@ -13,9 +13,6 @@ export default defineToolItem({
   ],
   agentCategory: "tool",
   requiresChatJS: true,
-  config: {
-    key: "image",
-  },
   requiresGateway: ["image"],
   requiresStorage: true,
   slot: "generateImage",

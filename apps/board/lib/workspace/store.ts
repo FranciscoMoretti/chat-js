@@ -7,10 +7,10 @@ import type { BlobStore } from "@vercel/board/backend-postgres";
 import { randomUUID } from "node:crypto";
 import { attachDatabasePool } from "@vercel/functions";
 import { Client, Pool } from "pg";
-import { application } from "../../app.config";
 import { boardStorage } from "../board-storage";
 import { boardService } from "../board/service";
 import {
+  boardBackend,
   boardPrincipalId,
   isLocalBoard,
   previewBoardOptions,
@@ -26,7 +26,7 @@ export const privateCredential = randomUUID();
 export const inProcess = (id: string) =>
   id === legacyId
     ? usesBoardServiceAuth()
-    : isLocalBoard() || application.boardBackend === "postgres";
+    : isLocalBoard() || boardBackend === "postgres";
 
 export const prefixFor = (id: string) => `${workspacePrefix(id, channel())}/`;
 

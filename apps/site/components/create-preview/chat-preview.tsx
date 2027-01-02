@@ -20,7 +20,7 @@ import type { UiToolName } from "../../../chat/lib/ai/types";
 import type { DraftAttachment } from "../../../chat/lib/eve/draft";
 import { attachmentDigest, draftAttachment } from "../../../chat/lib/eve/draft";
 import { processFilesForUpload } from "../../../chat/chatjs/plugins/attachment-uploads/upload-prep";
-import { starterChatDefaults } from "../../../../packages/web/starter-config";
+import { attachmentPolicy } from "../../../chat/lib/eve/attachment-type";
 import { GuestPreview } from "./guest-preview";
 import {
   modelCounts,
@@ -67,8 +67,6 @@ const previewDirections = {
   radix: RadixPreviewDirection,
   "ui-sdk": SdkDirection,
 };
-
-const uploadPolicy = starterChatDefaults({}).attachments;
 
 const readPreset = (code: string) =>
   decodePreset(code) ?? DEFAULT_PRESET_CONFIG;
@@ -576,7 +574,7 @@ const ChatPreview = () => {
                             const { files, error: uploadError } =
                               await processFilesForUpload(
                                 input,
-                                uploadPolicy,
+                                attachmentPolicy,
                                 attachments.length
                               );
                             const digests = await Promise.all(

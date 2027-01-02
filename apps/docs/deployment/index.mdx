@@ -3,7 +3,7 @@ title: Deployment
 description: "Choose a hosting profile for ChatJS and configure application data, workflow execution, durable file storage, and the agent sandbox for that environment."
 ---
 
-Every project runs an EVE worker and needs somewhere to persist workflow state. Start with the generated `HOSTING.md`. It lists the services required by your starter, hosting target and installed capabilities.
+The project running EVE owns workflow storage. A web app connected to that worker only needs its own application services. Start with the generated `HOSTING.md`. It lists the services required by your starter, hosting target and installed capabilities.
 
 ## Choose your deployment
 
@@ -33,6 +33,8 @@ The worker owns workflow migrations and erasure. On supported PostgreSQL workers
 ### Share the worker across channels
 
 To serve both web apps from one worker, install [Board threads](/plugins/board-threads) on the Chat worker and choose **Connect an existing agent** in Board. Board delivers direct mentions and publishes text replies. Keep Board’s own worker if you need its repository tools, background work or named agents.
+
+Connected Board is a web client. Install direct messaging channels and tools in the worker project. Configure GitHub or Slack sync in Board. Run `bun run setup` on Board for its application database and `bun run eve:check` to check the authenticated connection.
 
 ### Grant access to an independent agent
 

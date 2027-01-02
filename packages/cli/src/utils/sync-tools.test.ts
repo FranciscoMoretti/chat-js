@@ -805,12 +805,7 @@ test("sync discovers single-tool files and removes local bindings without rewrit
   });
   await writeFile(path.join(dir, "chatjs.json"), metadata);
   await writeFile(path.join(dir, "tool.ts"), "export const paintTool = {};");
-  const entries = [
-    "renderer.tsx",
-    "availability.ts",
-    "configuration-schema.ts",
-    "composer.json",
-  ];
+  const entries = ["renderer.tsx", "availability.ts", "composer.json"];
   await Promise.all(
     entries.map(async (file) => {
       await writeFile(
@@ -827,7 +822,7 @@ test("sync discovers single-tool files and removes local bindings without rewrit
   );
   const generated = async () => {
     const files = await Promise.all(
-      ["ui", "tool-availability", "installed-config", "composer-tools"].map(
+      ["ui", "tool-availability", "composer-tools"].map(
         async (name) =>
           await readFile(
             path.join(root, "chatjs/generated", `${name}.ts`),
@@ -841,7 +836,6 @@ test("sync discovers single-tool files and removes local bindings without rewrit
   const wired = await generated();
   expect(wired).toContain("PaintRenderer");
   expect(wired).toContain("paintAvailability");
-  expect(wired).toContain("paint/configuration-schema");
   expect(wired).toContain("ImagePlus");
   await Promise.all(
     entries.map(async (file) => {
@@ -850,7 +844,7 @@ test("sync discovers single-tool files and removes local bindings without rewrit
   );
   await syncTools(root);
   expect(await generated()).not.toMatch(
-    /PaintRenderer|paintAvailability|paint\/configuration-schema|ImagePlus/u
+    /PaintRenderer|paintAvailability|ImagePlus/u
   );
   expect(await readFile(path.join(dir, "chatjs.json"), "utf-8")).toBe(metadata);
 });

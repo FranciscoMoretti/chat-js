@@ -1,5 +1,5 @@
+import { boardBackend } from "./local-board.ts";
 import { z } from "zod";
-import { application } from "../app.config.ts";
 import type { Board, ChannelsPage, MessageView } from "@vercel/board";
 import { byAgent } from "./board/identity.ts";
 import { ownRepo } from "./board/channels.ts";
@@ -241,7 +241,7 @@ const sourceLink = (
 
 /** The command that opens the board in a browser, as whoever runs it: on `team`, when it's known, and by its name when it has one. */
 const inspectCommand = (team: string | undefined, board: string | null) => {
-  if (application.boardBackend === "postgres") {
+  if (boardBackend === "postgres") {
     return "Open /board in the Factory app.";
   }
   return `npx @vercel/board inspect${team !== undefined && team !== "" ? ` --scope ${team}` : ""}${board !== null && board !== "" ? ` --name ${board}` : ""}`;

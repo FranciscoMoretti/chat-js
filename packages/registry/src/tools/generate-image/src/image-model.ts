@@ -1,5 +1,5 @@
 import type { ToolModelProvider } from "@/chatjs/shared/media/tool-context";
-import { agentConfig } from "@/lib/agent-config";
+import { modelRoles } from "@/lib/ai/gateways/models";
 
 type ImageModelSelection =
   | {
@@ -41,10 +41,10 @@ const resolveImageModel = async (
   if (selected.multimodal) {
     return selected;
   }
-  const defaultId = agentConfig.tools.image.default;
+  const defaultId = modelRoles.image;
   if (typeof defaultId !== "string") {
     throw new TypeError(
-      "Set ai.tools.image.default to an image model supported by your gateway."
+      "Set the image fallback in image-model.ts to an image model supported by your gateway."
     );
   }
   const fallback = await findMultimodalModel(provider, defaultId);

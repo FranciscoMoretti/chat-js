@@ -46,16 +46,6 @@ const generateDemo = async (
     }
     files.set(file, source);
   }
-  const defaults = files.get("chatjs/providers/gateway-defaults.ts");
-  if (defaults !== undefined) {
-    files.set(
-      "chatjs/providers/gateway-defaults.ts",
-      defaults.replace(
-        'chat: "openai/gpt-5-mini"',
-        'chat: "google/gemini-2.5-flash-lite"'
-      )
-    );
-  }
   return {
     files,
     ownedPaths: [...installation.ownedPaths, ...host.keys()],

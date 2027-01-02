@@ -79,6 +79,18 @@ export const deliveryThread = ({
   return thread;
 };
 
+export const checkBoardCallback = async (signal: AbortSignal) => {
+  const { origin, secret } = link();
+  const response = await fetch(new URL("/api/board-agent", origin), {
+    method: "HEAD",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+    headers: { authorization: `Bearer ${secret}` },
+  });
+  return response.status === 204;
+};
+
 // Only Board can turn a receipt into a destination. A fast worker can observe
 // the delivery before Board commits its receipt. Retry only that explicit race.
 export const boardRequest = async (

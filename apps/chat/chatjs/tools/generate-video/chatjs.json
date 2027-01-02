@@ -2,7 +2,6 @@
   "agentCategory": "tool",
   "requiresChatJS": true,
   "channelSupport": { "web": "supported", "slack": "unverified" },
-  "config": { "key": "video" },
   "envRequirements": [],
   "id": "generate-video",
   "kind": "tool",

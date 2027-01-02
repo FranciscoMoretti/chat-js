@@ -1,4 +1,4 @@
-import { agentConfig } from "../agent-config";
+import { modelPolicy } from "../model-policy";
 import type { SessionModel } from "@/chatjs/core/session/contracts";
 import { getModelProviderOptions } from "@/integrations/providers/model-options";
 import { wrapLanguageModel } from "ai";
@@ -101,7 +101,7 @@ export const resolveConfiguredModel = async (
   selection: ModelSelection,
   contextWindow?: { override?: string; fallback: number }
 ): Promise<SessionModel> => {
-  const resolved = await resolveEveModel(selection, agentConfig.disabledModels);
+  const resolved = await resolveEveModel(selection, modelPolicy.disabledModels);
   const override = (
     contextWindow?.override ?? process.env.AGENT_MODEL_CONTEXT_WINDOW_TOKENS
   )?.trim();

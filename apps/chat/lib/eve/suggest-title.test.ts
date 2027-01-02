@@ -10,9 +10,9 @@ it("needs only the message and the bound title operations, and accepts a lost re
     suggest: vi.fn().mockResolvedValue(false),
   };
   const input = { message: "What is rain?", title };
-  await suggestTitle(input);
+  await suggestTitle(input, "fixture/fast");
   expect(title.resolveModel).not.toHaveBeenCalled();
-  await suggestTitle(input);
+  await suggestTitle(input, "fixture/fast");
   expect(title.suggest).toHaveBeenCalledExactlyOnceWith("How Rain Forms");
   expect(model.doGenerateCalls).toHaveLength(1);
 });

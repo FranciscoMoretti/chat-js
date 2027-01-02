@@ -6,6 +6,7 @@ import {
   supportsDesktop,
 } from "./applications";
 import type { ApplicationId } from "./applications";
+import { applicationModelIds } from "./define-application";
 import { agentConfigurationSchema } from "./agent-configuration";
 import { eveItemIdSchema } from "./eve-catalog";
 import { capabilityPolicy } from "./agent-capabilities";
@@ -29,17 +30,13 @@ export const agentConnection = (
   app: App | undefined,
   existing: boolean
 ): App => {
-  if (app?.kind === "board") {
-    return existing
-      ? { ...app, connectAgent: true }
-      : { kind: app.kind, backend: app.backend };
-  }
   if (app?.kind === "none") {
     throw new Error(
       "Connecting an existing worker requires a web application."
     );
   }
-  return existing ? { kind: "chat", connectAgent: true } : { kind: "chat" };
+  const { connectAgent: _connection, ...settings } = app ?? { kind: "chat" };
+  return existing ? { ...settings, connectAgent: true } : settings;
 };
 
 export const applicationForTarget = (
@@ -77,7 +74,9 @@ export const inactiveSettingsSchema = z.strictObject({
       z.strictObject({
         gateway: registryAddressSchema,
         model: agentConfigurationSchema.shape.model,
-        modelIds: agentConfigurationSchema.shape.modelIds,
+        modelIds: z
+          .partialRecord(z.enum(applicationIds), applicationModelIds)
+          .optional(),
         compactionModel: agentConfigurationSchema.shape.model,
       })
     )
@@ -98,7 +97,6 @@ export const inactiveSettingsSchema = z.strictObject({
     )
     .optional(),
   disabled: agentConfigurationSchema.shape.disabledDefaultTools,
-  modelIds: agentConfigurationSchema.shape.modelIds,
 });
 export type InactiveSettings = z.infer<typeof inactiveSettingsSchema>;
 
@@ -149,20 +147,15 @@ const agentSettings = (
   const disabledDefaultTools = disabled.filter((id) =>
     policy.selectable.includes(id)
   );
-  const modelIds = current.agent?.modelIds ?? inactive.modelIds;
-
-  const picker = applications[to].modelPicker;
   return {
     eve,
     agent: current.agent && {
       ...current.agent,
-      modelIds: picker ? modelIds : undefined,
       disabledDefaultTools: disabledDefaultTools.length
         ? disabledDefaultTools
         : undefined,
     },
     inactive: {
-      modelIds: picker ? undefined : modelIds,
       disabled: disabled.filter((id) => !policy.selectable.includes(id)),
       eve: hidden.length ? hidden : undefined,
     },
@@ -458,19 +451,35 @@ export const selectWorkflows = (
     inactive
   );
 
-const gatewaySettings = (
-  { agent }: InstallationSelection,
-  inactive: InactiveSettings
+// Switch the active and saved applications together. A later app switch must
+// never restore a conversation allowlist belonging to a different gateway.
+const switchModelLists = (
+  current: InstallationSelection,
+  inactive: InactiveSettings,
+  next: Partial<Record<ApplicationId, readonly string[]>> = {}
 ) => {
-  const model = agent?.model;
-  const modelIds = agent?.modelIds ?? inactive.modelIds;
-  const compactionModel = agent?.compaction?.model;
-  const paused = (modelIds?.length ?? 0) > 0 || compactionModel !== undefined;
-  const settings =
-    paused || model !== undefined
-      ? { model, modelIds, compactionModel }
-      : undefined;
-  return { paused, settings };
+  const previous: Partial<Record<ApplicationId, readonly string[]>> = {};
+  const swap = (app: App | undefined) => {
+    if (!app || app.kind === "none" || !applications[app.kind].modelPicker) {
+      return app;
+    }
+    const { modelIds, ...rest } = app;
+    if (modelIds && modelIds.length > 0) {
+      previous[app.kind] = modelIds;
+    }
+    const restored = next[app.kind];
+    return restored ? { ...rest, modelIds: restored } : rest;
+  };
+  const apps = structuredClone(inactive.apps);
+  for (const saved of Object.values(apps ?? {})) {
+    saved.app = swap(saved.app);
+  }
+  const app = swap(current.app ?? (next.chat ? { kind: "chat" } : undefined));
+  return {
+    app,
+    apps,
+    previous: Object.keys(previous).length ? previous : undefined,
+  };
 };
 
 // Model IDs are local to a gateway, including custom OpenAI-compatible endpoints.
@@ -485,26 +494,34 @@ export const selectGateway = (
     return { selection: { ...current, gateway }, inactive, paused: false };
   }
   const { agent } = current;
-  const prior = gatewaySettings(current, inactive);
   const parked = inactive.gatewayModels ?? [];
   const { model, modelIds, compactionModel } =
     parked.find((item) => item.gateway === gateway) ?? {};
   const remaining = parked.filter(
     (item) => item.gateway !== gateway && item.gateway !== previous
   );
-  if (previous !== undefined && prior.settings) {
-    remaining.push({ gateway: previous, ...prior.settings });
+  const lists = switchModelLists(current, inactive, modelIds);
+  const oldModel = agent?.model;
+  const oldCompaction = agent?.compaction;
+  const paused =
+    lists.previous !== undefined || oldCompaction?.model !== undefined;
+  if (previous !== undefined && (paused || oldModel !== undefined)) {
+    remaining.push({
+      gateway: previous,
+      model: oldModel,
+      modelIds: lists.previous,
+      compactionModel: oldCompaction?.model,
+    });
   }
-  const picker = applications[current.app?.kind ?? "chat"].modelPicker;
-  const threshold = agent?.compaction?.threshold;
+  const threshold = oldCompaction?.threshold;
   return {
     selection: {
       ...current,
       gateway,
+      app: lists.app,
       agent: agent && {
         ...agent,
         model,
-        modelIds: picker ? modelIds : undefined,
         compaction:
           threshold === undefined && compactionModel === undefined
             ? undefined
@@ -513,9 +530,9 @@ export const selectGateway = (
     },
     inactive: {
       ...inactive,
+      apps: lists.apps,
       gatewayModels: remaining.length ? remaining : undefined,
-      modelIds: picker ? undefined : modelIds,
     },
-    paused: prior.paused,
+    paused,
   };
 };

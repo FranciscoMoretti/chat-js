@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { installedToolNames } from "@/chatjs/generated/installed-tools";
-import { config } from "@/lib/config";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import { withEveConversationFile } from "@/lib/db/eve-files";
 import {
   downloadFile,
@@ -88,7 +88,7 @@ export const chatFiles = async (
   const fileId = fileRequest.key;
   const limit =
     fileRequest.kind === "attachment"
-      ? config.attachments.maxBytes
+      ? attachmentPolicy.maxBytes
       : maxToolFileBytes;
   return await withEveConversationFile(
     ownerId,

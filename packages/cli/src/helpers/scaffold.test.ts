@@ -64,14 +64,12 @@ describe("buildConfigTs", (): void => {
       product: "chat",
       appName: "My Chat",
       appPrefix: "my-chat",
-      appUrl: "http://localhost:3000",
       auth: {
         github: true,
         google: false,
         vercel: false,
       },
-      gateway: "vercel",
-    }).app;
+    });
 
     for (const field of [
       "legal",
@@ -87,25 +85,6 @@ describe("buildConfigTs", (): void => {
     expect(output).not.toContain("documents: {");
     expect(output).not.toContain("codeExecution: {");
     expect(output).not.toContain("attachments: false");
-  });
-  it("leaves uninstalled media configuration to tool contributions", (): void => {
-    const output = buildConfigTs({
-      product: "chat",
-      appName: "My Chat",
-      appPrefix: "my-chat",
-      appUrl: "http://localhost:3000",
-      auth: {
-        github: true,
-        google: false,
-        vercel: false,
-      },
-      gateway: "openai-compatible",
-    }).agent;
-
-    expect(output).toContain('gateway: "openai-compatible"');
-    expect(output).not.toContain("image: {");
-    expect(output).not.toContain('default: "gpt-image-1"');
-    expect(output).not.toMatch(/video:\s*\{[^}]*enabled:/mu);
   });
 });
 
@@ -199,7 +178,7 @@ describe("scaffoldFromTemplate", (): void => {
     const manifest = z
       .object({ dependencies: z.record(z.string(), z.string()) })
       .parse(manifestValue);
-    expect(manifest.dependencies.eve).toBe("1.32.0");
+    expect(manifest.dependencies.eve).toBe("1.33.0");
     expect(manifest.dependencies["@workflow/world-postgres"]).toBe("5.9.0");
   });
   it("omits test suites and runner dependencies while preserving application source", async (): Promise<void> => {

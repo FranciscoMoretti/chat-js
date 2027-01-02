@@ -7,7 +7,7 @@ import { validateToolOutput } from "@/chatjs/core/tools/validate-output";
 import { defineTool } from "eve/tools";
 import { experimental_generateVideo as generateVideo } from "ai";
 
-import { agentConfig } from "@/lib/agent-config";
+import { modelRoles } from "@/lib/ai/gateways/models";
 import { createModuleLogger } from "@/lib/logger";
 
 import { generateVideoInput, generateVideoResult } from "./schemas";
@@ -62,10 +62,10 @@ const resolveVideoModel = async (
       // Not in app models registry, fall through
     }
   }
-  const modelId = agentConfig.tools.video.default;
+  const modelId = modelRoles.video;
   if (typeof modelId !== "string") {
     throw new TypeError(
-      "Set ai.tools.video.default to a video model supported by your gateway."
+      "Set the video fallback in tool.ts to a video model supported by your gateway."
     );
   }
   return modelId;

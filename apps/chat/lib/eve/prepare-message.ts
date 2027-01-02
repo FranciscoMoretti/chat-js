@@ -1,7 +1,10 @@
-import { supportsAttachment, isWorkspaceFile } from "./attachment-type";
+import {
+  attachmentPolicy,
+  supportsAttachment,
+  isWorkspaceFile,
+} from "./attachment-type";
 import type { ReadonlyEveMessageInput } from "./readonly-message-types";
 import type { UserContent } from "ai";
-import { config } from "@/lib/config";
 import { downloadFile } from "@/lib/file-storage";
 import { createFileUrl, keyFromFileUrl } from "@/lib/file-url";
 import { getBaseUrl } from "@/lib/url";
@@ -29,7 +32,7 @@ export const prepareEveMessage = async (
       if (
         !supportsAttachment(part.mediaType, model.input) ||
         (isWorkspaceFile(part.mediaType) &&
-          config.attachments.allowWorkspaceFiles !== true)
+          !attachmentPolicy.allowWorkspaceFiles)
       ) {
         throw new Error(
           "The selected model does not support this attachment type."
@@ -42,7 +45,7 @@ export const prepareEveMessage = async (
       // oxlint-disable-next-line eslint/no-await-in-loop -- Validate one attachment before reading the next; Promise.all would retain multiple max-size byte buffers at once.
       const file = await downloadFile(key);
       if (
-        file.size > config.attachments.maxBytes ||
+        file.size > attachmentPolicy.maxBytes ||
         file.type !== part.mediaType
       ) {
         throw new Error(

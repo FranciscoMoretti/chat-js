@@ -6,7 +6,6 @@ export const demoInputs = [
   "packages/registry/src/**",
   "apps/*/application.mts",
   "packages/agent/application.mts",
-  "packages/agent/scaffold/agent.config.ts",
   "packages/agent/presets/**",
   "packages/observability/pino/**",
   "packages/hosting/worker.mts",

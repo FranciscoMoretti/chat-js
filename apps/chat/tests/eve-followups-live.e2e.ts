@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 import { z } from "zod";
-import { agentConfig } from "../lib/agent-config";
+import { suggestionModel } from "../chatjs/plugins/followup-suggestions/suggestion-model";
 import { eq } from "drizzle-orm";
 
 import { getDb } from "../lib/db/client";
@@ -84,7 +84,7 @@ test("native follow-ups survive reload, submit normally and preserve unsent comp
         .from(eveUsage)
         .where(eq(eveUsage.sessionId, binding.sessionId));
       const followupAttempt = z.object({
-        modelId: z.literal(agentConfig.tools.followupSuggestions.default),
+        modelId: z.literal(suggestionModel),
         state: z.literal("returned"),
         sessionId: z.literal(binding.sessionId),
       });

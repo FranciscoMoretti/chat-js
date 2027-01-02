@@ -84,13 +84,10 @@ const AgentConnection = () => {
       </RadioGroup>
       {existing && board && (
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Install Board threads on a standalone EVE or Chat worker. Board sends
-          direct mentions by default and receives text replies. The agent
-          decides which tools to share. Tools are off by default. Set{" "}
-          <code>EVE_INTERNAL_ORIGIN</code> on Board,{" "}
-          <code>BOARD_APP_ORIGIN</code> on the worker and a dedicated{" "}
-          <code>BOARD_WORKER_SECRET</code> on both. Changes here won’t update
-          the running worker.
+          Install Board threads on a standalone EVE or Chat worker to answer
+          mentions in Board. Configure direct channels, memory and tools in the
+          worker project. Tools are off by default. Find the connection settings
+          under Setup.
         </p>
       )}
       {existing && !board && (
@@ -130,7 +127,7 @@ export const AgentConfiguration = ({
           <ConfigurationSection
             id="model"
             prefix="agent"
-            title="Model"
+            title={channelOnly ? "Connection" : "Model"}
             icon={<AgentCategoryIcon category="model" />}
           >
             <AgentConnection />

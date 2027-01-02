@@ -28,7 +28,10 @@ test("gateway and dependency changes, missing diffs, and empty diffs check all a
     ["packages/registry/package.json"],
     ["packages/registry/src/gateways/litellm/src/gateway.ts"],
     ["apps/chat/chatjs/core/gateway/runtime.ts"],
-    ["packages/agent/next/lib/ai-config.ts"],
+    ["apps/chat/lib/ai/model-policy.ts"],
+    ["apps/board/lib/ai/model-policy.ts"],
+    ["packages/agent/next/lib/ai/gateways/models.ts"],
+    ["packages/cli/src/helpers/agent-configuration.ts"],
     ["packages/web/next/lib/web-config.ts"],
     ["packages/cli/src/helpers/gateway-provider.ts"],
   ]) {

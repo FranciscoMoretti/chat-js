@@ -47,9 +47,10 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | --- | --- | --- |
 | `@/components/chat/model-catalog` | Chat | `useChatModels` |
 | `@/components/chat/model-preference` | Chat | `useDefaultModel` |
-| `@/lib/config-models` | Chat and Board | `imageModelSchema`, `languageModelSchema`, `modelRoles`, `videoModelSchema` |
+| `@/lib/ai/gateways/models` | Chat and Board | `imageModelSchema`, `languageModelSchema`, `modelRoles`, `videoModelSchema` |
 | `@/lib/eve/model-accounting` | Chat | `accountTurn` |
 | `@/lib/eve/model-selection` | Chat | `resolveEveModel`, `loadEveModelDefinition` |
+| `@/lib/model-policy` | Chat and Board | `modelPolicy` |
 
 ## Files and attachments
 
@@ -65,6 +66,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 | --- | --- | --- |
 | `@/lib/eve/account-branch` | Chat | `resolveAccountBranch` |
 | `@/lib/eve/activity` | Chat | `sendAccountActivity` |
+| `@/lib/eve/attachment-type` | Chat | `attachmentPolicy`, `isInlineAttachment` |
 | `@/lib/eve/local-deletion-available` | Chat | `localCleanupAvailable` |
 | `@/lib/eve/published-files` | Chat | `generatedFileMetadata`, `generatedKey`, `generatedFileUploader` |
 | `@/lib/eve/readiness` | Chat | `assertAgentConfigured` |
@@ -94,9 +96,7 @@ For a cross-process lock, add `@chatjs/postgres-lock` to `registryDependencies` 
 
 | Import from | Starter | Named exports |
 | --- | --- | --- |
-| `@/lib/access-config` | Chat and Board | `restrictedAccess` |
 | `@/lib/account-session` | Chat and Board | `getAccountUserId` |
-| `@/lib/agent-config` | Chat and Board | `agentConfig`, `agentModel` |
 | `@/lib/config-requirements` | Chat and Board | `EnvRequirement`, `getMissingRequirement`, `formatRequirementDescription`, `isRequirementSatisfied` |
 | `@/lib/config` | Chat and Board | `config`, `Config` |
 | `@/lib/social-auth` | Chat and Board | `SocialAuthSignInOptions` |

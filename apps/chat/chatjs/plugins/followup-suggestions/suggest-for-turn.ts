@@ -4,14 +4,13 @@ import type { FollowupContext } from "./followup-context";
 export const suggestForTurn = async (
   context: FollowupContext,
   options: {
-    enabled: boolean;
     claim: () => Promise<{
       generate: (exchange: FollowupContext) => Promise<readonly string[]>;
       save: (suggestions: readonly string[]) => Promise<void>;
     } | null>;
   }
 ): Promise<void> => {
-  if (!options.enabled || !context.assistant.trim()) {
+  if (!context.assistant.trim()) {
     return;
   }
   const turn = await options.claim();

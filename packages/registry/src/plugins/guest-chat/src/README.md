@@ -6,7 +6,7 @@ Guest sessions request EVE native retention `0` on every backend. The installed 
 
 PostgreSQL World 5.9.0 implements zero-retention payload clearing when a run finishes. Vercel enforces its own retention policy. Native retention leaves run metadata, provider logs, and previously exported traces. ChatJS cleanup reports session retirement rather than verifying payload erasure.
 
-Guests keep the existing chat presentation at `/`. The picker locks to the gateway’s `defaults.roles.guest` model. Built-in gateways choose GPT-5 nano. Gateways that omit the guest role use `defaults.roles.fast`. No tools, uploads, connectors, account APIs or account data are accessible. Server-owned policy enforces usage and rate limits plus bounded input and output. Registered authentication, billing, durable history and recovery keep their existing behavior.
+Guests keep the existing chat presentation at `/`. The picker locks to the gateway’s `defaults.roles.guest` model. Built-in gateways choose GPT-5 nano. Gateways that omit the guest role use `defaults.roles.light`. No tools, uploads, connectors, account APIs or account data are accessible. Server-owned policy enforces usage and rate limits plus bounded input and output. Registered authentication, billing, durable history and recovery keep their existing behavior.
 
 Guest credentials are signed, expire, and authorize only their assigned session. The browser keeps the credential and conversation binding in memory; reload and New chat start fresh. Guest history does not migrate on sign-in. The guest and registered sessions use the same agent-level runtime timeout; credential expiry is a separate authorization boundary.
 

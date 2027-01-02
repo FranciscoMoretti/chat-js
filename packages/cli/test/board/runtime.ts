@@ -91,7 +91,7 @@ const install = async (
       hosting: { target: "self-hosted" },
       storage: { source: "fs" },
     }),
-    agent: { defaultTools: false },
+    ...(!connected && { agent: { defaultTools: false } }),
     ...(restrictAccess && { restrictAccess: true }),
     ...(eve.length > 0 && { eve }),
     gateway: "openai-compatible",
@@ -338,7 +338,6 @@ export const withBoard = async (
         ...(!connect && {
           EVE_GATEWAY_SECRET: secret(),
           WORKFLOW_POSTGRES_URL: pg.url,
-          AGENT_MODEL: "gpt-5-mini",
           OPENAI_COMPATIBLE_BASE_URL: modelURL,
           OPENAI_COMPATIBLE_API_KEY: "fixture",
         }),

@@ -33,7 +33,7 @@ bunx chat-js@beta add --gateway litellm --replace
 LITELLM_BASE_URL=http://localhost:4000/v1
 ```
 
-4. In the `ai.workflows` block of `agent.config.ts`, set `chat` and `title` to `"chat-main"`. Use your proxy aliases for any other workflow overrides. Check [which model answers](/customization/models#which-model-answers) for agent and Board overrides. If you restrict the web picker, include an available alias in its [model list](/customization/models#visibility-and-preferences).
+4. Use your proxy alias, such as `"chat-main"`, for `agentOptions.model` in `agent/options.ts`. If you use AI Titles, set `titleModel` in `chatjs/plugins/ai-titles/title-model.ts` to the same ID. Include an available alias in any [picker restrictions](/customization/models#visibility-and-preferences).
 
 ## Verify discovery and chat
 

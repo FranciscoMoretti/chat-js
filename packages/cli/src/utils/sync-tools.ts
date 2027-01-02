@@ -7,7 +7,6 @@ import { toolNames } from "../../../registry/item-conventions";
 import { assertUiCompatibility } from "./ui-compatibility";
 import { writeGeneratedFiles } from "./write-generated-files";
 import { assertCurrentInstallationLayout } from "./installation-layout";
-import { planToolConfig } from "./tool-config";
 import fs, { readdir } from "node:fs/promises";
 
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
@@ -108,9 +107,6 @@ const readToolDefinition = async (
   }
   if (local.has("availability.ts")) {
     definition.availabilityExport ??= names.availabilityExport;
-  }
-  if (local.has("configuration-schema.ts")) {
-    definition.config ??= { key: names.key };
   }
   if (single && local.has("composer.json")) {
     await preflight(cwd, [composer]);
@@ -337,11 +333,9 @@ const sourceFor = (
 };
 
 const renderToolRegistrations = (
-  definitions: readonly ReadonlyInput<ToolDefinition>[],
-  configSource: string
+  definitions: readonly ReadonlyInput<ToolDefinition>[]
 ): Map<string, string> => {
   const files = new Map<string, string>([
-    ["chatjs/generated/installed-config.ts", generatedSource(configSource)],
     [
       "chatjs/generated/tool-requirements.ts",
       generatedSource(
@@ -456,12 +450,11 @@ const renderToolRegistrations = (
   return files;
 };
 
-const toolRegistrationTargets = [...renderToolRegistrations([], "").keys()];
+const toolRegistrationTargets = [...renderToolRegistrations([]).keys()];
 
-const readInstalledTools = async (cwd: string): Promise<ToolDefinition[]> => {
-  await assertCurrentInstallationLayout(cwd);
+const readToolSources = async (cwd: string) => {
   const directory = "chatjs/tools";
-  await preflight(cwd, toolRegistrationTargets);
+  await preflight(cwd, [`${directory}/.layout-check`]);
   const dir = pathModule.join(cwd, directory);
   const entries = await readdir(dir, { withFileTypes: true }).catch(
     (error: unknown) => {
@@ -475,6 +468,15 @@ const readInstalledTools = async (cwd: string): Promise<ToolDefinition[]> => {
       throw error;
     }
   );
+  return {
+    entries,
+    definitions: await collectDefinitions(cwd, directory, entries),
+  };
+};
+
+const readInstalledTools = async (cwd: string): Promise<ToolDefinition[]> => {
+  await assertCurrentInstallationLayout(cwd);
+  await preflight(cwd, toolRegistrationTargets);
   const generatedDir = pathModule.join(cwd, "chatjs/generated");
   const toolsPath = pathModule.join(generatedDir, "tools.ts");
   const previousTools = await readOptional(toolsPath);
@@ -485,7 +487,7 @@ const readInstalledTools = async (cwd: string): Promise<ToolDefinition[]> => {
         checkGenerated(await readOptional(pathModule.join(cwd, file)), file);
       })
   );
-  const definitions = await collectDefinitions(cwd, directory, entries);
+  const { entries, definitions } = await readToolSources(cwd);
   const ids = new Set(
     definitions.map((item: ReadonlyInput<ToolDefinition>): string => item.id)
   );
@@ -526,7 +528,6 @@ export const planToolRegistrations = async (
   definitions: readonly ToolDefinition[]
 ) => {
   validateToolInstallation(definitions);
-  const configSource = await planToolConfig(cwd, definitions);
   const definitionFiles = definitions
     .filter((item) =>
       item.tools.some((tool) => tool.definitionExport !== undefined)
@@ -539,7 +540,7 @@ export const planToolRegistrations = async (
     })
   );
 
-  return renderToolRegistrations(definitions, configSource);
+  return renderToolRegistrations(definitions);
 };
 export const checkNativeTools = async (
   cwd: string,
@@ -612,6 +613,7 @@ const syncTools = async (
 
 export {
   readInstalledTools,
+  readToolSources,
   renderToolRegistrations,
   syncTools,
   toolRegistrationTargets,

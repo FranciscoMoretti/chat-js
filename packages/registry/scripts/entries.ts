@@ -163,9 +163,6 @@ export const checkEntries = (
       if (definition.availabilityExport !== undefined) {
         requireExport(`${root}availability.ts`, definition.availabilityExport);
       }
-      if (definition.config) {
-        requireExport(`${root}configuration-schema.ts`, "configSchema");
-      }
       break;
     }
     case "plugin": {

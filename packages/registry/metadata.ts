@@ -97,7 +97,6 @@ const toolDefinitionBase = z.object({
       dependencies: z.array(z.string().min(1)),
     })
     .optional(),
-  config: z.object({ key: identifier }).optional(),
   availabilityExport: identifier.optional(),
   envRequirements: z.array(envRequirementSchema).default([]),
   id: z.string().regex(/^[a-z][a-z0-9-]*$/u),

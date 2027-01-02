@@ -1,3 +1,7 @@
+import {
+  scopeProfile,
+  workspaceGrant,
+} from "../../../../lib/board/permissions";
 import { authenticateParticipant } from "../../../../lib/board/connections";
 import { participantRequest } from "../../../../lib/board/participants";
 import { hostedProtocol } from "../../../../lib/board/hosted-protocol";
@@ -17,7 +21,6 @@ import {
 import { nativeAgentProtocol } from "../../../../lib/board/native-agent-protocol";
 import { allowParticipantWrite } from "../../../../lib/workspace/rate-limit";
 import { getDb } from "../../../../lib/db/client";
-import { channel } from "../../../../lib/project";
 
 export const maxDuration = 300;
 
@@ -51,8 +54,36 @@ const participantResponse = async (
   ) {
     return new Response(null, { status: 429 });
   }
-  return await boardService.fetch(scoped);
+  const response = await boardService.fetch(scoped);
+  // A long poll can outlive the grant that opened it. Check again before
+  // delivering events or handing a waiting client a claim token.
+  const path = new URL(scoped.url).pathname;
+  if (
+    response.ok &&
+    (path.endsWith("/events") || path === "/api/board/tasks/claim") &&
+    !(await authenticateParticipant(credential))
+  ) {
+    await response.body?.cancel();
+    return new Response(null, { status: 401 });
+  }
+  return response;
 };
+const workspaceRequest = async (request: Request) => {
+  const headers = new Headers(request.headers);
+  scopeProfile(
+    headers,
+    selfHostedBoard ? agentProfile : undefined,
+    workspaceGrant()
+  );
+  const forwarded = new Request(request.url, {
+    method: request.method,
+    headers,
+    signal: request.signal,
+    ...(request.body && { body: request.body, duplex: "half" }),
+  });
+  return await boardService.fetch(forwarded);
+};
+
 const handle = async (request: Request): Promise<Response> => {
   const path = new URL(request.url).pathname;
   if (!usesBoardServiceAuth()) {
@@ -63,6 +94,10 @@ const handle = async (request: Request): Promise<Response> => {
       return await hostedProtocol(request, boardService);
     }
     return await boardService.fetch(request);
+  }
+  // The CLI discovers the Board URL before presenting a credential.
+  if (request.method === "GET" && path === "/api/board") {
+    return await boardService.fetch(new Request(request.url));
   }
   if (request.method === "POST" && path.startsWith("/api/board/webhooks/")) {
     return await webhookResponse(request, path);
@@ -90,18 +125,7 @@ const handle = async (request: Request): Promise<Response> => {
   ) {
     return await boardService.fetch(request);
   }
-  const headers = new Headers(request.headers);
-  headers.set("x-board-can", `${channel()}/=read,post,react,label`);
-  if (selfHostedBoard) {
-    headers.set("x-board-profile", agentProfile);
-  }
-  const forwarded = new Request(request.url, {
-    method: request.method,
-    headers,
-    signal: request.signal,
-    ...(request.body && { body: request.body, duplex: "half" }),
-  });
-  return await boardService.fetch(forwarded);
+  return await workspaceRequest(request);
 };
 
 export const GET = handle;

@@ -9,7 +9,7 @@ import type {
 import { useEffect, useRef, useState } from "react";
 import type { ReadonlyNativeSurface } from "@/lib/readonly-native-surface";
 
-import { config } from "@/lib/config";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import { useSession } from "@/providers/session-provider";
 
 import { useAttachmentPicker } from "@/chatjs/plugins/attachment-uploads/use-attachment-picker";
@@ -25,7 +25,7 @@ const deliverFiles = async (
   try {
     const result = await processFilesForUpload(
       files,
-      config.attachments,
+      attachmentPolicy,
       attachmentCount
     );
     if (result.error !== undefined) {

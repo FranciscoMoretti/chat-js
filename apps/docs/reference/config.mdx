@@ -1,52 +1,41 @@
 ---
 title: Config Reference
-description: "Look up model, authentication and branding settings in agent.config.ts and app.config.ts for Chat and Board, including plugin defaults."
+description: "Find the settings for agent behavior, web model overrides, sign-in providers, upload limits and branding in your generated project."
 ---
 
-For an agent-only project, configure the named `agentOptions` export in `agent.config.ts` and inspect it with [`chat-js config`](/cli/config). The following web configuration applies to Chat and Board.
+Configure standalone EVE directly in `agent/agent.ts`. For a web project that includes a worker, configure its behavior in `agent/options.ts`. Connected Board only has web settings. Change the remote agent in its own project.
 
-Use `ConfigInput` for the default export in `agent.config.ts` and `AppConfig` for the default export in `app.config.ts`. The browser reads only validated public app settings. The worker reads its model defaults and installed tool schemas through `lib/agent-config.ts`. The named `agentOptions` export supplies EVE settings such as reasoning and tool policy.
+Use `app.config.ts` for public settings and `lib/model-policy.ts` for server-side model policy. Inspect resolved values with [`chat-js config`](/cli/config).
 
 ```typescript title="config-types.ts"
-import type { agentConfig } from "@/lib/agent-config";
-import type { Config } from "@/lib/config";
-import type { ConfigInput } from "@/lib/config-schema";
-import type { AppConfig } from "@/lib/web-config";
+import type { modelPolicy } from "@/lib/model-policy";
+import type { AppConfig, Config } from "@/lib/config";
+import type { ModelSettings } from "@/lib/ai/model-policy";
 
 export type AppConfiguration = Config;
 export type AppConfigurationInput = AppConfig;
-export type AgentConfigurationInput = ConfigInput;
-export type AiConfiguration = typeof agentConfig;
+export type ModelConfigurationInput = ModelSettings;
+export type ResolvedModelPolicy = typeof modelPolicy;
 ```
 
-Use `config` from `@/lib/config` for public settings and `agentConfig` from `@/lib/agent-config` on the server or worker. See [Installation and configuration](/core/configuration) for when these settings take effect.
+Each app defines its own `ModelSettings` type. Both support model recommendations, provider order and disabled models. Only Chat accepts a conversation default and allowlist.
+
+Use `config` from `@/lib/config` for public settings and `modelPolicy` from `@/lib/model-policy` on the server or worker. See [Installation and configuration](/core/configuration) for when these settings take effect.
 
 ## Chat example
 
-This example uses Chat with the Vercel gateway and the Follow-up Suggestions plugin.
+The installed gateway supplies defaults. Pass only the settings you want to change to `defineModelPolicy`. Both Chat and Board can use this example.
 
-```typescript title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
+```typescript title="lib/model-policy.ts"
+import { defineModelPolicy } from "@/lib/ai/model-policy";
 
-export const agentOptions = {
-  reasoning: "provider-default",
-  defaultTools: true,
-} as const;
-
-export default defineConfig({
-  ai: {
-    gateway: "vercel",
-    tools: {
-      followupSuggestions: { enabled: true, default: "openai/gpt-5-nano" },
-    },
-  },
+export const modelPolicy = defineModelPolicy({
+  providerOrder: ["openai", "google", "anthropic"],
 });
 ```
 
 ```typescript title="app.config.ts"
-import type { AppConfig } from "@/lib/web-config";
-
-export const application = { dependencies: ["database"] as const };
+import type { AppConfig } from "@/lib/config";
 
 export default {
   appName: "Your App Name",
@@ -54,8 +43,6 @@ export default {
   authentication: { google: false, github: true, vercel: false },
 } satisfies AppConfig;
 ```
-
-Keep your application dependencies and agent options when adapting this example. Installed tools and plugins supply their own schemas. The app combines them under `ai.tools` in `integrations/tools/configuration.ts` and rejects duplicate keys. Remove obsolete overrides when uninstalling a feature.
 
 ## Installation contract
 
@@ -65,10 +52,6 @@ Keep your application dependencies and agent options when adapting this example.
 | `chatjs/providers/gateway-defaults.ts` | Gateway discriminator, defaults, capabilities and environment requirements |
 | `chatjs/providers/storage.ts`, `chatjs/providers/storage-options.ts` | Installed Files SDK adapter, non-secret options and credential requirements |
 | `chatjs/tools/*/chatjs.json` | Installed tool requirements, registration names, exclusive provider slots |
-| `chatjs/tools/*/configuration-schema.ts` | Tool-owned validation and defaults |
-| `chatjs/plugins/*/configuration-schema.ts` | Default export of the schema with plugin defaults and validation |
-| `chatjs/generated/installed-plugin-config.ts` | Installed plugin schemas. Unknown keys in `ai.tools` fail validation. |
-| `chatjs/generated/installed-config.ts` | Generated composition of installed tool schemas |
 | `chatjs/generated/tool-definitions.ts` | Browser-safe tool schemas and display metadata |
 | `chatjs/generated/providers.ts` | Installed provider-tool registrations, such as image and video generation |
 | `integrations/tools/execution.ts`, `integrations/tools/ui.ts` | User-authored tool and renderer registrations |
@@ -80,28 +63,37 @@ Tools can declare `requiresTools`, `requiresGateway` (`image` or `video`) and `r
 
 | Input | Meaning |
 | --- | --- |
-| `ai.gateway` | Literal discriminator of the installed gateway, not a provider switch |
-| `ai.curatedDefaults`, `disabledModels` | Recommended models and excluded models |
-| `ai.providerOrder` | Provider ordering in the model selector |
-| `ai.workflows.chat`, `ai.workflows.title` | Default chat model and optional AI Titles model |
-| `ai.workflows.pdf`, `ai.workflows.chatImageCompatible` | Available to custom workflows. Built-in chat checks attachment support on the selected model. |
-| `ai.tools.followupSuggestions.enabled`, `.default` | Follow-up generation policy and model |
-| `ai.tools.image.default`, `video.default` | Optional media model defaults for a capable gateway |
+| `agentOptions.model` | The worker model. The generated default follows the installed gateway unless you choose an explicit ID. |
+| `modelPolicy.model`, `modelPolicy.modelIds` | Preferred model and eligible model IDs for Chat |
+| `modelPolicy.curatedDefaults`, `disabledModels` | Recommended models and excluded models |
+| `modelPolicy.providerOrder` | Provider ordering in the model selector |
 
-Each `ai.tools` entry requires its owning tool or plugin. Follow-up Suggestions contributes `followupSuggestions` with generation enabled by default. Remove its override when uninstalling the plugin. The schema rejects unknown keys. Gateway roles (`smart`, `balanced`, `fast`, `image`, `video`) supply defaults. You still override a tool through `ai.tools` in `agent.config.ts`.
+A feature selects its own model from the installed [gateway roles](/reference/registry/gateway#model-roles). See [tool and plugin defaults](/customization/models#tool-and-plugin-model-defaults) to change a single feature. Removing it leaves the web model policy intact.
 
 Search, retrieval, execution, media and research availability come from installed source. They have no `enabled` input. Built-in gateway choices are Vercel, OpenRouter, OpenAI, OpenAI Compatible and LiteLLM. External gateway registry items supply their own discriminator and defaults. Model IDs and upstream availability must be checked with the selected provider.
 
 ## Application policy
 
+Chat and Board share a strict schema for public settings. Omit fields to use their defaults. Unknown keys, including misspelled sign-in providers, fail validation.
+
+`APP_URL` overrides automatic origin selection. Vercel previews use the branch or deployment URL. In Vercel production, sign-in and metadata use a configured public `appUrl`, then the project production domain, then the deployment URL. Local sign-in follows the active listener. Set `APP_URL` on a self-hosted server.
+
 | Input | Meaning |
 | --- | --- |
-| `features.parallelResponses` | Optional preference for the [Parallel Responses](/plugins/parallel-responses) picker. The plugin defaults to `true` when you omit it. The preference is preserved even when the plugin is absent. Check `installedPlugins.has("parallel-responses")` from `@/chatjs/generated/installed` for installation status. |
+| `restrictedAccess` | Require an [allowed account](/customization/authentication) to sign in. Defaults to false. Keep the allowlist in server environment variables. |
 | `authentication.github`, `.google`, `.vercel` | OAuth provider toggles. The schema enables GitHub by default. The starter can override this selection. |
-| `attachments.maxBytes`, `.maxDimension`, `.acceptedTypes`, `.allowWorkspaceFiles` | Chat defaults to 1 MiB per file, a 2048-pixel limit for compressed images and sandbox access to other file formats. [Board file limits](/plugins/attachments#board) come from its storage backend. |
-| `appName`, `appTitle`, `appPrefix`, `appDescription`, `appUrl` | Product identity and URLs. The schema defaults to `My AI Chat`, prefix `chatjs` and `https://your-domain.com`. The name must be nonempty and the URL must be valid. |
+| `appName`, `appPrefix`, `appDescription` | Product name, identifier and description. Defaults are `My app`, `chatjs` and `Powered by ChatJS`. The name also sets the browser title in `app/layout.tsx`. |
+| `appUrl` | Optional public URL for metadata, production sign-in and desktop packaging. Omit it for automatic web origin selection. |
 
-Board also exports `application` from `app.config.ts`. Its `boardBackend` and `boardHosting` fields describe the installed services. The CLI generates the selected sync providers in `lib/board/sync.ts`. See [Board operations](/deployment/board).
+### Adding a setting to one app
+
+Keep behavior with the code that owns it. For example, Chat defines its [attachment limits](/plugins/attachments#options) alongside message validation. The upload plugin owns image compression.
+
+When several independent consumers need a stable public setting, extend `webConfigSchema` in `lib/web-config.ts`. The app’s `lib/config.ts` derives `AppConfig` from that schema and parses `app.config.ts` once. Keep secrets and server policy out of browser settings. Keep optional settings in the plugin that uses them.
+
+### Web deployment
+
+Chat and Board record the deployment target in `package.json` under `chatjs.hosting`. This lets `chat-js config` report the target even without a replay recipe. Board also reads `chatjs.backend`. The CLI generates the selected Board sync providers in `lib/board/sync.ts`. See [Board operations](/deployment/board).
 
 ## Environment validation
 
@@ -111,4 +103,4 @@ For example, a minimal app omits MCP, uploads and tools and needs no credentials
 
 Guest model and rate limits belong to [Guest Chat](/plugins/guest-chat) in `chatjs/plugins/guest-chat/guest-policy.ts`. Core has no anonymous model or quota settings. Guest access limits do not replace a verified retention schedule.
 
-Deep Research inherits the native EVE agent model configuration. Its workflow bounds live in `agent/lib/research/configuration.ts`, outside `agent.config.ts`.
+Deep Research inherits the native EVE agent model configuration. Its workflow bounds live in `agent/lib/research/configuration.ts`, outside `lib/model-policy.ts`.

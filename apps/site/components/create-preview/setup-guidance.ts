@@ -4,7 +4,7 @@ import { modelIdIssue } from "../../../../packages/registry/agent-configuration"
 import { databaseChoices } from "../../../../packages/registry/infrastructure";
 import type { resolveInfrastructure } from "../../../../packages/registry/infrastructure";
 import {
-  authProviderEnv,
+  authEnvRequirements,
   defaultAuthProviders,
 } from "../../../../packages/registry/installation";
 import type { SetupRequirement } from "../../../../packages/registry/define-application";
@@ -142,7 +142,7 @@ export const setupRequirements = ({
       note: guidance?.account?.note,
       variables: [
         ...(guidance?.account?.variables ?? []),
-        ...auth.flatMap((id) => authProviderEnv[id]),
+        ...auth.flatMap((id) => authEnvRequirements[id].options.flat()),
       ],
     }
   );

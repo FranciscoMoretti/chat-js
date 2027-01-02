@@ -1,6 +1,8 @@
 import { isTestSource } from "../../../registry/test-source";
+import { renderModelPolicy } from "./config-builder";
+import { applications } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { toolItems } from "../../../registry/src/tools/catalog";
@@ -102,7 +104,7 @@ const webDevelopmentFiles = [
   "README.md",
   "next-env.d.ts",
   "app.config.ts",
-  "agent.config.ts",
+  "agent/options.ts",
   "chatjs",
   "lib/db/migrations",
   "hosting",
@@ -113,7 +115,7 @@ export const shouldCopyProductFile = (
   host: ReadonlyMap<string, string>
 ): boolean => {
   const file = relativePath.split(path.sep).join("/");
-  if (file === "application.mts" || host.has(file)) {
+  if (file === ".env.example" || file === "application.mts" || host.has(file)) {
     return false;
   }
   if (app === "chat") {
@@ -267,6 +269,13 @@ const normalizeScaffoldContent = async (
     product
   );
   await normalizeTsConfig(path.join(destination, "tsconfig.json"));
+  if (applications[product].modelPicker) {
+    await mkdir(path.join(destination, "lib"), { recursive: true });
+    await writeFile(
+      path.join(destination, "lib/model-policy.ts"),
+      renderModelPolicy()
+    );
+  }
 };
 export {
   normalizeScaffoldContent,

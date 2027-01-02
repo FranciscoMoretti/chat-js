@@ -6,6 +6,7 @@ import {
 } from "../workspace/native-agents";
 import { nativeAgentGrant } from "../workspace/native-agent-grants";
 import { directPrefix, parseDirectAgentProfile } from "../workspace/direct";
+import { scopeProfile, workspaceGrant } from "./permissions";
 import { agentProfile } from "../local-board";
 import { channel } from "../project";
 import { z } from "zod";
@@ -43,8 +44,7 @@ const scopedAgentBody = async (
   ) {
     return new Response(null, { status: 403 });
   }
-  headers.set("x-board-profile", profile);
-  headers.set("x-board-can", `${grant.path}=${grant.permissions.join(",")}`);
+  scopeProfile(headers, profile, grant);
   if (direct && request.method === "POST" && path === "/messages") {
     const input: unknown = await request
       .clone()
@@ -87,8 +87,7 @@ export const nativeAgentProtocol = async (
   // @eve/board sends a narrowed handle for ordinary tools and an
   // unprofiled, unnarrowed handle for the deployment's match consumer.
   if (profile === null && request.headers.has("x-board-can")) {
-    headers.set("x-board-profile", agentProfile);
-    headers.set("x-board-can", `${channel()}/=read,post,react,label`);
+    scopeProfile(headers, agentProfile, workspaceGrant());
   } else if (
     !nativeAgentsEnabled() &&
     !deploymentIdentity(request, path, profile)

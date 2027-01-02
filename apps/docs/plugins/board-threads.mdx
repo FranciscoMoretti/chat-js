@@ -19,10 +19,10 @@ In a single-agent EVE project, install the native item from your registry. Repla
 eve add https://your-registry.example/r/eve/board-threads.json
 ```
 
-Keep your model and tool policy in `agent.config.ts`. In a standalone ChatJS project, use the existing `agentOptions` export. In a native EVE project, you can move your options into the same file and export them as `agentOptions`.
+For this binding, move the options object from your `defineAgent` call into `agent/options.ts`. Keep the model, approvals and tool choices you already use.
 
 ```ts
-// agent.config.ts
+// agent/options.ts
 export const agentOptions = { model: "openai/gpt-5-mini" };
 ```
 
@@ -30,7 +30,7 @@ In `agent/agent.ts`, attach the channel and keep the named `board` export. The i
 
 ```ts
 import { defineAgent } from "eve";
-import { agentOptions } from "../agent.config";
+import { agentOptions } from "./options";
 import { withBoardThreads } from "./lib/board-threads/standalone";
 
 export const board = withBoardThreads(agentOptions);
@@ -73,7 +73,9 @@ Redeploy the worker after configuring the binding and environment. Create the Bo
 bunx chat-js@beta create team-board --app board --connect-agent --yes
 ```
 
-Board needs its own database, sign-in settings, `AUTH_SECRET` and `BOARD_SECRET`. Keep the worker’s model credentials, gateway secret and workflow configuration on the worker. If you install AI Titles or Follow-up Suggestions, choose a separate gateway for Board’s own model calls and configure its credentials on Board. Use HTTPS origins without paths, or HTTP on loopback for local development.
+Board needs its own database, sign-in settings, `AUTH_SECRET` and `BOARD_SECRET`. Keep the worker’s model credentials, gateway secret and workflow configuration on the worker. If you install AI Titles or Follow-up Suggestions, choose a separate gateway for Board’s own model calls and configure its credentials on Board. After changing plugins, run `chat-js sync` to refresh the required variable names in `.env.example`. Your values in `.env.local` stay untouched.
+
+Use HTTPS origins without paths, or HTTP on loopback for local development.
 
 | Server | Variable | Value |
 | --- | --- | --- |
@@ -97,7 +99,7 @@ To revoke access, remove the pair and restart every Board instance. Board checks
 
 ## Verify the connection
 
-Start the worker, then run [Board setup](/core/board#create-a-workspace). Run `bun run eve:check` in Board to verify both EVE readiness and the authenticated Board channel. Check Board’s `/api/health` and post `@agent Summarize this thread`. Expect one text reply. An ordinary post outside a granted thread should stay quiet. If the worker also serves Chat, send a separate Chat message and check that its response stays in Chat.
+Start the worker, then run [Board setup](/core/board#create-a-workspace). With both servers running, run `bun run eve:check` in Board. It checks EVE health, authenticates to the Board channel and verifies the worker can call back to Board using `HEAD /api/board-agent`. This probe sends no message and uses no model. Check Board’s `/api/health` and post `@agent Summarize this thread`. Expect one text reply. An ordinary post outside a granted thread should stay quiet. If the worker also serves Chat, send a separate Chat message and check that its response stays in Chat.
 
 Board sends a bounded excerpt of the thread. Each Board, workspace and thread has a separate session. Members of the same workspace can continue the thread together. External participants get separate sessions. Board checks the saved delivery receipt before model calls, before releasing a shared tool call and when publishing a reply. A private reply requires current membership. Board turns use the worker’s provider budget outside Chat account billing.
 
@@ -105,11 +107,13 @@ The worker builds Board model input from the session’s text deliveries and fin
 
 ## Failure and removal
 
-If readiness fails, check the worker deployment, both origins and the shared secret. Board never starts a replacement worker. Check the callback route separately if a mention starts but no reply appears.
+If readiness fails, check the worker deployment, both origins and the shared secret. Board never starts a replacement worker. If the probe passes but a reply is missing, check the delivery receipt and current thread permissions.
 
-To disconnect, stop new deliveries, finish outstanding turns and remove `chatjs.connectAgent` in Board’s `package.json`. Configure Board’s own worker and rebuild. Then disconnect the worker.
+To disconnect, stop new deliveries and finish outstanding turns. To run Board’s own worker, create a fresh Board project without `--connect-agent` and port your application changes. Changing `chatjs.connectAgent` alone cannot restore the omitted worker files.
+
+Once Board stops using the connection, remove the channel from the worker.
 
 - In Chat, run `bunx chat-js@beta remove board-threads`.
-- In standalone EVE, restore `export default defineAgent(agentOptions)` and remove the Board imports and named export. Remove the installed `agent/channels/board-threads.ts` and `agent/lib/board-threads/` files. Remove `agent/lib/session/session-policy.ts` if no other channel uses it. Preserve any local edits first. Run `eve info` to check discovery.
+- In standalone EVE, move your options back into the `defineAgent({ ... })` call in `agent/agent.ts`. Remove the Board imports and named export, then delete `agent/options.ts` if unused. Remove the installed `agent/channels/board-threads.ts` and `agent/lib/board-threads/` files. Remove `agent/lib/session/session-policy.ts` if no other channel uses it. Preserve any local edits first. Run `eve info` to check discovery.
 
 Redeploy the worker and rotate the pairing secret. Published Board messages stay in Board. Worker sessions do not migrate between deployments.

@@ -24,21 +24,17 @@ type ConfigLanguageModelId = [StrictLiterals<RuntimeLanguageModelId>] extends [
 ]
   ? RuntimeLanguageModelId
   : StrictLiterals<RuntimeLanguageModelId>;
-type GatewayModelIdMap = Record<GatewayType, ConfigLanguageModelId>;
 
-type GatewayImageModelIdMap = Record<
-  GatewayType,
-  ConfigMediaModelId<InstalledGateway["createImageModel"]>
+type ConfigImageModelId = ConfigMediaModelId<
+  InstalledGateway["createImageModel"]
+>;
+type ConfigVideoModelId = ConfigMediaModelId<
+  InstalledGateway["createVideoModel"]
 >;
 
-type GatewayVideoModelIdMap = Record<
-  GatewayType,
-  ConfigMediaModelId<InstalledGateway["createVideoModel"]>
->;
 export type {
-  GatewayImageModelIdMap,
-  GatewayModelIdMap,
+  ConfigImageModelId,
+  ConfigLanguageModelId,
+  ConfigVideoModelId,
   GatewayProvider,
-  GatewayType,
-  GatewayVideoModelIdMap,
 };

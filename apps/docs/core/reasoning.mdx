@@ -7,7 +7,7 @@ description: "Set the default reasoning effort in Chat, Board or a standalone EV
 
 ## Choose an effort level
 
-Set `agentOptions.reasoning` in `agent.config.ts`. All three starters use `"provider-default"` unless you choose another level.
+Set `reasoning` in the `defineAgent` call in `agent/agent.ts` for standalone EVE or on `agentOptions` in `agent/options.ts` for a web starter. Omit it to inherit provider behavior.
 
 | Value | What you request |
 | --- | --- |

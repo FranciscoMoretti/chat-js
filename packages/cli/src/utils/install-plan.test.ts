@@ -244,7 +244,7 @@ test.each(["registration", "finalization", "target"] as const)(
         { replace: true }
       );
       const env = path.join(root, ".env.example");
-      const config = path.join(root, "agent.config.ts");
+      const config = path.join(root, "app.config.ts");
       const manifest = path.join(root, "package.json");
       const dependencies = path.join(
         root,
@@ -295,11 +295,7 @@ test.each(["registration", "finalization", "target"] as const)(
               );
               throw new Error("fixture target failed");
             },
-            rollbackTargets: [
-              ".env.example",
-              "agent.config.ts",
-              "tsconfig.json",
-            ],
+            rollbackTargets: [".env.example", "app.config.ts", "tsconfig.json"],
           },
           async () => {
             await writeFile(env, "MODIFIED=1\n");

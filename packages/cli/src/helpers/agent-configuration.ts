@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { inlineOptions, nativeOptions } from "./portable-options";
+import { standaloneModel } from "../../../agent/application.mts";
 import path from "node:path";
-import { agentOptions as standaloneDefaults } from "../../../agent/scaffold/agent.config";
 import { agentConfigurationSchema } from "../../../registry/agent-configuration";
 
 const approvalExpressions = {
@@ -29,67 +30,106 @@ export const writeDisabledTools = async (
   }
 };
 
-export const renderAgentConfiguration = (
-  input: unknown,
-  aiSource?: string,
-  postgres = false
+const renderEntry = (
+  settings: readonly string[],
+  web: boolean,
+  inheritGateway = false
 ) => {
-  const { approval, modelIds, disabledDefaultTools, ...options } =
-    agentConfigurationSchema.parse(input ?? {});
-  const approvalPolicy = approvalExpressions[approval];
-  const settings =
-    aiSource === undefined ? { ...standaloneDefaults, ...options } : options;
-  const source = [
-    'import type { defineAgent } from "eve";',
-    "",
-    ...(aiSource === undefined ? [] : [aiSource]),
-    "export const agentOptions = {",
-    ...(postgres
-      ? ['  experimental: { workflow: { world: "@workflow/world-postgres" } },']
-      : []),
-    ...Object.entries(settings).map(
-      ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`
-    ),
-    ...(approvalPolicy === undefined ? [] : [`  approval: ${approvalPolicy},`]),
-    "} satisfies Partial<Parameters<typeof defineAgent>[0]>;",
-    "",
-  ].join("\n");
-  return { source, modelIds, disabledDefaultTools };
+  const fields = settings.join(",\n  ");
+  return web
+    ? `import type { defineAgent } from "eve";
+${inheritGateway ? 'import { gatewayModelDefaults } from "../chatjs/providers/gateway-defaults";\n' : ""}
+export const agentOptions = {
+  ${fields},
+} satisfies Partial<Parameters<typeof defineAgent>[0]>;
+`
+    : `import { defineAgent } from "eve";
+
+export default defineAgent({
+  ${fields},
+});
+`;
 };
 
-/** Keep the authored worker intact. Only its configuration and tool overrides vary. */
+/** Keep the target's gateway settings and deployment configuration. */
+export const applyPortableDefaults = (
+  generated: string,
+  fields: ReadonlyMap<string, string>,
+  web: boolean
+) => {
+  const options = web ? nativeOptions(generated) : inlineOptions(generated);
+  const settings = [...fields.values()];
+  for (const property of options.properties) {
+    if (
+      property.name?.getText() === "experimental" ||
+      (!fields.has("reasoning") &&
+        property.name?.getText().replaceAll('"', "") === "reasoning")
+    ) {
+      settings.push(property.getText());
+    }
+  }
+  return renderEntry(settings, web);
+};
+
+export const renderAgentConfiguration = (
+  input: unknown,
+  web = false,
+  postgres = false
+) => {
+  const {
+    approval,
+    disabledDefaultTools,
+    model,
+    reasoning,
+    defaultTools,
+    ...rest
+  } = agentConfigurationSchema.parse(input ?? {});
+  const approvalPolicy = approvalExpressions[approval];
+  const settings = {
+    ...(reasoning !== "provider-default" && { reasoning }),
+    ...(!defaultTools && { defaultTools }),
+    ...rest,
+  };
+  const inheritGateway = web && model === undefined;
+  const fields = [
+    ...(postgres
+      ? ['experimental: { workflow: { world: "@workflow/world-postgres" } }']
+      : []),
+    `model: ${inheritGateway ? "gatewayModelDefaults.defaultModel" : JSON.stringify(model ?? standaloneModel)}`,
+    ...Object.entries(settings).map(
+      ([key, value]) => `${key}: ${JSON.stringify(value)}`
+    ),
+    ...(approvalPolicy === undefined ? [] : [`approval: ${approvalPolicy}`]),
+  ];
+  const source = renderEntry(fields, web, inheritGateway);
+  return { source, disabledDefaultTools };
+};
+
 export const writeAgentConfiguration = async (
   cwd: string,
   input: unknown,
   {
-    aiSource,
+    web = false,
     postgres = false,
-    modelPicker = false,
+    channelOnly = false,
   }: {
-    aiSource?: string;
+    web?: boolean;
     postgres?: boolean;
-    modelPicker?: boolean;
+    channelOnly?: boolean;
   } = {}
-): Promise<void> => {
-  const { source, modelIds, disabledDefaultTools } = renderAgentConfiguration(
+) => {
+  const { source, disabledDefaultTools } = renderAgentConfiguration(
     input,
-    aiSource,
+    web,
     postgres
   );
-  await writeFile(path.join(cwd, "agent.config.ts"), source);
-  await writeDisabledTools(cwd, disabledDefaultTools);
-  if (!modelPicker) {
+  if (channelOnly) {
     return;
   }
-  const picker =
-    modelIds !== undefined && modelIds.length > 0
-      ? `modelIds: ${JSON.stringify(modelIds)}`
-      : "";
-  await mkdir(path.join(cwd, "integrations"), { recursive: true });
+  await mkdir(path.join(cwd, "agent"), { recursive: true });
   await writeFile(
-    path.join(cwd, "integrations/models.ts"),
-    `/** Omit modelIds to use the gateway catalog. */
-export const webModels: { readonly model?: string; readonly modelIds?: readonly string[] } = {${picker}};
-`
+    path.join(cwd, web ? "agent/options.ts" : "agent/agent.ts"),
+    source
   );
+  await writeDisabledTools(cwd, disabledDefaultTools);
 };

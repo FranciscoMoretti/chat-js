@@ -49,17 +49,6 @@ beforeEach(() => {
   mocks.begin.mockReset();
   mocks.finish.mockReset();
 });
-vi.mock("../agent-config", () => ({
-  agentConfig: {
-    tools: {
-      followupSuggestions: {
-        default: "google/gemini-2.5-flash-lite",
-        enabled: true,
-      },
-    },
-  },
-}));
-
 const completion = (principalId: string) => {
   const turn = accountTurn(
     { ownerId: principalId, sessionId: "session", isChild: false },

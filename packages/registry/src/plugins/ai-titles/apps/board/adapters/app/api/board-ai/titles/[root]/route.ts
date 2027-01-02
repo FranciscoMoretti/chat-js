@@ -1,7 +1,9 @@
 import { boardGeneration } from "@/chatjs/shared/board/generation-queries";
 import { boardTitles } from "@/chatjs/plugins/ai-titles/database/tables";
-import { generateTitle } from "@/chatjs/plugins/ai-titles/title-model";
-import { agentConfig } from "@/lib/agent-config";
+import {
+  generateTitle,
+  titleModel,
+} from "@/chatjs/plugins/ai-titles/title-model";
 
 export const POST = async (
   request: Request,
@@ -18,7 +20,7 @@ export const POST = async (
   }
   return await context.generate(
     boardTitles,
-    agentConfig.workflows.title,
+    titleModel,
     [text],
     async (model) => {
       const generated = await generateTitle(model, JSON.stringify(text));

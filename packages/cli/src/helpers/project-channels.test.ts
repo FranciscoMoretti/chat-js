@@ -6,6 +6,20 @@ import path from "node:path";
 import { installProjectChannels } from "./project-channels";
 import { parseJsonObject } from "./json-object";
 
+test("remote Chat keeps the channel entry but puts provider secrets on the worker", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "chat-connected-channels-"));
+  try {
+    await installProjectChannels(cwd, ["slack"], "bun", "chat", true);
+    expect(existsSync(path.join(cwd, "agent/channels/slack.ts"))).toBe(true);
+    expect(existsSync(path.join(cwd, ".env.example"))).toBe(false);
+    expect(await readFile(path.join(cwd, "CHANNELS.md"), "utf-8")).toContain(
+      "only on that worker"
+    );
+  } finally {
+    await rm(cwd, { force: true, recursive: true });
+  }
+});
+
 test("Board channel installation preserves existing mounts and configures the project environment once", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "chatjs-board-channels-"));
   try {

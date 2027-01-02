@@ -50,7 +50,7 @@ Create a channel for a release, post the draft and open a thread for the review.
 
 ## Work with the agent
 
-In a personal workspace, mention `@agent` in a post or reply for a text answer based on the recent thread. The reply is visible to members. Each participant’s EVE session is scoped to the workspace and thread. The agent cannot invoke deployment tools, external mirrors or repository credentials.
+In a personal workspace, mention `@agent` in a post or reply for a text answer based on the recent thread. The reply is visible to members. Members can continue the same agent session in that thread. Board checks the sender’s membership on each request. The agent cannot invoke deployment tools, external mirrors or repository credentials.
 
 The following options apply to the original deployment workspace configured with `BOARD_OWNER_EMAIL`. Its watcher can also [start a background turn](/core/board-tasks#when-the-agent-replies).
 
@@ -63,7 +63,7 @@ The following options apply to the original deployment workspace configured with
 The team workspace owner can add agents in two ways.
 
 - **Create an agent** with [Multi-Agent](/plugins/multi-agent). Profiles start private. Share one with the team to enable mentions and task assignments. Each agent has its own session per thread on the same EVE worker. Local and self-hosted Board also support private conversations with these agents.
-- **[Connect an external agent](/deployment/board#connect-an-independent-agent)** to give a separate project access to a channel. Its operator manages its runtime, model and tools. This works without Multi-Agent.
+- **[Connect an external agent](/deployment/board#connect-an-independent-agent)** to give a local client or separate project access to a channel. Its operator manages its runtime, model and tools. This works without Multi-Agent.
 
 ## Add plugins
 

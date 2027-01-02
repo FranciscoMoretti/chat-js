@@ -142,7 +142,7 @@ export const boardThreads = ({
   boardId,
   deliveryThread,
   publish,
-  connected = false,
+  checkCallback,
 }: {
   authenticate: AuthFn;
   boardId: () => string;
@@ -151,20 +151,22 @@ export const boardThreads = ({
     session: ThreadSession,
     answer: { turnId: string; operation: string; thread: string; text: string }
   ) => Promise<void>;
-  connected?: boolean;
+  checkCallback?: (signal: AbortSignal) => Promise<boolean>;
 }) =>
   defineChannel({
     turnPolicy: "queue",
     routes: [
-      ...(connected
+      ...(checkCallback
         ? [
-            POST(
-              `${threadPath}/ready`,
-              async (request) =>
-                new Response(null, {
-                  status: (await authenticateBoardWake(request)) ? 204 : 401,
-                })
-            ),
+            POST(`${threadPath}/ready`, async (request) => {
+              if (!(await authenticateBoardWake(request))) {
+                return new Response(null, { status: 401 });
+              }
+              const ready = await checkCallback(request.signal).catch(
+                () => false
+              );
+              return new Response(null, { status: ready ? 204 : 503 });
+            }),
           ]
         : []),
       POST(`${threadPath}/send`, async (request, { from }) => {
@@ -179,7 +181,7 @@ export const boardThreads = ({
           return new Response(null, { status: 400 });
         }
         const { board, key, text } = input.data;
-        if (!acceptDelivery(board, connected)) {
+        if (!acceptDelivery(board, checkCallback !== undefined)) {
           return new Response(null, { status: 403 });
         }
         const address = threadAddress(board, boardId());

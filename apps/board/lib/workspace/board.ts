@@ -5,6 +5,7 @@ import {
   inProcess,
   privateCredential,
 } from "./store";
+import { workspacePermissions } from "../board/permissions";
 import { boardAccount } from "../board-account";
 import { agentProfile, boardPrincipalId } from "../local-board";
 
@@ -16,7 +17,7 @@ import type { BoardAccess } from "./access";
 const scoped = (id: string) => {
   const service = remoteStore(id);
   return service.as(null, {
-    can: { [prefixFor(id)]: ["read", "post", "react", "label"] },
+    can: { [prefixFor(id)]: workspacePermissions },
   });
 };
 
@@ -119,7 +120,7 @@ export const profileRequest = async (
   const directCan = directWrite ? "read,post,react" : "read";
   headers.set(
     "x-board-can",
-    `${prefix}=read,post,react,label${direct ? `;${directPrefix}${account.handle}/=${directCan}` : ""}`
+    `${prefix}=${workspacePermissions.join(",")}${direct ? `;${directPrefix}${account.handle}/=${directCan}` : ""}`
   );
   headers.set(
     "x-board-profile",

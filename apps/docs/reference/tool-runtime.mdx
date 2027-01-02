@@ -118,22 +118,15 @@ Every outer requirement must be satisfied. Within a requirement, `options` lists
 
 ## Configuration
 
-A tool can set `config: { key: "myTool" }` in `defineToolItem` and ship `configuration-schema.ts` alongside `tool.ts`. Export a Zod schema named `configSchema`. Its input becomes `ai.tools.myTool` in the project's `agent.config.ts`, and its output becomes the parsed runtime configuration. Supply defaults for omitted fields and for the omitted object:
+Keep model selection next to the operation that uses it. Import [gateway roles](/reference/registry/gateway#model-roles) from the app when you want the tool to follow provider changes.
 
-```ts title="configuration-schema.ts"
-import { z } from "zod";
-import { languageModelSchema, modelRoles } from "@/lib/config-models";
+```ts
+import { modelRoles } from "@/lib/ai/gateways/models";
 
-const configSchema = z
-  .strictObject({
-    model: languageModelSchema.default(modelRoles.balanced),
-  })
-  .prefault({});
-
-export { configSchema };
+export const summaryModel = modelRoles.standard ?? modelRoles.light;
 ```
 
-Use `modelRoles.smart`, `.balanced` or `.fast` for language models. Image and video roles are optional and require the corresponding gateway capability. These modules must be pure and safe to import in the browser: do not import runtime `config`, credentials, server SDKs or the tool implementation. The CLI generates typed imports without executing the module during installation. It rejects duplicate keys and the reserved core key `followupSuggestions`.
+Check optional media roles before calling the provider. Declare the required gateway capability in the tool item. Keep credentials on the server.
 
 ## Provider selections
 

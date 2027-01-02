@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { attachmentPolicy } from "./attachment-type";
 import { eveMessageInput } from "./message-input";
 import { prepareEveMessage } from "./prepare-message";
 
@@ -6,13 +7,6 @@ const mocks = vi.hoisted(() => ({ download: vi.fn(), model: vi.fn() }));
 vi.mock("../file-storage", () => ({ downloadFile: mocks.download }));
 vi.mock("../url", () => ({ getBaseUrl: () => "https://chat.example.com" }));
 vi.mock("./model-selection", () => ({ loadEveModelDefinition: mocks.model }));
-vi.mock("../config", () => ({
-  config: {
-    attachments: { maxBytes: 1024, allowWorkspaceFiles: true },
-    features: { attachments: true },
-  },
-}));
-
 const attachment = {
   data: "/api/files/abcdefghijklmnopqrstuvwx.png",
   filename: "image.png",
@@ -60,7 +54,9 @@ test("reads verified bytes from storage and rejects mismatched types and unsuppo
     "content type"
   );
   mocks.download.mockResolvedValue(
-    new Blob([new Uint8Array(1025)], { type: "image/png" })
+    new Blob([new Uint8Array(attachmentPolicy.maxBytes + 1)], {
+      type: "image/png",
+    })
   );
   await expect(prepareEveMessage(input, "vision")).rejects.toThrow("size");
   mocks.model.mockResolvedValue({ input: { image: false, pdf: false } });

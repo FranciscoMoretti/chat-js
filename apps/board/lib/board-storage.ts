@@ -6,8 +6,7 @@ import {
   storageOptions,
 } from "../chatjs/providers/storage-options.ts";
 import { createBoardStorage } from "../hosting/storage.ts";
-import { application } from "../app.config.ts";
-import { isLocalBoard, selfHostedBoard } from "./local-board.ts";
+import { boardBackend, isLocalBoard, selfHostedBoard } from "./local-board.ts";
 
 export const boardStorage = createBoardStorage({
   provider: storageId,
@@ -22,6 +21,6 @@ export const boardStorage = createBoardStorage({
 // Match the SDK's upload ticket requirements without sending storage options to clients.
 export const directUploads =
   !isLocalBoard() &&
-  (application.boardBackend === "managed" ||
+  (boardBackend === "managed" ||
     (typeof boardStorage.uploadUrl === "function" &&
       typeof boardStorage.head === "function"));

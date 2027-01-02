@@ -1,9 +1,9 @@
-import { modelRoles } from "@/lib/config-models";
+import { modelRoles } from "@/lib/ai/gateways/models";
 
 /** Server-owned guest policy. Public constants describe limits, never authorize them. */
 export const GUEST_POLICY = {
   version: "1",
-  modelId: modelRoles.guest,
+  modelId: modelRoles.guest ?? modelRoles.light,
 
   requestsPerMinute: 5,
   sessionsPerHour: 5,

@@ -1,16 +1,4 @@
-import type { AppConfig } from "./lib/web-config";
-
-interface ApplicationConfig {
-  boardBackend: "managed" | "postgres";
-  boardHosting: "vercel" | "self-hosted";
-  dependencies: readonly ("database" | "board")[];
-}
-
-export const application: ApplicationConfig = {
-  boardBackend: "managed",
-  boardHosting: "vercel",
-  dependencies: ["database", "board"],
-};
+import type { AppConfig } from "./lib/config";
 
 export default {
   appName: "Board",

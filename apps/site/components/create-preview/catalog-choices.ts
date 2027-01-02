@@ -224,10 +224,10 @@ export const useCatalogChoices = () => {
 
 // Share one catalog snapshot across Agent, the App summary and setup checklists.
 export const useIntegrationCatalog = () => {
-  const { ui, installation, channels, externalEveItems, catalog } =
+  const { ui, installation, channels, externalEveItems, catalog, resolution } =
     useInstallation();
   const { data, error, isLoading, mutate } = useSWR<EveCatalogItem[], Error>(
-    "/api/eve-catalog",
+    resolution?.infrastructure.channelOnly === true ? null : "/api/eve-catalog",
     fetchCatalog,
     { revalidateOnFocus: false, shouldRetryOnError: false }
   );

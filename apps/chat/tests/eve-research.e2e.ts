@@ -12,7 +12,7 @@ import { getDb } from "../lib/db/client";
 import { listEveSubagents } from "../lib/db/eve-subagents";
 import { eveConversation, eveUsage } from "../lib/db/schema";
 import { env } from "../lib/env";
-import { agentConfig } from "../lib/agent-config";
+import { agentOptions } from "../agent/options";
 import { getEveConnectionOptions } from "../lib/eve/connection-options";
 import { reconcileEveUsage } from "../lib/eve/reconcile-usage";
 import { hasEveToolReceipt, toolResultSchema } from "../lib/eve/tool-result";
@@ -107,7 +107,7 @@ test("native deep research saves a reloadable report in ChatJS with a usage rece
     {
       message:
         "Call deepResearch exactly once. Research the purpose of the HTML dialog element and its accessibility behavior, using the current MDN documentation as the primary source. Audience: web developers. Scope: a short report under 300 words with citations, no historical comparison. All requirements are specified; no clarification is needed. Pass this full task as the request. After research completes, stop without calling another tool.",
-      modelId: agentConfig.workflows.chat,
+      modelId: agentOptions.model,
       operationId: crypto.randomUUID(),
       selectedTool: "deepResearch",
     }

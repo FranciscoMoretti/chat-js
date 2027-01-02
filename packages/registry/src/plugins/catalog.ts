@@ -685,11 +685,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/followup-suggestions/use-followups.ts",
       },
       {
-        path: "src/plugins/followup-suggestions/src/configuration-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/configuration-schema.ts",
-      },
-      {
         path: "src/plugins/followup-suggestions/src/followup-suggestions-view.tsx",
         type: "registry:file",
         target:
@@ -732,7 +727,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/followup-suggestions/suggest-for-turn.ts",
           "chatjs/plugins/followup-suggestions/suggestions.tsx",
           "chatjs/plugins/followup-suggestions/use-followups.ts",
-          "chatjs/plugins/followup-suggestions/configuration-schema.ts",
           "chatjs/plugins/followup-suggestions/followup-suggestions-view.tsx",
           "chatjs/plugins/followup-suggestions/suggestion-model.ts",
           "chatjs/plugins/followup-suggestions/suggestion-output.ts",
@@ -775,11 +769,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
         target: "~/chatjs/plugins/followup-suggestions/database/tables.ts",
       },
       {
-        path: "src/plugins/followup-suggestions/src/configuration-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/plugins/followup-suggestions/configuration-schema.ts",
-      },
-      {
         path: "src/plugins/followup-suggestions/src/followup-suggestions-view.tsx",
         type: "registry:file",
         target:
@@ -815,7 +804,6 @@ export const pluginItems: CatalogItem<"plugin">[] = [
           "chatjs/plugins/followup-suggestions/board-suggestions.tsx",
           "chatjs/plugins/followup-suggestions/board.slots.tsx",
           "chatjs/plugins/followup-suggestions/database/tables.ts",
-          "chatjs/plugins/followup-suggestions/configuration-schema.ts",
           "chatjs/plugins/followup-suggestions/followup-suggestions-view.tsx",
           "chatjs/plugins/followup-suggestions/suggestion-model.ts",
           "chatjs/plugins/followup-suggestions/suggestion-output.ts",

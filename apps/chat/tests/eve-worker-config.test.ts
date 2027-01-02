@@ -1,5 +1,5 @@
 import { afterAll, expect, test, vi } from "vitest";
-import { agentConfig } from "@/lib/agent-config";
+import { agentOptions } from "../agent/options";
 import { resolveAccountedEveModel } from "@/lib/eve/session-model";
 import { findSessionProfile } from "@/agent/lib/chat/session-profile";
 
@@ -23,7 +23,7 @@ vi.mock("@/lib/env", () => {
 });
 
 test("model accounting and session profiles load without web authentication", () => {
-  expect(agentConfig.workflows.chat).toBeTruthy();
+  expect(agentOptions.model).toBeTruthy();
   expect(resolveAccountedEveModel).toBeTypeOf("function");
   expect(findSessionProfile).toBeTypeOf("function");
 });

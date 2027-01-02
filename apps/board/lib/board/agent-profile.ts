@@ -1,9 +1,10 @@
 import type { Board } from "@vercel/board";
 import { agentProfile } from "../local-board.ts";
-import { channel } from "../project.ts";
+import { workspaceGrant } from "./permissions.ts";
 /** The agent can read, post, react and label in this workspace's channels. */
+const grant = workspaceGrant();
 export const AGENT_CAN = {
-  [`${channel()}/`]: ["read", "post", "react", "label"],
+  [grant.path]: grant.permissions,
 } as const;
 
 /**

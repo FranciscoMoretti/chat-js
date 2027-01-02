@@ -1,4 +1,4 @@
-import { config } from "@/lib/config";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import { takeSnapshot } from "@uiverify/vitest";
 import { conversationOf, SessionNotActiveError } from "eve/client";
 import { expect, test, vi } from "vitest";
@@ -361,8 +361,8 @@ test("a restored Markdown file can be sent from the composer", async () => {
   await page.screenshot({ path: "__screenshots__/workspace-attachment.png" });
 });
 test("disabled workspace files can be removed from a restored draft", async () => {
-  const previous = config.attachments.allowWorkspaceFiles;
-  config.attachments.allowWorkspaceFiles = false;
+  const previous = attachmentPolicy.allowWorkspaceFiles;
+  attachmentPolicy.allowWorkspaceFiles = false;
   try {
     await restoreMarkdown();
     const send = page.getByRole("button", { name: "Send", exact: true });
@@ -376,7 +376,7 @@ test("disabled workspace files can be removed from a restored draft", async () =
       .click();
     await expect.element(send).toBeEnabled();
   } finally {
-    config.attachments.allowWorkspaceFiles = previous;
+    attachmentPolicy.allowWorkspaceFiles = previous;
   }
 });
 

@@ -19,7 +19,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { InstallationSelection } from "../../registry/installation";
-import { renderHostingGuide } from "../src/helpers/project-hosting";
+import { writeProjectHosting } from "../src/helpers/project-hosting";
 import { writeAgentConfiguration } from "../src/helpers/agent-configuration";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import formatConfig from "../../../apps/chat/oxfmt.config";
@@ -81,11 +81,7 @@ const prepareNativeCore = async (
     if (missing.length > 0) {
       await runNativeShadcn(directory, ["add", "--yes", ...missing]);
     }
-    await writeAgentConfiguration(
-      directory,
-      {},
-      { aiSource: "export default {};", modelPicker: true }
-    );
+    await writeAgentConfiguration(directory, {}, { web: true });
     const core = await readInstallationProject(directory);
     fixtures.set(key, core);
     return core;
@@ -202,10 +198,20 @@ export const verifyInstallationParity = async (
         .join(" "),
     }
   );
-  predicted.files.set(
-    "HOSTING.md",
-    new TextEncoder().encode(renderHostingGuide(selection))
-  );
+  // Create finishes the environment sample after installing registry items.
+  const hosting = await mkdtemp(path.join(tmpdir(), "chatjs-hosting-parity-"));
+  try {
+    const sample = path.join(hosting, ".env.example");
+    await Bun.write(sample, predicted.files.get(".env.example") ?? "");
+    await writeProjectHosting(hosting, selection);
+    predicted.files.set(".env.example", await Bun.file(sample).bytes());
+    predicted.files.set(
+      "HOSTING.md",
+      await Bun.file(path.join(hosting, "HOSTING.md")).bytes()
+    );
+  } finally {
+    await rm(hosting, { recursive: true, force: true });
+  }
   if (selection.targets?.includes("electron") === true) {
     const bytes = predicted.files.get("tsconfig.json");
     if (!bytes) {

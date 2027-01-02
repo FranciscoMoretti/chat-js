@@ -1,23 +1,30 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveInfrastructure } from "../../../registry/infrastructure";
 import type { Application } from "../../../registry/define-application";
+import { renderModelPolicy } from "./config-builder";
 import { writeAgentConfiguration } from "./agent-configuration";
 import type { WebAssembly, WebConfiguration } from "./application-assembly";
 
 export const writeWebConfiguration = async (
-  { cwd, selection, app, agent }: WebConfiguration,
-  descriptor: Application,
-  application = `export const application = { dependencies: ${JSON.stringify(descriptor.dependencies ?? [])} as const };`,
-  fallbackModel?: string
+  { cwd, selection, app }: WebConfiguration,
+  modelPicker = false
 ) => {
-  await writeFile(path.join(cwd, "app.config.ts"), `${app}\n${application}\n`);
-  const options =
-    fallbackModel !== undefined && selection.agent?.model === undefined
-      ? { ...selection.agent, model: fallbackModel }
-      : selection.agent;
-  await writeAgentConfiguration(cwd, options, {
-    aiSource: agent,
-    modelPicker: descriptor.modelPicker,
+  await writeFile(path.join(cwd, "app.config.ts"), app);
+  if (
+    modelPicker &&
+    selection.app?.kind !== "none" &&
+    selection.app?.modelIds &&
+    selection.app.modelIds.length > 0
+  ) {
+    await writeFile(
+      path.join(cwd, "lib/model-policy.ts"),
+      renderModelPolicy(selection.app.modelIds)
+    );
+  }
+  await writeAgentConfiguration(cwd, selection.agent, {
+    web: true,
+    channelOnly: resolveInfrastructure(selection).channelOnly,
   });
 };
 
@@ -29,7 +36,7 @@ export const webAssembly = <Id extends string>(
   web: {
     product,
     async configure(input) {
-      await writeWebConfiguration(input, descriptor);
+      await writeWebConfiguration(input, descriptor.modelPicker);
     },
   },
 });

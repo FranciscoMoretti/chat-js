@@ -239,6 +239,7 @@ const PreviewBoardContent = ({
                           id: change.name,
                           name: change.name,
                           path: `workspace/${change.channel}`,
+                          tasks: change.tasks,
                         },
                       })
                 )
