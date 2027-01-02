@@ -34,10 +34,10 @@ Board works without GitHub or Slack credentials. In Create, open **Agent** to ch
 For an older starter, back up the app database, workflow database and Board storage. Create a separate Board project using the matched CLI, adding the same hosting, gateway and plugin options as your existing project.
 
 ```bash
-bunx chat-js@1.0.0-beta.22 create board-comparison --app board --yes
+bunx chat-js@1.0.0-beta.23 create board-comparison --app board --yes
 ```
 
-Compare the projects and merge the new web app, worker, integration contracts, database schema and dependencies into your existing source, preserving your customizations and migration history. In `components.json`, update the `registries["@chatjs"]` entry to registry `0.2.0-beta.30` or a matching mirror. Retain the UI-base path and other registry entries. Run `bun install`, generate a migration with `bun run db:generate`, and review the SQL. Run `bun run setup` before restarting so both application and workflow schemas are current. Then follow the [Multi-Agent installation guide](/plugins/multi-agent#installation).
+Compare the projects and merge the new web app, worker, integration contracts, database schema and dependencies into your existing source, preserving your customizations and migration history. In `components.json`, update the `registries["@chatjs"]` entry to registry `0.2.0-beta.31` or a matching mirror. Retain the UI-base path and other registry entries. Run `bun install`, generate a migration with `bun run db:generate`, and review the SQL. Run `bun run setup` before restarting so both application and workflow schemas are current. Then follow the [Multi-Agent installation guide](/plugins/multi-agent#installation).
 
 To send direct mentions to a standalone EVE or Chat worker, follow [Board threads](/plugins/board-threads). That setup skips the local worker and excludes named agents.
 

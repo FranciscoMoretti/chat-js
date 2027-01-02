@@ -119,10 +119,10 @@ The generated project configures EVE directly in `agent/agent.ts`. It omits `app
 
 **Connect Chat to a running agent**
 
-Choose **Agent → Connect an existing agent** in Create or use the equivalent flag in a local CLI build.
+Choose **Agent → Connect an existing agent** in Create or use the equivalent flag with CLI `1.0.0-beta.23` or later.
 
 ```bash
-bun run chat-js create research-web --app chat --connect-agent --yes
+bunx chat-js@beta create research-web --app chat --connect-agent --yes
 ```
 
 Use this with a trusted worker running the same Chat integration. Next.js skips mounting and building a second worker. You still get the editable agent source for a separate deployment. The CLI does not fetch the worker’s code or change its settings. Follow [Connect a running worker](/deployment#connect-a-running-worker) to configure the server and verify the connection.
@@ -140,9 +140,9 @@ You can also start from standalone ChatJS or a trusted EVE project with a `packa
 Board preserves explicit `limits.sessionUsage` settings. For unattended turns, use `{ limit, onExceed: "fail" }` to stop at your limit without requesting approval. Board leaves usage uncapped when you omit this setting. Keep local helpers under `agent/` and declare package imports in `dependencies`.
 
 ```bash
-bun run chat-js create research-chat --from-agent ./research --app chat --yes
-bun run chat-js create research-board --from-agent ./research-chat --app board --yes
-bun run chat-js create research-worker --from-agent ./research-board --app none --yes
+bunx chat-js@beta create research-chat --from-agent ./research --app chat --yes
+bunx chat-js@beta create research-board --from-agent ./research-chat --app board --yes
+bunx chat-js@beta create research-worker --from-agent ./research-board --app none --yes
 ```
 
 Each command creates a separate project. Your tools, skills, instructions, connections and supported agent defaults travel with the source. Each destination supplies its own application integration, HTTP authentication and hosting configuration. Select any additional channels for that destination. Review the files under `agent/` for embedded credentials before copying them. Configure environment variables in each project. Sessions, stored data and running processes stay in the original deployment.

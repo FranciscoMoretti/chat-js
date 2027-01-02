@@ -38,6 +38,7 @@ const appPluginGroups = [
       "video-viewer",
       "spreadsheet-viewer",
       "mcp",
+      "board-threads",
     ],
   },
   {

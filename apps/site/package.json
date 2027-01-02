@@ -60,7 +60,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.12",
     "@types/node": "^22.8.6",
-    "@types/react": "19.2.7",
+    "@types/react": "19.2.18",
     "@types/react-dom": "19.2.3",
     "postcss": "^8",
     "tailwindcss": "^4.1.12",

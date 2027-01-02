@@ -361,7 +361,7 @@ const Conversation = ({
       <form
         className="border-border border-t p-3"
         onSubmit={(
-          event: Readonly<Pick<React.FormEvent, "preventDefault">>
+          event: Readonly<Pick<React.SubmitEvent, "preventDefault">>
         ): void => {
           event.preventDefault();
           void onSend();
