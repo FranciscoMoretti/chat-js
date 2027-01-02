@@ -457,7 +457,9 @@ test("Create selects one primary UI and exports the matching setup", async ({
   await imageViewer.check();
   await expect(imageDialog).toBeHidden();
   await showExample(page, "Image viewer");
-  await expect(imageDialog).toBeVisible();
+  // The sidebar opens the dialog in another frame. Wait for keyboard focus
+  // to follow it before sending Escape to the active frame.
+  await expect(imageDialog.and(preview.locator(":focus-within"))).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(imageDialog).toBeHidden();
   await showExample(page, "Image viewer");
