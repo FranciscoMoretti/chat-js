@@ -21,9 +21,11 @@ Set `OPENAI_API_KEY` in `.env.local` or your deployment environment. See the [Op
 
 ## Model IDs
 
-The installed defaults include `gpt-5-mini` for chat and `gpt-5-nano` for AI Titles. To change the agent default, edit `agent/options.ts`. To override [model settings](/customization/models) for just the Chat picker or AI Titles, edit `lib/model-policy.ts`. The installed SDK provides model ID suggestions. Check access with your own key.
+The gateway defaults to `gpt-5-mini`. In a web starter with a worker, change the agent default in `agent/options.ts`. Use `lib/model-policy.ts` to [restrict Chat’s model picker](/customization/models#visibility-and-preferences).
 
-The adapter reads `/v1/models` and treats every returned ID as a language model. This can include IDs intended for other endpoints. In Chat, [restrict the picker](/customization/models#visibility-and-preferences) to models you have verified by sending a message.
+[AI Titles](/plugins/ai-titles) uses the gateway’s `light` role, which defaults to `gpt-5-nano`. To change only the title model, edit `titleModel` in `chatjs/plugins/ai-titles/title-model.ts`.
+
+The adapter reads `/v1/models` and treats every returned ID as a language model. This can include IDs intended for other endpoints. Verify each conversation model by sending a message with your own key before adding it to the picker.
 
 ## Image generation
 
