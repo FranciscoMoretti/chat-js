@@ -5,6 +5,24 @@ description: "Edit and regenerate messages, compare model replies across branche
 
 In [Chat](/core/chat), a conversation is the item you reopen from the sidebar. Each branch has its own message history and native EVE session. The branches of an account chat share a workspace, including its sandbox files. [URL routing](/reference/routing) explains how Chat identifies the chat, branch and session. In [Board](/core/board-threads), each thread has its own session.
 
+## Conversation state
+
+Each branch runs in its own EVE session. The native agent provides the messages, active turn, approvals and final outcome. ChatJS reconstructs the paths through those messages using branch relationships and the identities of copied messages.
+
+For a new root, the browser and server derive the same chat ID from the owner and creation operation using UUIDv5. The server uses the authenticated owner and checks access independently. A root comparison reserves that ID for the group. Forks inherit their source chat ID. Existing reservations keep their saved IDs on replay.
+
+While a request is unresolved, ChatJS keeps its operation ID and target together. An edit appears at the original prompt, regeneration at its answer and a comparison at the end of the selected path. Restoring a saved request does not send it. Retry uses the same operation ID. When a request binds, the session supplies its execution state.
+
+Submitting an edit immediately shows the replacement prompt and attachments at the original position. The previous answers stay on the original branch. The preview remains visible until the new session supplies the prompt. If confirmation fails, the same editor reopens for recovery.
+
+Selecting another version or leaving the chat invalidates the previous navigation request. A delayed result can still update its own branch. Stop checks the selected branch, session and active turn before requesting cancellation.
+
+The signed-in chat uses `useConversation` to connect a projected view to user actions. Each live branch uses `useEveAgent`. During catch-up you can read loaded messages, while sending, answering approvals and stopping wait for EVE. A pending submission alone cannot be stopped. If history fails to load, **Reconnect** requests the latest session state without resending your message.
+
+On reload the server checks the selected branch’s owner and session before and after reading an EVE snapshot. The browser gives the matching event prefix and cursor to `useEveAgent`, which resumes from that cursor. If the snapshot is unavailable or does not match the selected branch, EVE replays the session from the beginning.
+
+The version picker uses saved fork anchors and copied history lengths. Unopened edits and alternate answers can appear before their transcripts load. Chat observes the selected path, any ancestors needed to reconstruct copied messages, visible comparisons, pending selection and ongoing work. Older branches without message anchors may also need replay. Chat releases idle observers and retains their snapshots for navigation within the tab.
+
 ## Branching
 
 Edit an earlier user message to try a different question, or regenerate an answer to get another response. Chat starts a branch from the selected point in the history. You can revisit the original answer and its later messages.

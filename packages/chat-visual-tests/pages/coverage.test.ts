@@ -13,6 +13,7 @@ const NOT_RENDERED = new Set([
   // The <html> shell; renderRoute mounts its body providers around every page.
   "layout.tsx",
   // Redirects to /chat/[chatId].
+  "(chat)/chat/pending/[operationId]/page.tsx",
   "(chat)/project/[projectId]/chat/[chatId]/page.tsx",
 ]);
 

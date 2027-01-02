@@ -152,7 +152,7 @@ it("retries a failed spending check only once with the same message", async () =
     .mockResolvedValueOnce(unavailable);
   vi.stubGlobal("fetch", fetchMock);
   const result = expect(requestConversation(operation)).rejects.toThrow(
-    "Message not sent."
+    "We couldn’t check your credits. Try again in a moment."
   );
   await vi.advanceTimersByTimeAsync(30_000);
   await result;
@@ -168,4 +168,24 @@ it("shows a sign-in notice for the route's empty unauthorized response", async (
   await expect(requestConversation(operation)).rejects.toThrow(
     "Sign in again to send your message."
   );
+});
+
+it("keeps the credit notice when the first check consumed half the deadline", async () => {
+  vi.useFakeTimers();
+  const delayed = Promise.withResolvers<Response>();
+  const fetchMock = vi.fn().mockReturnValue(delayed.promise);
+  vi.stubGlobal("fetch", fetchMock);
+  const result = expect(requestConversation(operation)).rejects.toThrow(
+    "We couldn’t check your credits."
+  );
+  await vi.advanceTimersByTimeAsync(16_000);
+  delayed.resolve(
+    Response.json(
+      { code: "spending_check_unavailable", error: "Unavailable" },
+      { status: 503 }
+    )
+  );
+  await vi.advanceTimersByTimeAsync(14_000);
+  await result;
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

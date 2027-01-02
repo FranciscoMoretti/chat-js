@@ -1,39 +1,47 @@
-import type { EveMessage } from "eve/client";
 import React from "react";
 import type { JSX as ReactJSX } from "react";
 
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
 import { ThinkingMessage } from "@/components/thinking-message";
-import type { ReadonlyEveMessagePart } from "@/lib/eve/readonly-message-types";
+import type { ReadonlyEveMessage } from "@/lib/eve/readonly-message-types";
+
+// EVE can open an assistant message before the first visible part arrives.
+// Only the loading indicator should occupy that reply's slot.
+const emptyAssistant = (message: ReadonlyEveMessage | undefined) =>
+  message?.role === "assistant" &&
+  message.parts.every((part) => part.type === "text" && !part.text.trim());
+
+export const visibleTranscript = (
+  messages: readonly ReadonlyEveMessage[],
+  status: string
+): readonly ReadonlyEveMessage[] => {
+  if (
+    (status === "submitted" || status === "streaming") &&
+    emptyAssistant(messages.at(-1))
+  ) {
+    return messages.slice(0, -1);
+  }
+  return messages;
+};
 
 export const EveThinkingMessage = ({
   status,
   messages,
 }: {
   readonly status: string;
-  readonly messages: readonly (Readonly<
-    Omit<EveMessage, "parts" | "metadata">
-  > & {
-    readonly parts: readonly ReadonlyEveMessagePart[];
-    readonly metadata?: unknown;
-  })[];
+  readonly messages: readonly ReadonlyEveMessage[];
 }): ReactJSX.Element | null => {
-  if (status !== "submitted" && status !== "streaming") {
-    return null;
-  }
   const latest = messages.at(-1);
-  // Eve opens the stream before the assistant has any visible content.
-  const hasContent =
-    latest?.role === "assistant" &&
-    latest.parts.some((part: ReadonlyEveMessagePart) => {
-      if (part.type === "text") {
-        return Boolean(part.text.trim());
-      }
-      return true;
-    });
-  if (status === "submitted" || !hasContent) {
+  if (
+    status === "submitted" ||
+    (status === "streaming" &&
+      (latest?.role !== "assistant" || emptyAssistant(latest)))
+  ) {
     return (
-      <MessageScrollerItem messageId="thinking">
+      <MessageScrollerItem
+        messageId="thinking"
+        className="[content-visibility:visible]"
+      >
         <ThinkingMessage />
       </MessageScrollerItem>
     );

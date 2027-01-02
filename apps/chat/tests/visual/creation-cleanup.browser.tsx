@@ -1,3 +1,4 @@
+import { addressedOperation } from "@/lib/conversations/creation-storage";
 import { takeSnapshot } from "@uiverify/vitest";
 import React, { act } from "react";
 import type { ComponentProps } from "react";
@@ -104,7 +105,8 @@ test("creation shows progress before a deferred request completes", async () => 
       .element(page.getByRole("button", { name: "Send" }))
       .toBeDisabled();
     expect(runtime.resolve).toHaveBeenCalledOnce();
-    const operationId = location.pathname.slice("/chat/pending/".length);
+    const operationId =
+      addressedOperation(sessionStorage, "test-owner", location.pathname) ?? "";
     await takeSnapshot("creation-pending-request");
     await page.getByRole("main").screenshot();
     await act(async () => {

@@ -50,7 +50,7 @@ test("New Chat leaves a failed request recoverable through Back", async ({
   const retry = page.getByRole("button", { name: "Try again" });
   await composer.fill("Synthetic draft");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page).toHaveURL(/\/chat\/pending\//u);
+  await expect(page).toHaveURL(/\/chat\/[a-f0-9-]{36}$/u);
   await composer.fill("Follow-up for this attempt");
   completeFirst.resolve(undefined);
   await expect(retry).toBeVisible();
@@ -68,7 +68,7 @@ test("New Chat leaves a failed request recoverable through Back", async ({
   await expect(composer).toHaveValue("");
   expect(attempts).toHaveLength(1);
   await page.goBack();
-  await expect(page).toHaveURL(/\/chat\/pending\//u);
+  await expect(page).toHaveURL(/\/chat\/[a-f0-9-]{36}$/u);
   await expect(retry).toBeVisible();
   await expect(composer).toHaveValue("Follow-up for this attempt");
   await retry.click();
@@ -202,3 +202,113 @@ for (const action of ["send", "retry"]) {
     expect(attempts).toBe(action === "send" ? 1 : 2);
   });
 }
+
+test("traversal keeps the first send at its own permanent address", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<undefined>();
+  const requests: string[] = [];
+  await page.route("**/api/agent-conversations", async (route) => {
+    requests.push(route.request().postData() ?? "");
+    await release.promise;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/api/dev-login");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  const retry = page.getByRole("button", { name: "Try again" });
+  await composer.fill("Pending while navigating");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  try {
+    await expect.poll(() => requests.length).toBe(1);
+    await expect(page).toHaveURL(/\/chat\/[a-f0-9-]{36}$/u, { timeout: 2500 });
+    const address = page.url();
+    expect(requests[0]).not.toContain(new URL(address).pathname.slice(6));
+    await page.getByRole("link", { name: /New Chat/u }).click();
+    await expect(page).toHaveURL("/");
+    await expect(composer).toHaveValue("");
+    release.resolve(undefined);
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(retry).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL("/");
+    await expect(retry).toHaveCount(0);
+    await page.goBack();
+    await page.reload();
+    await expect(page).toHaveURL(address);
+    await expect(retry).toBeVisible();
+    expect(requests).toHaveLength(1);
+  } finally {
+    release.resolve(undefined);
+  }
+});
+
+test("Back from the first attempt returns home and Forward restores it without dispatch", async ({
+  page,
+}) => {
+  let sends = 0;
+  await page.route("**/api/agent-conversations", async (route) => {
+    sends += 1;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/api/dev-login");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  const retry = page.getByRole("button", { name: "Try again" });
+  await composer.fill("First attempt in this tab");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(retry).toBeVisible();
+  const address = page.url();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(composer).toBeEditable();
+  await expect(composer).toHaveValue("");
+  await expect(retry).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(address);
+  await expect(retry).toBeVisible();
+  await expect(
+    page.getByText("First attempt in this tab", { exact: true })
+  ).toBeVisible();
+  expect(sends).toBe(1);
+});
+
+test("reload before reservation recovers the draft only in the originating tab", async ({
+  page,
+}) => {
+  const release = Promise.withResolvers<undefined>();
+  const requests: string[] = [];
+  await page.route("**/api/agent-conversations", async (route) => {
+    requests.push(route.request().postData() ?? "");
+    await release.promise;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/api/dev-login");
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  const draft = "Recover before reservation";
+  await composer.fill(draft);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  try {
+    await expect.poll(() => requests.length).toBe(1);
+    const address = page.url();
+    await composer.fill("Follow-up before reload");
+    await page.reload();
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await expect(page).toHaveURL(address);
+    await expect(composer).toHaveValue("Follow-up before reload");
+    await expect(page.getByText(draft, { exact: true })).toHaveCount(1);
+    const other = await page.context().newPage();
+    await other.goto(address);
+    await expect(other.getByText("Page Not Found")).toBeVisible();
+    await expect(other.getByText(draft, { exact: true })).toHaveCount(0);
+    await other.close();
+    expect(requests).toHaveLength(1);
+    release.resolve(undefined);
+    await retry.click();
+    await expect.poll(() => requests.length).toBe(2);
+    expect(requests[1]).toBe(requests[0]);
+    await expect(page).toHaveURL(address);
+  } finally {
+    release.resolve(undefined);
+  }
+});

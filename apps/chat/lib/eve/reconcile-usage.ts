@@ -12,12 +12,15 @@ import {
 import type { SessionStreamEvent } from "eve/client";
 import { assertAgentConfigured } from "./readiness";
 import { getEveConnectionOptions } from "./connection-options";
-import { readUsageStream } from "./usage-stream";
+import { MissingUsageHistoryError, readUsageStream } from "./usage-stream";
 import { recordEveConversationActivity } from "../db/owned-chats";
 import { ingestEveUsage } from "./usage";
 import { listEveUsageBindings } from "@/lib/db/eve-usage-bindings";
 import { recoverEveCreations } from "./recover-creations";
-import { tryEveAccountingWrite } from "./accounting-log";
+import {
+  reportEveAccountingIssue,
+  tryEveAccountingWrite,
+} from "./accounting-log";
 
 const MAX_CONCURRENT_USAGE_READS = 4;
 
@@ -74,7 +77,8 @@ const reconcileOwnerStreams = async (
   ownerId: string,
   sweepDue: boolean,
   unpricedSessions: Readonly<ReadonlySet<string>>,
-  sessionId?: string
+  sessionId?: string,
+  sourceBranchId?: string
 ): Promise<void> => {
   // A cooldown limits history reads, never ownership or retirement checks.
   const ownerBindings = await listEveUsageBindings(ownerId, sweepDue);
@@ -132,6 +136,13 @@ const reconcileOwnerStreams = async (
       );
     }
   }
+  // A missing historical root can be retried at its unchanged checkpoint.
+  // Require a successful peer read to distinguish this from a worker-wide outage.
+  let missing: MissingUsageHistoryError | undefined;
+  let healthy = false;
+  const rootsWithChildren = new Set(
+    ownerChildren.map((child) => child.rootSessionId)
+  );
   const pending = bindings.values();
   let failure:
     | {
@@ -157,8 +168,26 @@ const reconcileOwnerStreams = async (
             next.value.sessionId,
             unpricedSessions.has(next.value.sessionId)
           );
+          healthy = true;
         }
       } catch (error) {
+        const id = next.value.sessionId;
+        if (
+          error instanceof MissingUsageHistoryError &&
+          typeof id === "string" &&
+          error.context.sessionId === id &&
+          id !== sessionId &&
+          (sourceBranchId === undefined || next.value.id !== sourceBranchId) &&
+          !rootsWithChildren.has(id)
+        ) {
+          reportEveAccountingIssue(
+            { ownerId, sessionId: id },
+            "missing-history",
+            error
+          );
+          missing ??= error;
+          continue;
+        }
         failure ??= {
           cause:
             error instanceof AdmissionError
@@ -187,17 +216,27 @@ const reconcileOwnerStreams = async (
   if (failure) {
     throw failure.cause;
   }
+  if (!healthy && missing) {
+    throw missing;
+  }
 };
 
 const reconcileEveOwnerUsage = async (
   ownerId: string,
-  sessionId?: string
+  sessionId?: string,
+  sourceBranchId?: string
 ): Promise<void> => {
   await recoverEveCreations(ownerId);
   // Hooks record normal usage. Check the active stream on every send and
   // sweep all owner sessions periodically to recover missed receipts.
   await withUsageReconciliation(ownerId, async (sweepDue, unpricedSessions) => {
-    await reconcileOwnerStreams(ownerId, sweepDue, unpricedSessions, sessionId);
+    await reconcileOwnerStreams(
+      ownerId,
+      sweepDue,
+      unpricedSessions,
+      sessionId,
+      sourceBranchId
+    );
   });
 };
 

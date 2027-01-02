@@ -1,8 +1,10 @@
 "use client";
 
+import type { ChatBootstrap } from "@/lib/conversations/chat-bootstrap";
 import { createContext, useContext } from "react";
 import type { ContextType } from "react";
 
+import type { EditPreview } from "@/lib/eve/conversation-intent";
 import type { LogicalChat, LogicalChatSnapshot } from "@/lib/eve/logical-chat";
 import type { ReadonlyEveMessageInput } from "@/lib/eve/readonly-message-types";
 
@@ -23,6 +25,10 @@ export const useLogicalChat = (): NonNullable<
 };
 
 export interface OpenRequest {
+  readonly bootstrap?: ChatBootstrap | null;
+  readonly requestedBranch?: string | null;
+  readonly edit?: EditPreview;
+  readonly stillSelected?: () => boolean;
   readonly id: string;
   readonly sessionId: string;
   readonly ownerId: string;
@@ -35,8 +41,13 @@ export interface OpenRequest {
   readonly getFollowUpDraft?: () => string;
 }
 
-export const NewChatContext = createContext({
+export const NewChatContext = createContext<{
+  readonly revision: number;
+  readonly historyMode: "pushState" | "replaceState";
+  readonly isCurrent: () => boolean;
+}>({
   revision: 0,
+  historyMode: "pushState",
   isCurrent: (): boolean => true,
 });
 

@@ -34,7 +34,7 @@ interface ConversationBranchListing {
   rootId: string;
 }
 
-type ConversationBranch = Pick<
+type ConversationBranch = { readonly forkPrefixLength?: number | null } & Pick<
   ConversationRow,
   | "createdAt"
   | "firstMessage"
@@ -353,6 +353,10 @@ const listEveConversationBranches = async (
       firstMessage: eveConversation.firstMessage,
       forkKind: eveConversation.forkKind,
       forkMessageId: eveConversation.forkMessageId,
+      // Return topology only. Never serialize the copied transcript for sibling discovery.
+      forkPrefixLength: sql<
+        number | null
+      >`case when jsonb_typeof(${eveConversation.initialSeed}->'messages')='array' then jsonb_array_length(${eveConversation.initialSeed}->'messages') end`,
       forkTurnId: eveConversation.forkTurnId,
       id: eveConversation.id,
       initialModelId: eveConversation.initialModelId,

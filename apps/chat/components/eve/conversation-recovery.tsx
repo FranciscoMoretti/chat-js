@@ -1,5 +1,10 @@
 "use client";
-import { pendingChatPath } from "@/lib/conversations/creation-storage";
+import { createAttempt, reduceIntent } from "@/lib/eve/conversation-intent";
+import type {
+  CreateState,
+  CreationRequest,
+} from "@/lib/eve/conversation-intent";
+import { creationPath } from "@/lib/conversations/creation-storage";
 import { projectCreationScope } from "@/lib/conversations/project-creation";
 
 import { withTaskCleanup } from "@/components/task-cleanup";
@@ -88,7 +93,7 @@ const emptyRecoveryMessage = (
     failure,
   }: {
     readonly loaded: boolean;
-    readonly pending: ReturnType<typeof readCreationRequest>;
+    readonly pending: CreationRequest | undefined;
     readonly rejected: boolean;
     readonly failure: string;
   },
@@ -98,6 +103,13 @@ const emptyRecoveryMessage = (
   loaded && !pending && !rejected && !failure && !initialFailure
     ? message
     : undefined;
+
+const recoveryState = (intent: CreateState, initiallyRejected: boolean) => ({
+  pending: "attempt" in intent ? intent.attempt.request : undefined,
+  rejected:
+    initiallyRejected ||
+    (intent.kind === "failed" && intent.failure.kind === "rejected"),
+});
 
 export const ConversationRecovery = ({
   ownerId,
@@ -128,14 +140,12 @@ export const ConversationRecovery = ({
   const store = useMemo(
     () =>
       createClientSnapshot<{
-        pending: ReturnType<typeof readCreationRequest>;
-        rejected: boolean;
+        intent: CreateState;
         loaded: boolean;
         failure: string;
       }>(
         {
-          pending: undefined,
-          rejected: initiallyRejected,
+          intent: { kind: "draft" },
           loaded: false,
           failure: "",
         },
@@ -148,9 +158,16 @@ export const ConversationRecovery = ({
             return {
               ...current,
               loaded: true,
-              pending: matchesSavedRequest(saved, operationId, scope)
-                ? saved
-                : undefined,
+              intent:
+                saved && matchesSavedRequest(saved, operationId, scope)
+                  ? reduceIntent(current.intent, {
+                      kind: "restore",
+                      attempt: createAttempt(saved),
+                      failure: initiallyRejected
+                        ? { kind: "rejected", notice: initialFailure }
+                        : { kind: "unconfirmed", notice: initialFailure },
+                    })
+                  : current.intent,
             };
           } catch {
             return {
@@ -161,30 +178,31 @@ export const ConversationRecovery = ({
           }
         }
       ),
-    [ownerId, operationId, scope, initiallyRejected]
+    [ownerId, operationId, scope, initiallyRejected, initialFailure]
   );
   const recovery = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getServerSnapshot
   );
-  const { pending, rejected, loaded, failure } = recovery;
-  const { setRejected, setFailure } = useMemo(
-    () => ({
-      setRejected: (value: boolean): void => {
-        store.set("rejected", value);
-      },
-      setFailure: (value: string): void => {
-        store.set("failure", value);
-      },
-    }),
-    [store]
-  );
-
+  const { intent, loaded, failure } = recovery;
+  const { pending, rejected } = recoveryState(intent, initiallyRejected);
+  const setFailure = (value: string): void => {
+    store.set("failure", value);
+  };
   const retry = async (): Promise<void> => {
-    if (!pending || !scope || lock.current) {
+    if (!pending || !scope || lock.current || intent.kind !== "failed") {
       return;
     }
+    const { id } = intent.attempt;
+    const next = reduceIntent(store.getSnapshot().intent, {
+      kind: "retry",
+      id,
+    });
+    if (next.kind !== "submitting") {
+      return;
+    }
+    store.set("intent", next);
     lock.current = true;
     setBusy(true);
     setFailure("");
@@ -204,13 +222,17 @@ export const ConversationRecovery = ({
             pending,
             scope
           );
+          store.set("intent", reduceIntent(next, { kind: "bind", id }));
           if (
             !navigation.isCurrent() ||
             sourcePath !== globalThis.location.pathname
           ) {
             return;
           }
-          if (hasText(followUpDraft)) {
+          if (
+            hasText(followUpDraft) ||
+            sourcePath === creationPath(ownerId, pending.operationId)
+          ) {
             await openRuntime({
               ...binding,
               operation: pending,
@@ -225,12 +247,21 @@ export const ConversationRecovery = ({
             globalThis.location.replace(`/chat/${binding.id}`);
           }
         } catch (error) {
-          if (
+          const declined =
             error instanceof CreationRejectedError &&
             error.code === "project_not_found" &&
-            context !== undefined
-          ) {
-            setRejected(true);
+            context !== undefined;
+          store.update((current) => ({
+            ...current,
+            intent: reduceIntent(current.intent, {
+              kind: "fail",
+              id,
+              failure: declined
+                ? { kind: "rejected", notice: error.message }
+                : { kind: "unconfirmed", notice: creationRetryMessage(error) },
+            }),
+          }));
+          if (declined) {
             return;
           }
           setFailure(creationRetryMessage(error));
@@ -253,7 +284,7 @@ export const ConversationRecovery = ({
         context,
         pending.operationId
       );
-      globalThis.location.assign(pendingChatPath(next.operationId));
+      globalThis.location.assign(creationPath(ownerId, next.operationId));
     } catch {
       setFailure(
         "We couldn’t move your message. Check your draft in New Chat."
@@ -262,7 +293,7 @@ export const ConversationRecovery = ({
   };
 
   const emptyMessage = emptyRecoveryMessage(
-    recovery,
+    { pending, rejected, loaded, failure },
     missingRequestMessage,
     initialFailure
   );

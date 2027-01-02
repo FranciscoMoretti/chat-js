@@ -3,7 +3,7 @@ import "../../registry/visual/setup";
 import type * as EveClient from "eve/client";
 import type { Answer } from "eve/events";
 import { MotionGlobalConfig } from "motion/react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { AnchorHTMLAttributes } from "react";
 import superjson, { serialize } from "superjson";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -129,6 +129,10 @@ vi.mock("@/chatjs/plugins/desktop/desktop-auth-client", () => ({
 vi.mock("@/lib/db/eve-creation", () => ({
   getEveCreation: () => Promise.resolve(route.server.conversation),
 }));
+vi.mock("@/lib/conversations/chat-bootstrap", () => ({
+  loadChatBootstrap: () => Promise.resolve(undefined),
+}));
+
 vi.mock("@/lib/db/eve-queries", () => ({
   getEveChatPageConversation: () => Promise.resolve(route.server.conversation),
   listEveConversations: (
@@ -171,7 +175,6 @@ vi.mock("eve/client", async (importOriginal) => {
 // native data stays stable between events, but the real hook returns a new wrapper on every render.
 vi.mock("eve/react", () => {
   const statuses = { ready: "idle", streaming: "busy", resuming: "resuming" };
-  let agents = new WeakMap<readonly EveClient.EveMessage[], object>();
   let histories = new WeakMap<
     readonly EveClient.SessionStreamEvent[],
     EveClient.ConversationState
@@ -179,7 +182,6 @@ vi.mock("eve/react", () => {
   // One empty list per session, so a session with no transcript keeps its own agent across renders.
   let noTranscripts = new Map<string, readonly EveClient.EveMessage[]>();
   beforeEach(() => {
-    agents = new WeakMap();
     histories = new WeakMap();
     noTranscripts = new Map();
   });
@@ -203,6 +205,11 @@ vi.mock("eve/react", () => {
       onEvent?: (event: EveClient.SessionStreamEvent) => void;
     }) => {
       const sessionId = initialSession?.sessionId ?? "";
+      // Sessions may share identical transcripts. Each mounted hook owns its own cursor and actions.
+      const agents = useMemo(
+        () => new WeakMap<readonly EveClient.EveMessage[], object>(),
+        []
+      );
       const [resuming, setResuming] = useState(false);
       const resume = useCallback(async () => {
         if (!route.agentResume) {

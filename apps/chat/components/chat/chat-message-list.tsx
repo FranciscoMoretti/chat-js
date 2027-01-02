@@ -67,6 +67,10 @@ export interface ChatMessageListProps {
     message: ReadonlyEveMessage,
     response: ReadonlyEveMessage
   ) => void;
+  readonly recovery?: {
+    readonly messageId: string;
+    readonly content: ReadonlyReactNode;
+  };
   readonly editor?: {
     readonly messageId: string;
     readonly content: ReadonlyReactNode;
@@ -355,6 +359,7 @@ export const ChatMessageList = ({
   messages,
   messageKey,
   disabled,
+  recovery,
   actionsDisabled = disabled,
   view,
   ...props
@@ -389,11 +394,20 @@ export const ChatMessageList = ({
       precedingUser = message;
     }
   }
+  // Replacing an optimistic ID must never re-anchor an older user turn.
+  const latestUser = precedingUser;
   return messages.map((message, index) => (
     <MessageScrollerItem
       key={messageKey?.(message) ?? message.id}
       messageId={messageKey?.(message) ?? message.id}
-      scrollAnchor={message.role === "user"}
+      scrollAnchor={message === latestUser}
+      // Keep the anchor measured across the handoff from pending to streaming.
+      className={
+        (message === latestUser && props.editor?.messageId !== message.id) ||
+        (disabled && message === messages.at(-1))
+          ? "[content-visibility:visible]"
+          : undefined
+      }
     >
       <EveMessageRow
         {...props}
@@ -405,6 +419,7 @@ export const ChatMessageList = ({
         interactionsByCall={interactionsByCall}
         view={view}
       />
+      {recovery?.messageId === message.id && recovery.content}
     </MessageScrollerItem>
   ));
 };

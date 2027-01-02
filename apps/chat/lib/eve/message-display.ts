@@ -1,4 +1,8 @@
-import type { ConversationState, SessionStreamEvent } from "eve/client";
+import type {
+  ConversationState,
+  EveMessage,
+  SessionStreamEvent,
+} from "eve/client";
 import type { ReadonlyEveMessage } from "./readonly-message-types";
 import type { UiToolName } from "@/lib/ai/types";
 import { eveToolMetadata } from "./message-tool-selection";
@@ -103,4 +107,34 @@ export const projectEveMessageDisplay = <
         : message;
     }),
   };
+};
+
+// Keep the hook's ordering, optimistic messages and live answers. The event
+// projection can already contain a delivery the hook is holding for a receipt.
+// Only borrow durable IDs for consumed user messages, in delivery order per turn.
+export const withDeliveryIds = (
+  live: readonly EveMessage[],
+  confirmed: readonly EveMessage[]
+): readonly EveMessage[] => {
+  const byTurn = new Map<string, string[]>();
+  for (const message of confirmed) {
+    const turn = message.metadata?.turnId;
+    if (message.role === "user" && turn !== undefined) {
+      const ids = byTurn.get(turn) ?? [];
+      ids.push(message.id);
+      byTurn.set(turn, ids);
+    }
+  }
+  return live.map((message) => {
+    const turn = message.metadata?.turnId;
+    if (
+      message.role !== "user" ||
+      turn === undefined ||
+      message.metadata?.optimistic
+    ) {
+      return message;
+    }
+    const id = byTurn.get(turn)?.shift();
+    return id === undefined || id === message.id ? message : { ...message, id };
+  });
 };

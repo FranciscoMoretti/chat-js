@@ -1,11 +1,5 @@
-import React from "react";
+import { ChatLoadingShell } from "@/components/chat-loading-shell";
 
-import { WithSkeleton } from "@/components/with-skeleton";
-
-const Loading = (): React.JSX.Element => (
-  <WithSkeleton className="h-full w-full" isLoading>
-    <div className="flex h-dvh w-full" />
-  </WithSkeleton>
-);
-
-export default Loading;
+export default function Loading() {
+  return <ChatLoadingShell />;
+}

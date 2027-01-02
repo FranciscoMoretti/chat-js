@@ -45,6 +45,8 @@ Chat records a dispatch claim before it asks EVE to start a session. A draft tha
 
 When a billing provider is installed, Chat records each model attempt under a unique ID and supported tool calls under their session and call IDs. It reconciles tool receipts against the EVE event stream. Replaying the same receipt does not duplicate usage. A new model attempt can incur new usage. If reconciliation fails, Chat can prevent new work.
 
+A missing historical session can wait for the next sweep only when EVE explicitly reports that the session is missing, Chat has already checkpointed it, and another root stream is readable. Chat keeps the cursor unchanged and logs the gap. This exception excludes the current session, the source of a fork, roots with known children and streams awaiting pricing. Permission errors, timeouts and unexpected responses still block admission.
+
 Without a billing provider, the worker operator covers model costs. EVE still records its native usage events. Installing [Credits](/plugins/credits) adds balance checks, model accounting and settlement in Chat.
 
 ## Tools and infrastructure

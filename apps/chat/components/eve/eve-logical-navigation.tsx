@@ -15,16 +15,16 @@ export const EveLogicalVersions = ({
   readonly disabled: boolean;
 }): ReactJSX.Element => {
   const { controller } = useLogicalChat();
-  const { ids, index } = controller.siblings(branchId, messageId);
+  const { items, index } = controller.versions(branchId, messageId);
   const select = (offset: number): void => {
-    const id = ids[index + offset];
-    if (!disabled && id) {
-      controller.selectNode(id);
+    const version = items.at(index + offset);
+    if (!disabled && index + offset >= 0 && version) {
+      controller.selectVersion(version);
     }
   };
   return (
     <MessageSiblingsView
-      count={ids.length}
+      count={items.length}
       index={Math.max(0, index)}
       disabled={disabled}
       onNext={() => {

@@ -2,11 +2,7 @@
 import { ChatActions } from "@/integrations/chat/slots";
 import type { EveHistoryInput } from "@/lib/conversations/history-input";
 
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { isToday, isYesterday, subMonths, subWeeks } from "date-fns";
 import { useActiveChatId } from "../chat/chat-navigation";
 import type { JSX as ReactJSX } from "react";
@@ -110,12 +106,6 @@ export const ConversationList = ({
       ) => page.items
     ) ?? [];
   const routeId = useActiveChatId();
-  const selectedIdentity = useQuery(
-    trpc.eve.get.queryOptions(
-      { id: routeId ?? "" },
-      { enabled: routeId !== null }
-    )
-  );
   const hadPendingTitle = useRef(false);
   const titlePollStartedAt = useRef<number | undefined>(undefined);
   const hasPendingTitle = conversations.some(
@@ -251,7 +241,7 @@ export const ConversationList = ({
                     return (
                       <SidebarChatItem
                         {...actions}
-                        isActive={selectedIdentity.data?.chatId === item.id}
+                        isActive={routeId === item.id}
                         key={item.id}
                         onPin={(id, isPinned) => {
                           pin.mutate({ id, isPinned });

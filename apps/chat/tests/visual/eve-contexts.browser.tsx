@@ -10,6 +10,11 @@ import { mountNative } from "@/tests/visual/native-eve-fixture";
 import { unmount } from "@/tests/visual/primitive-mount";
 import { SidebarSections } from "@/integrations/chat/slots";
 
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 const registrationState = vi.hoisted(() => ({ present: true }));
 vi.mock("@/providers/session-provider", async (importOriginal) => ({
   ...(await importOriginal<typeof SessionModule>()),

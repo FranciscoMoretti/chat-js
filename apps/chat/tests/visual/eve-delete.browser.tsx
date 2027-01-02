@@ -20,6 +20,7 @@ const navigation = vi.hoisted(() => ({
   setOpenMobile: vi.fn<(open: boolean) => void>(),
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/chat/22222222-2222-4222-8222-222222222222",
   useParams: () => ({ chatId: "22222222-2222-4222-8222-222222222222" }),
   useRouter: () => navigation,
 }));

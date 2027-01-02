@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { TestInfo } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 
 import { textPdf } from "./eve-attachment-fixtures";
 
@@ -141,6 +141,52 @@ const chatPath = /\/chat\/[a-f\d-]+$/u;
 const visualStyle =
   "nextjs-portal, #react-scan-toolbar, #react-scan-root, .tsqd-parent-container { visibility: hidden !important; }";
 
+const checkHistoryDuringSend = async (page: Page, saved: string) => {
+  const release: PromiseWithResolvers<void> = Promise.withResolvers();
+  let requests = 0;
+  await page.route("**/api/agent-conversations", async (route) => {
+    requests += 1;
+    await release.promise;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  const expand = page.getByRole("button", {
+    name: "Expand sidebar",
+    exact: true,
+  });
+  if (await expand.isVisible()) {
+    await expand.click();
+  }
+  const previous = page
+    .locator(`a[href="${new URL(saved).pathname}"]:visible`)
+    .first();
+  await expect(previous).toBeVisible();
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Pending while opening history");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  try {
+    await expect.poll(() => requests).toBe(1);
+    const pending = page.url();
+    expect(pending).not.toBe(saved);
+    const response = page.waitForResponse("**/api/agent-conversations");
+    await previous.click();
+    await expect(page).toHaveURL(saved);
+    await expect(page.getByRole("log")).toContainText("Followup ready");
+    release.resolve();
+    await response;
+    await expect(page).toHaveURL(saved);
+    await page.goBack();
+    await expect(page).toHaveURL(pending);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(saved);
+    await expect(page.getByRole("log")).toContainText("Followup ready");
+    expect(requests).toBe(1);
+  } finally {
+    release.resolve();
+  }
+};
+
 test("registered first send keeps its document and optimistic message through stream attachment", async ({
   page,
 }, testInfo: Readonly<Pick<TestInfo, "outputPath">>) => {
@@ -202,8 +248,13 @@ test("registered first send keeps its document and optimistic message through st
         { once: true }
       );
     }, message);
-    creation.resolve();
     await expect(page).toHaveURL(chatPath);
+    const address = page.url();
+    const created = page.waitForResponse("**/api/agent-conversations");
+    creation.resolve();
+    const response = await created;
+    expect(response.ok()).toBe(true);
+    await expect(page).toHaveURL(address);
     await expect(page.getByRole("log")).toContainText(message);
     await page.screenshot({
       animations: "disabled",
@@ -240,12 +291,16 @@ test("registered first send keeps its document and optimistic message through st
     await expect(
       page.getByRole("log").getByText("Followup ready", { exact: true })
     ).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(address);
     await page.goBack();
+    await expect(page).toHaveURL("/");
     await expect(input).toHaveValue("");
     await page.goForward();
+    await expect(page).toHaveURL(address);
     await expect(page.getByRole("log")).toContainText("Followup ready");
     expect(documents).toBe(0);
     await page.reload();
+    await expect(page).toHaveURL(address);
     await expect(page.getByRole("log")).toContainText("Followup ready");
     await expect(
       page.getByRole("log").getByText(message, { exact: true })
@@ -253,6 +308,7 @@ test("registered first send keeps its document and optimistic message through st
     await page.getByRole("link", { name: /^New Chat/u }).click();
     await expect(input).toHaveValue("");
     await expect(page.getByRole("log")).toHaveCount(0);
+    await checkHistoryDuringSend(page, address);
   } finally {
     creation.resolve();
     stream.resolve();

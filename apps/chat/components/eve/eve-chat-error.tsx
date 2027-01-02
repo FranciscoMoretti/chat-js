@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  creationRetryMessage,
-  messageNotSent,
-} from "@/lib/conversations/create-conversation";
+import { creationRetryMessage } from "@/lib/conversations/create-conversation";
 import { cn } from "@/lib/utils";
 import { CircleAlert } from "@/components/app-icons";
 
@@ -46,12 +43,7 @@ export const MessageFailure = ({
       aria-hidden="true"
       className="text-destructive size-4 shrink-0"
     />
-    <span
-      className={cn(
-        (message === messageNotSent || message === creationRetryMessage()) &&
-          "sr-only"
-      )}
-    >
+    <span className={cn(message === creationRetryMessage() && "sr-only")}>
       {message}
     </span>
   </span>

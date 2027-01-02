@@ -1,7 +1,7 @@
 import { conversationOf } from "eve/client";
 import type { SessionStreamEvent } from "eve/client";
 import { expect, it } from "vitest";
-import { projectEveMessageDisplay } from "./message-display";
+import { projectEveMessageDisplay, withDeliveryIds } from "./message-display";
 
 const received = (
   position: number,
@@ -102,4 +102,28 @@ it("does not decorate pending optimistic messages even when their id matches", (
     [{ kind: "send", deliveryId: "accepted", selectedTool: "generateImage" }]
   );
   expect(projected.messages[0]?.metadata?.custom).toBeUndefined();
+});
+
+it("keeps one row when the event stream beats the native send receipt", () => {
+  const user = {
+    role: "user",
+    parts: [],
+    metadata: { turnId: "turn" },
+  } as const;
+  const first = { ...user, id: "first" };
+  const second = { ...user, id: "second" };
+  const pending = {
+    ...user,
+    id: "local",
+    metadata: { optimistic: true },
+  } as const;
+  const confirmed = [first, second];
+  const earlier = { ...user, id: "local-first" };
+  expect(withDeliveryIds([earlier, pending], confirmed)).toEqual([
+    first,
+    pending,
+  ]);
+  expect(
+    withDeliveryIds([earlier, { ...user, id: "local" }], confirmed)
+  ).toEqual(confirmed);
 });

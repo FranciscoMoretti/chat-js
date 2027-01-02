@@ -9,7 +9,7 @@ import { EveUsageReconciliationBusyError } from "../eve/usage-reconciliation-bus
 
 import { CreationRejectedError } from "./creation-contract";
 
-export const messageNotSent = "Message not sent.";
+const CREATION_TIMEOUT_MS = 30_000;
 
 class CreationNoticeError extends Error {
   override name = "CreationNoticeError";
@@ -23,10 +23,11 @@ const requestConversation = async (
   operation: ReadonlyNativeSurface<z.infer<typeof createConversationInput>>
 ): Promise<z.infer<typeof conversationBinding>> => {
   let retriedSpendingCheck = false;
+  const retryUntil = Date.now() + CREATION_TIMEOUT_MS / 2;
   const controller = new AbortController();
   const deadline = setTimeout(() => {
     controller.abort();
-  }, 30_000);
+  }, CREATION_TIMEOUT_MS);
   try {
     return await retryEveAdmission(async () => {
       const response = await fetch("/api/agent-conversations", {
@@ -66,8 +67,12 @@ const requestConversation = async (
           response.status === 503 &&
           failure.code === "spending_check_unavailable"
         ) {
-          if (retriedSpendingCheck) {
-            throw new CreationNoticeError(messageNotSent);
+          // Skip retries after a slow check. An abort
+          // during retry would turn a known preflight failure into an unknown send.
+          if (retriedSpendingCheck || Date.now() >= retryUntil) {
+            throw new CreationNoticeError(
+              "We couldn’t check your credits. Try again in a moment."
+            );
           }
           retriedSpendingCheck = true;
           throw new EveUsageReconciliationBusyError();

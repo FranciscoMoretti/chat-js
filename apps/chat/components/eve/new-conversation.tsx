@@ -1,8 +1,13 @@
 "use client";
 
 import React, { useSyncExternalStore } from "react";
+import { useMounted } from "@/hooks/use-mounted";
 import { Spinner } from "@/components/ui/spinner";
-import { pendingChatPath } from "@/lib/conversations/creation-storage";
+import { notFound } from "next/navigation";
+import {
+  addressedOperation,
+  creationPath,
+} from "@/lib/conversations/creation-storage";
 import { NewChatContext } from "./eve-logical-context";
 import { EveComposer } from "./eve-composer";
 import { NewConversationView } from "./new-conversation-view";
@@ -26,8 +31,9 @@ export const NewConversation = (
     subscribeToTraversal,
     () =>
       activeOperationId === undefined ||
-      !globalThis.location.pathname.startsWith("/chat/pending/") ||
-      globalThis.location.pathname === pendingChatPath(activeOperationId),
+      contextual ||
+      globalThis.location.pathname ===
+        creationPath(props.ownerId, activeOperationId),
     () => true
   );
   if (!addressed) {
@@ -49,6 +55,37 @@ export const NewConversation = (
           }}
         />
       }
+    />
+  );
+};
+
+// A send may still be in transit, so the database has no row yet.
+export const LocalCreation = ({
+  ownerId,
+  chatId,
+}: {
+  readonly ownerId: string;
+  readonly chatId: string;
+}): React.JSX.Element => {
+  const mounted = useMounted();
+  const operationId = React.useMemo(
+    () =>
+      mounted
+        ? addressedOperation(sessionStorage, ownerId, `/chat/${chatId}`)
+        : null,
+    [mounted, ownerId, chatId]
+  );
+  if (operationId === null) {
+    return <Spinner aria-label="Loading conversation" />;
+  }
+  if (operationId === undefined) {
+    notFound();
+  }
+  return (
+    <NewConversation
+      key={operationId}
+      ownerId={ownerId}
+      resume={{ operationId, firstMessage: "" }}
     />
   );
 };

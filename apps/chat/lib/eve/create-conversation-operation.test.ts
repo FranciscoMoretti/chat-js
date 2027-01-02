@@ -92,6 +92,11 @@ beforeEach(() => {
 it("creates the branch and first delivery in one request", async () => {
   const response = await createEveConversationOperation("owner", input);
   expect(response.status).toBe(200);
+  expect(mocks.reconcile).toHaveBeenCalledWith(
+    "owner",
+    undefined,
+    "source-chat"
+  );
   expect(mocks.request).toHaveBeenCalledOnce();
   expect(
     JSON.parse(z.string().parse(mocks.request.mock.calls[0]?.[2]?.body))
