@@ -61,11 +61,6 @@ export const pluginEntries = [
     composition: "contribute",
     registration: "installed-routers",
   }),
-  entry("configuration-schema.ts", {
-    composition: "contribute",
-    registration: "installed-plugin-config",
-    integration: "tools/configuration",
-  }),
   entry("instrumentation.ts", {
     app: "chat",
     composition: "contribute",

@@ -1,3 +1,4 @@
+import { renderAgentConfiguration } from "../packages/cli/src/helpers/agent-configuration";
 import { setupRequirements } from "../apps/site/components/create-preview/setup-guidance";
 import { collectEnvChecklist } from "../packages/cli/src/helpers/env-checklist";
 import { rejects } from "node:assert/strict";
@@ -451,16 +452,19 @@ test("gateway changes isolate picker and compaction models, including a picker p
   const agent = {
     ...defaultAgentConfiguration,
     model: id,
-    modelIds: [id],
     compaction: { model: id, threshold: 0.75 },
   };
-  const chat = { ...startingInstallation, agent };
+  const chat = {
+    ...startingInstallation,
+    app: { kind: "chat" as const, modelIds: [id] },
+    agent,
+  };
   for (const app of ["chat", "board"] as const) {
     const draft = reload(selectApplication(chat, app));
     const changed = selectGateway(draft.selection, "openai", draft.inactive);
     const exported = replay(changed.selection);
     expect(exported.agent?.model).toBeUndefined();
-    expect(exported.agent?.modelIds).toBeUndefined();
+    expect(exported.app).not.toHaveProperty("modelIds");
     expect(exported.agent?.compaction).toEqual({ threshold: 0.75 });
     expect(changed.paused).toBe(true);
     const back = selectGateway(
@@ -470,6 +474,7 @@ test("gateway changes isolate picker and compaction models, including a picker p
     );
     const restored = selectApplication(back.selection, "chat", back.inactive);
     expect(replay(restored.selection).agent).toEqual(agent);
+    expect(replay(restored.selection).app).toEqual(chat.app);
   }
 });
 
@@ -876,6 +881,59 @@ test("a connected Board cannot install a local agent runtime", async () => {
   await rejects(planFromCatalog(input), /needs Board’s own worker/u);
 });
 
+test("Board profiles require a deployment with native agent registration", async () => {
+  const input = {
+    ...selectApplication(startingInstallation, "board").selection,
+    app: { kind: "board", backend: "postgres" } as const,
+    plugins: ["multi-agent"],
+  };
+  const vercel = { ...input, hosting: { target: "vercel" as const } };
+  expect(
+    resolveInstallationSelection(vercel, catalog).issues.join(" ")
+  ).toContain("managed Board");
+  await rejects(planFromCatalog(vercel), /managed Board/u);
+  const local = { ...input, hosting: { target: "self-hosted" as const } };
+  expect(resolveInstallationSelection(local, catalog).issues).toEqual([]);
+  await planFromCatalog(local);
+});
+
+test("connected Board owns sync integrations and leaves native capabilities to the running worker", async () => {
+  const input = {
+    ...selectApplication(startingInstallation, "board").selection,
+    app: agentConnection({ kind: "board", backend: "managed" }, true),
+    plugins: [],
+  };
+  await Promise.all(
+    [
+      { channels: ["slack" as const] },
+      {
+        agent: {
+          model: "demo/worker",
+          reasoning: "high" as const,
+          defaultTools: false,
+          approval: "never" as const,
+          limits: { sessionTimeoutMs: 900 },
+        },
+      },
+      { eve: ["memory/file"] },
+      { eve: ["extension/agent-browser"] },
+      { eve: ["integration/board-github", "integration/board-repository"] },
+    ].map(async (change) => {
+      const selection = { ...input, ...change };
+      expect(
+        resolveInstallationSelection(selection, catalog).issues.join(" ")
+      ).toContain("worker project");
+      await rejects(planFromCatalog(selection), /worker project/u);
+    })
+  );
+  const sync = {
+    ...input,
+    eve: ["integration/board-slack", "integration/board-github"],
+  };
+  expect(resolveInstallationSelection(sync, catalog).issues).toEqual([]);
+  await planFromCatalog(sync);
+});
+
 test("the native Board extension is portable and cannot replace Board's own mount", async () => {
   const extension = "extension/board";
   await Promise.all(
@@ -1044,4 +1102,50 @@ test("an existing agent is a web application choice shared by Create, CLI and re
       app: { kind: "none", connectAgent: true },
     })
   ).toThrow();
+});
+
+test("standalone shows the CLI model without pinning the selection", () => {
+  const plan = resolveInstallationSelection(
+    installationSelectionSchema.parse({ app: { kind: "none" } }),
+    []
+  );
+  expect(plan.defaultModel).toBe("openai/gpt-5-mini");
+  expect(renderAgentConfiguration(plan.selection.agent).source).toContain(
+    `model: ${JSON.stringify(plan.defaultModel)}`
+  );
+  expect(plan.exportable?.app?.kind).toBe("none");
+  expect(plan.exportable?.agent?.model).toBeUndefined();
+  expect(plan.exportable?.gateway).toBeUndefined();
+});
+
+test.each(["none", "board"] as const)(
+  "%s rejects explicit conversation allowlists",
+  (kind) => {
+    const requested = { app: { kind, modelIds: ["test/only"] } };
+    expect(installationSelectionSchema.safeParse(requested).success).toBe(
+      false
+    );
+    expect(() =>
+      readCreateInstallation({ installation: JSON.stringify(requested) })
+    ).toThrow(/modelIds/u);
+  }
+);
+
+test("a Chat allowlist survives connection changes and CLI replay without configuring an agent", () => {
+  const app = { kind: "chat" as const, modelIds: ["example/reasoning"] };
+  const connected = agentConnection(app, true);
+  const recipe = replay(
+    installationSelectionSchema.parse({
+      app: connected,
+      plugins: [],
+      gateway: "vercel",
+    })
+  );
+  expect(recipe.app).toEqual({ ...app, connectAgent: true });
+  expect(recipe.agent).toBeUndefined();
+  expect(agentConnection(recipe.app, false)).toEqual(app);
+  expect(
+    installationSelectionSchema.safeParse({ agent: { modelIds: app.modelIds } })
+      .success
+  ).toBe(false);
 });

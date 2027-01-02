@@ -37,21 +37,23 @@ export const CategoryNavigation = ({
   readonly children: ReactNode;
   readonly channelCount?: number;
 }) => {
-  const { ui } = useInstallation();
+  const { ui, resolution } = useInstallation();
+  const channelOnly = resolution?.infrastructure.channelOnly === true;
   const { view, open, destination, remember } = useWorkspaceNavigation();
   const agent = prefix === "agent";
-  const channel = view === "channels";
-  const items: readonly Category[] = agent
-    ? [
-        ...sections,
-        {
-          id: "channels",
-          title: "Channels",
-          icon: <Network />,
-          count: channelCount,
-        },
-      ]
-    : sections;
+  const channel = view === "channels" && !channelOnly;
+  const items: readonly Category[] =
+    agent && !channelOnly
+      ? [
+          ...sections,
+          {
+            id: "channels",
+            title: "Channels",
+            icon: <Network />,
+            count: channelCount,
+          },
+        ]
+      : sections;
   const ref = useRef<HTMLElement>(null);
   const links = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(destination ?? sections[0]?.id);
@@ -151,9 +153,9 @@ export const CategoryNavigation = ({
     if (i < 0) {
       if (!agent) {
         return {
-          title: "Channels",
+          title: channelOnly ? "Agent" : "Channels",
           handleClick: () => {
-            open("channels");
+            open(channelOnly ? "agent" : "channels");
           },
         };
       }

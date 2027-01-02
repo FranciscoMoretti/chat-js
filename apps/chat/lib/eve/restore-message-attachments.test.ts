@@ -28,7 +28,13 @@ const mocks = vi.hoisted(() => {
     upload: vi.fn(),
   };
 });
-vi.mock("../config", () => ({ config: { attachments: { maxBytes: 10 } } }));
+vi.mock(import("@/lib/eve/attachment-type"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    attachmentPolicy: { ...actual.attachmentPolicy, maxBytes: 10 },
+  };
+});
 vi.mock("../db/eve-queries", () => ({
   getEveConversation: mocks.conversation,
 }));

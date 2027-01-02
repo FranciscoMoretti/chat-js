@@ -407,12 +407,16 @@ export const InstallationProvider = ({
       const { gateway } = selection;
       const next =
         gateway !== undefined && installation.gateway !== gateway
-          ? selectGateway(installation, gateway, inactive)
+          ? selectGateway(
+              { ...selection, gateway: installation.gateway },
+              gateway,
+              inactive
+            )
           : undefined;
       const parked = next?.inactive ?? inactive;
       const tracked = trackRegistrySelections(
         installation,
-        next ? { ...selection, agent: next.selection.agent } : selection,
+        next?.selection ?? selection,
         parked,
         catalogs
       );

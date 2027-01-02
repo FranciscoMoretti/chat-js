@@ -29,12 +29,49 @@ export const testPortableAgent = (
   cli: string,
   channelUrl: string
 ) => {
+  it.each(["chat", "board"])(
+    "a fresh %s supplies an agent without importing its host",
+    async (app) => {
+      const name = `fresh-${app}`;
+      await run(root, ["node", cli, "create", name, "--app", app, "--yes"]);
+      const src = path.join(root, name);
+      const tool = "agent/tools/cite.ts";
+      await mkdir(path.join(src, "agent/tools"), { recursive: true });
+      await writeFile(
+        path.join(src, tool),
+        capabilities["tools/cite.ts"].replace(
+          'import { cite } from "../lib/cite";',
+          capabilities["lib/cite.ts"]
+        )
+      );
+      const target = `${name}-standalone`;
+      await run(root, [
+        "node",
+        cli,
+        "create",
+        target,
+        "--app",
+        "none",
+        "--yes",
+        "--from-agent",
+        name,
+      ]);
+      await run(path.join(root, target), ["bun", "run", "agent:info"]);
+      expect(await Bun.file(path.join(root, target, tool)).exists()).toBe(true);
+      expect(
+        await Bun.file(
+          path.join(root, target, "agent/lib", app, "model.ts")
+        ).exists()
+      ).toBe(false);
+    }
+  );
+
   it("one authored EVE agent survives attaching, replacing and removing the web app", async () => {
     const original = path.join(root, "research");
     await mkdir(original);
     await writeFile(
       path.join(original, "package.json"),
-      JSON.stringify({ type: "module", dependencies: { eve: "1.32.0" } })
+      JSON.stringify({ type: "module", dependencies: { eve: "1.33.0" } })
     );
     const entry = `import { defineAgent } from "eve";
 export default defineAgent({model:"openai/gpt-5-mini", reasoning:"high", limits:{sessionUsage:()=>true}, approval: ({toolName})=>toolName==="cite"?"denied":undefined});
@@ -103,7 +140,7 @@ export default defineMemory({scope: byPrincipal, provider: { recall: {"turn.star
         "bun",
         "-e",
         `import assert from "node:assert/strict";
-import { agentOptions } from "./agent.config.ts";
+${app === "none" ? 'import agentOptions from "./agent/agent.ts";' : 'import {agentOptions} from "./agent/options.ts";'}
 import cite from "./agent/tools/cite";
 import profile from "./agent/memory/profile";
 const identity = { principalType:"user", principalId:"same", authenticator:"chatjs-gateway", issuer:"chatjs", attributes:{} };
@@ -124,12 +161,37 @@ assert.equal(agentOptions.approval({toolName:"cite"}),"denied");`,
         "-e",
         `import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+const config=JSON.parse(execFileSync(process.execPath,[${JSON.stringify(cli)},"config"],{encoding:"utf-8"}));
+assert.equal(config.installation.app.kind, ${JSON.stringify(app)});
+assert.equal(config.installation.infrastructure.target, "vercel");
+if (config.installation.app.kind !== "none") {
+  assert.ok(Array.isArray(config.installation.plugins));
+  assert.ok(Array.isArray(config.installation.tools));
+  assert.ok(config.installation.infrastructure.storage);
+}
 const info=JSON.parse(execFileSync(process.execPath,["node_modules/eve/bin/eve.js","info","--json"],{encoding:"utf-8"}));
 assert.equal(info.diagnostics.errors,0);
 assert.ok(info.tools.includes("cite"));
 assert.ok(info.skills.includes("literature-review"));`,
       ]);
       if (app !== "none") {
+        const sample = await readFile(path.join(dest, ".env.example"), "utf-8");
+        expect(sample).toContain("AUTH_GITHUB_ID=");
+        if (app === "board") {
+          expect(sample).not.toContain("BOARD_DATABASE_URL");
+          expect(sample).not.toContain("CRON_SECRET");
+        }
+        expect(sample).not.toMatch(
+          /AUTH_GOOGLE_ID|VERCEL_APP_CLIENT_ID|EVE_SANDBOX_IMAGE_TAG/u
+        );
+        const keys = sample
+          .split("\n")
+          .filter((line) => /^[A-Z_]+=/u.test(line))
+          .map((line) => line.split("=")[0]);
+        expect(new Set(keys).size).toBe(keys.length);
+        expect(
+          await Bun.file(path.join(dest, "integrations/models.ts")).exists()
+        ).toBe(false);
         await run(dest, ["bun", "run", "test:types"]);
       }
       return dest;
@@ -186,12 +248,20 @@ assert.ok(info.skills.includes("literature-review"));`,
     await run(standalone, [...eve, "add", channelUrl, "--yes", "--skip-setup"]);
     const rootEntry = path.join(standalone, "agent/agent.ts");
     const binding = `import { defineAgent } from "eve";
-import { agentOptions } from "../agent.config";
+import { agentOptions } from "./options";
 import { withBoardThreads } from "./lib/board-threads/standalone";
 import { research } from "./lib/research";
 export const board = withBoardThreads(agentOptions, research);
 export default defineAgent(board.agent);
 `;
+    const entrySource = await readFile(rootEntry, "utf-8");
+    const optionsSource = entrySource
+      .replace('import { defineAgent } from "eve";', "")
+      .replace("export default defineAgent(", "export const agentOptions = (");
+    await writeFile(
+      path.join(standalone, "agent/options.ts"),
+      optionsSource.replace("= (", "= ").replace(/\);\s*$/u, ";")
+    );
     await writeFile(rootEntry, binding);
     const behavior = "agent/lib/research.ts";
     const authored = 'export const research = {tools: ["cite"]};';

@@ -1,5 +1,5 @@
-import { webModels } from "@/integrations/models";
-import { agentConfig, agentModel } from "@/lib/agent-config";
+import { agentOptions } from "@/agent/options";
+import { modelPolicy } from "@/lib/model-policy";
 import type { ModelData } from "./model-data";
 import { languageModelChoices } from "./model-choices";
 import type { LanguageModelChoice } from "./model-choices";
@@ -7,11 +7,11 @@ import type { LanguageModelChoice } from "./model-choices";
 type AppModelDefinition = LanguageModelChoice;
 
 const getConfiguredWebChatModel = (
-  defaultModelId: string = agentModel
-): string => webModels.model ?? defaultModelId;
+  defaultModelId: string = agentOptions.model
+): string => modelPolicy.model ?? defaultModelId;
 
 const isWebChatModelAllowed = (modelId: string): boolean => {
-  const { modelIds } = webModels;
+  const { modelIds } = modelPolicy;
   return (
     modelIds === undefined ||
     modelIds.length === 0 ||
@@ -22,7 +22,7 @@ const isWebChatModelAllowed = (modelId: string): boolean => {
 const buildWebChatModels = (
   models: readonly ModelData[]
 ): AppModelDefinition[] =>
-  languageModelChoices(models, agentConfig).filter((model) =>
+  languageModelChoices(models, modelPolicy).filter((model) =>
     isWebChatModelAllowed(model.id)
   );
 

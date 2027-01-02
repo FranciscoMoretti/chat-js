@@ -3,13 +3,14 @@
 ## Repository
 
 - Use Bun for packages and scripts.
-- Apply the [design principles](apps/docs/core/architecture.mdx#design-principles). Evaluate each change from the perspective of a developer adopting and customizing the generated app.
+- Apply the [design principles](apps/docs/core/architecture.mdx#design-principles). Before adding a setting, identify its owner and check whether the runtime or an installed provider already supplies it. Evaluate each change from the perspective of a developer adopting and customizing the generated app.
 - Edit registry source in `packages/registry/src` and app-owned code in `apps/`. Never edit disposable [mirror files](packages/registry/mirror-manifest.json). Follow [registry development](packages/registry/DEVELOPMENT.md#sources-and-ownership).
 - Run `bun lint`, `bun test:types`, and the relevant tests before handing off code changes. Do not run a production build merely to type-check.
 
 ## Project configuration and releases
 
 - Share starter capabilities, defaults and selection changes between Create and the CLI through `packages/registry/`. Test both paths in `scripts/create-parity.test.ts`. Keep preview state out of the installed recipe.
+- For [model policy changes](apps/docs/customization/models.mdx#switching-gateways-during-setup), test switching gateways with the app active and inactive. Verify the packed starter reads conversation restrictions from `lib/model-policy.ts` and keeps them out of worker options and `package.json`.
 - When an optional feature adds or changes visible application UI, define its Create preview acceptance test before implementation and confirm it exposes the missing behavior. Verify enabling and disabling the feature changes the actual preview, or opens a representative scene using the installed UI with local fixtures. A screenshot of the selection checkbox alone is insufficient. Keep simulated data and actions in the Create preview.
 - Apply the [dependency rules](apps/docs/reference/plugin-api.mdx#storage-and-installation) through [the shared traversal](packages/registry/installation-graph.ts). Never infer a registry source from a required plugin ID.
 - Use [develop-plugin](.agents/skills/develop-plugin/SKILL.md) for plugin work and [release-chatjs](.agents/skills/release-chatjs/SKILL.md) for matched CLI and registry betas.
@@ -17,6 +18,7 @@
 ## Integration architecture
 
 - Follow the [native capability boundary](apps/docs/core/architecture.mdx#native-capabilities-and-application-plugins). Delegate installation, discovery, setup and execution to EVE. Justify local substitutes. Keep native source identical across distributions and verify recipe replay separately from service setup.
+- Apply the [participation principle](apps/docs/core/architecture.mdx#design-principles) to local and hosted agents. Identify what the native client cannot do before adding a CLI command or runtime-specific dispatch. Follow the [shared worker boundaries](apps/docs/core/architecture.mdx#how-a-request-reaches-the-agent). Keep app permissions, data and credit decisions in the owning app. Use scoped operations from a connected worker and keep workflow setup and erasure on the worker. Verify that disconnecting one app denies its operations while independent channels still work.
 - Test ordinary shadcn JSON alongside ChatJS items, regardless of publisher tooling. Require no ChatJS metadata or adapter for standalone EVE. Verify the worker before adding an enhancement, after removal and after reinstall.
 - Declare, explain and test starter conflicts, trust and identity restrictions in shared application policy. Check starter support, installed sources, configuration and runtime authorization separately. Publisher trust grants no runtime access. Create must never execute publisher code. Keep authoring code out of discovery and generated apps.
 - Use the same [public contracts](apps/docs/reference/plugin-api.mdx) for built-in and external items through installation, registration and execution. Extend the contract first if needed. Follow [file discovery](packages/registry/DEVELOPMENT.md#file-discovery) for `item.ts`, source and app variants. Never add a parallel registration list.

@@ -8,6 +8,7 @@ import { resolveProject } from "../../../registry/project-plan";
 import { presetFiles } from "../../../registry/agent-capabilities";
 import type { InstallationSelection } from "../../../registry/installation";
 import type { PackageManager } from "#cli/types";
+import { optionalDirectoryFiles } from "#cli/utils/installation-files";
 import { generateBaseline } from "#cli/utils/generate-baseline";
 import { runCommand } from "#cli/utils/run-command";
 import type { AgentRecipe, RecipeFile } from "./agent-recipe";
@@ -23,9 +24,6 @@ interface Stage {
 }
 export type WebConfiguration = Stage & {
   app: string;
-  agent: string;
-  gateway: string;
-  defaultModel: string;
 };
 export interface WebAssembly<Id extends string = WebApplicationId> {
   product: Id;
@@ -103,6 +101,20 @@ export const prepareWorker = async (
   recipe?: AgentRecipe
 ) => {
   const { id, assembly, capabilities, selection, packageManager } = plan;
+  await assembly.prepareWorker?.(
+    { cwd, selection, recipe },
+    capabilities.selected
+  );
+  // Capture app bindings before installing the user's native modules.
+  const host = new Set(
+    plan.infrastructure.web && !plan.infrastructure.channelOnly
+      ? await optionalDirectoryFiles(cwd, "agent")
+      : []
+  );
+  host.delete("agent/options.ts");
+  for (const tool of selection.agent?.disabledDefaultTools ?? []) {
+    host.delete(`agent/tools/${tool.slice("tool/".length)}.ts`);
+  }
   // Only explicit selections need files. EVE supplies implicit defaults itself.
   const modules = presetFiles.filter(
     (item) => plan.distribution.eve?.includes(item.id) === true
@@ -114,16 +126,14 @@ export const prepareWorker = async (
       await writeFile(file, item.source, { flag: "wx" });
     })
   );
-  await assembly.prepareWorker?.(
-    { cwd, selection, recipe },
-    capabilities.selected
-  );
   await installProjectChannels(
     cwd,
     selection.channels ?? [],
     packageManager,
-    id
+    id,
+    plan.infrastructure.workflows === "external"
   );
+  return host;
 };
 
 export const installWorker = async (

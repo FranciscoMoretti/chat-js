@@ -2,7 +2,7 @@ import { connectAgent } from "./lib/eve/worker-host";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { withEve } from "eve/next";
-import { application } from "./app.config";
+import project from "./package.json" with { type: "json" };
 import { workerApi } from "./lib/eve/worker-endpoint";
 
 const nextConfig: NextConfig = {
@@ -55,7 +55,7 @@ const configure = async (
   }
   const origin = process.env.WORKER_ORIGIN;
   if (
-    application.boardHosting === "self-hosted" ||
+    project.chatjs.hosting === "self-hosted" ||
     (phase === PHASE_DEVELOPMENT_SERVER &&
       origin !== undefined &&
       origin !== "")

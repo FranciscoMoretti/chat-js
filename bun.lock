@@ -38,13 +38,13 @@
         "@better-auth/core": "1.7.32",
         "@chat-adapter/github": "4.45.0",
         "@chat-adapter/slack": "4.45.0",
-        "@eve/board": "0.7.0",
+        "@eve/board": "0.8.0",
         "@shadcn/react": "0.3.1",
         "@streamdown/code": "^1.1.1",
         "@t3-oss/env-nextjs": "^0.13.8",
         "@tanstack/react-query": "^5.104.1",
         "@vercel/blob": "2.8.0",
-        "@vercel/board": "0.88.0",
+        "@vercel/board": "0.89.0",
         "@vercel/connect": "2.9.2",
         "@vercel/functions": "3.7.5",
         "@vercel/oidc": "3.2.0",
@@ -60,7 +60,7 @@
         "cn": "^0.5.0",
         "dotenv": "^17.2.3",
         "drizzle-orm": "0.45.4",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "files-sdk": "2.5.0",
         "lucide-react": "0.553.0",
         "mdast-util-from-markdown": "2.1.0",
@@ -141,7 +141,7 @@
         "date-fns": "^4.1.0",
         "dotenv": "^17.2.3",
         "drizzle-orm": "0.45.4",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "fast-deep-equal": "^3.1.3",
         "files-sdk": "2.5.0",
         "guarded-fetch": "^0.1.4",
@@ -261,7 +261,7 @@
         "@trpc/tanstack-react-query": "^11.1.2",
         "@ui-sdk/react": "0.1.0-beta.24",
         "@vercel/analytics": "^1.5.0",
-        "@vercel/board": "0.88.0",
+        "@vercel/board": "0.89.0",
         "ai": "7.0.137",
         "chat-js": "workspace:*",
         "class-variance-authority": "^0.7.1",
@@ -318,7 +318,7 @@
         "@chat-adapter/whatsapp": "4.45.0",
         "@types/node": "22.13.10",
         "chat": "4.45.0",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "typescript": "6.0.2",
       },
     },
@@ -343,7 +343,7 @@
         "@types/node": "22.13.10",
         "@types/react": "19.2.7",
         "@types/react-dom": "19.2.3",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "motion": "^12.23.24",
         "next": "16.5.0",
         "nuqs": "^2.8.5",
@@ -377,9 +377,9 @@
         "@chat-js/registry-validation": "workspace:*",
         "@types/bun": "latest",
         "@types/node": "22.13.10",
-        "@vercel/board": "0.88.0",
+        "@vercel/board": "0.89.0",
         "@vercel/sandbox": "3.3.0",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "next": "16.5.0",
         "playwright": "^1.59.1",
         "png2icons": "^2.0.1",
@@ -392,7 +392,7 @@
       "dependencies": {
         "@chat-adapter/github": "4.45.0",
         "@chat-adapter/slack": "4.45.0",
-        "@vercel/board": "0.88.0",
+        "@vercel/board": "0.89.0",
         "chat": "4.45.0",
         "files-sdk": "2.5.0",
       },
@@ -431,7 +431,7 @@
         "@base-ui/react": "^1.9.0",
         "@better-auth/electron": "1.7.32",
         "@chat-js/registry-validation": "workspace:*",
-        "@eve/board": "0.7.0",
+        "@eve/board": "0.8.0",
         "@hookform/resolvers": "^5.2.1",
         "@modelcontextprotocol/sdk": "^1.24.3",
         "@openrouter/ai-sdk-provider": "3.0.0",
@@ -448,7 +448,7 @@
         "@types/react": "19.2.7",
         "@types/react-dom": "19.2.3",
         "@vercel/blob": "2.4.0",
-        "@vercel/board": "0.88.0",
+        "@vercel/board": "0.89.0",
         "@vercel/oidc": "3.2.0",
         "ai": "7.1.23",
         "ajv": "8.18.0",
@@ -458,7 +458,7 @@
         "cmdk": "^1.1.1",
         "date-fns": "^4.1.0",
         "drizzle-orm": "^0.45.1",
-        "eve": "1.32.0",
+        "eve": "1.33.0",
         "files-sdk": "2.5.0",
         "geist": "^1.7.2",
         "guarded-fetch": "^0.1.4",
@@ -1035,7 +1035,7 @@
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
 
-    "@eve/board": ["@eve/board@0.7.0", "", { "dependencies": { "@vercel/board": "^0.87.1", "zod": "4.6.7" }, "peerDependencies": { "eve": ">=1.19.0" } }, "sha512-CIIAHzJEcfwY/8vSCFTz4Z0qvAKRgvZZcjbp0d48UvADB/XJjKtOi7BhjE1VqjpYRh0MYB3Lp0k8JJnwosT2kw=="],
+    "@eve/board": ["@eve/board@0.8.0", "", { "dependencies": { "@vercel/board": "^0.89.0", "zod": "4.6.7" }, "peerDependencies": { "eve": ">=1.19.0" } }, "sha512-Y0CuUYboZAcss4WCkMAe82uXD4PyAuY6eAqh+z0nRqb23lzJZKrdv7p2ZzJ1n8IoWDUsFeZe/h8hUQTnuRVjSA=="],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 
@@ -2125,7 +2125,7 @@
 
     "@vercel/blob": ["@vercel/blob@2.4.0", "", { "dependencies": { "async-retry": "^1.3.3", "is-buffer": "^2.0.5", "is-node-process": "^1.2.0", "throttleit": "^2.1.0", "undici": "^6.23.0" } }, "sha512-ncQ8CRb6XoEAYJwjOTRGpACRT6h/AeY+/33gLyeVxG5BIes27OPm1jmqreF+JHjcTmGhClTP+kBpmyLfbV0xew=="],
 
-    "@vercel/board": ["@vercel/board@0.88.0", "", { "dependencies": { "@vercel/oidc": "^6.0.3", "jose": "^6.2.12", "zod": "^4.6.5" }, "peerDependencies": { "@chat-adapter/github": "^4.41.1", "@chat-adapter/linear": "^4.41.1", "@chat-adapter/slack": "^4.41.1", "@vercel/blob": "^2.8.0", "@vercel/connect": "^2.3.4", "@vercel/queue": "*", "chat": "^4.41.1", "pg": "^8.11.0" }, "optionalPeers": ["@chat-adapter/github", "@chat-adapter/linear", "@chat-adapter/slack", "@vercel/blob", "@vercel/connect", "@vercel/queue", "chat", "pg"], "bin": { "vb": "./dist/cli.mjs", "board": "./dist/cli.mjs" } }, "sha512-pxwaBqJG8ubzU4FZl0bsJVC7LmuYj7zgycNSUqAsHWOJmL88MUXh3Uue888DTgwyVr624qH3+39fITrZeZ6Zng=="],
+    "@vercel/board": ["@vercel/board@0.89.0", "", { "dependencies": { "@vercel/oidc": "^6.0.3", "jose": "^6.2.12", "zod": "^4.6.5" }, "peerDependencies": { "@chat-adapter/github": "^4.41.1", "@chat-adapter/linear": "^4.41.1", "@chat-adapter/slack": "^4.41.1", "@vercel/blob": "^2.8.0", "@vercel/connect": "^2.3.4", "@vercel/queue": "*", "chat": "^4.41.1", "pg": "^8.11.0" }, "optionalPeers": ["@chat-adapter/github", "@chat-adapter/linear", "@chat-adapter/slack", "@vercel/blob", "@vercel/connect", "@vercel/queue", "chat", "pg"], "bin": { "vb": "./dist/cli.mjs", "board": "./dist/cli.mjs" } }, "sha512-zRrL7Sq7n8PzF+OBbPjtwb6rrZYc83OYmq3O+VciObqLFzxVFKkg7BUcSlQNRoV/Npoy3Q/XXPISfcn3IbHdAA=="],
 
     "@vercel/cli-config": ["@vercel/cli-config@0.6.1", "", { "dependencies": { "xdg-app-paths": "5.1.0", "zod": "^4.6.6" } }, "sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww=="],
 
@@ -2851,7 +2851,7 @@
 
     "etag": ["etag@1.8.1", "", {}, "sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg=="],
 
-    "eve": ["eve@1.32.0", "", { "dependencies": { "@opentelemetry/api": "^1.3.0", "nitro": "3.0.26123000", "rolldown": "1.6.0", "zod": "^4.6.7" }, "peerDependencies": { "@linqapp/sdk": "^0.47.1", "@nuxt/kit": "^4.0.0", "@nuxt/schema": "^4.0.0", "@workflow/world-postgres": ">=5.5.0 <5.10.0", "ai": "^7.1.20", "braintrust": "^3.0.0", "chat": "^4.42.0", "dd-trace": "^6.20.1", "just-bash": "^3.6.0", "next": "^16.0.0", "react": "^19.0.0", "solid-js": "^2.0.0", "svelte": "^5.0.0", "vite": "^8.3.3", "vue": "^3.5.0" }, "optionalPeers": ["@linqapp/sdk", "@nuxt/kit", "@nuxt/schema", "@workflow/world-postgres", "braintrust", "chat", "dd-trace", "just-bash", "next", "react", "solid-js", "svelte", "vite", "vue"], "bin": { "eve": "./bin/eve.js" } }, "sha512-DuFGmOdIcWcbYwYrr/2hgn7GUnuwI1qaz+uX60M6y3QrYSH7kZzLc2mz2snmTsptCLXbxMVrw5iN/gvuo1fpQg=="],
+    "eve": ["eve@1.33.0", "", { "dependencies": { "@opentelemetry/api": "^1.3.0", "nitro": "3.0.26123000", "rolldown": "1.6.0", "zod": "^4.6.7" }, "peerDependencies": { "@linqapp/sdk": "^0.47.1", "@nuxt/kit": "^4.0.0", "@nuxt/schema": "^4.0.0", "@workflow/world-postgres": ">=5.5.0 <5.10.0", "ai": "^7.1.20", "braintrust": "^3.0.0", "chat": "^4.42.0", "dd-trace": "^6.20.1", "just-bash": "^3.6.0", "next": "^16.0.0", "react": "^19.0.0", "solid-js": "^2.0.0", "svelte": "^5.0.0", "vite": "^8.3.3", "vue": "^3.5.0" }, "optionalPeers": ["@linqapp/sdk", "@nuxt/kit", "@nuxt/schema", "@workflow/world-postgres", "braintrust", "chat", "dd-trace", "just-bash", "next", "react", "solid-js", "svelte", "vite", "vue"], "bin": { "eve": "./bin/eve.js" } }, "sha512-+6S4De2YzEcUD0vQl+RL59F+jlvdyfdoEl3pPpuH2tQzAcKGvqMPCIY30dZTWDKuxZyUpIkhu3bGahn2qJB6QQ=="],
 
     "event-target-shim": ["event-target-shim@5.0.1", "", {}, "sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ=="],
 
@@ -5009,8 +5009,6 @@
 
     "@eslint/config-array/minimatch": ["minimatch@11.0.10", "", { "dependencies": { "@isaacs/nonrecursive-glob-match": "^1.1.0", "brace-expansion": "^5.0.12" } }, "sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw=="],
 
-    "@eve/board/@vercel/board": ["@vercel/board@0.87.1", "", { "dependencies": { "@vercel/oidc": "^6.0.3", "jose": "^6.2.12", "zod": "^4.6.5" }, "peerDependencies": { "@chat-adapter/github": "^4.41.1", "@chat-adapter/linear": "^4.41.1", "@chat-adapter/slack": "^4.41.1", "@vercel/blob": "^2.8.0", "@vercel/connect": "^2.3.4", "@vercel/queue": "*", "chat": "^4.41.1", "pg": "^8.11.0" }, "optionalPeers": ["@chat-adapter/github", "@chat-adapter/linear", "@chat-adapter/slack", "@vercel/blob", "@vercel/connect", "@vercel/queue", "chat", "pg"], "bin": { "vb": "./dist/cli.mjs", "board": "./dist/cli.mjs" } }, "sha512-wM2jvWco5j85qWLjTgWYBEHWWCSbB84X68UOXf/FTA5pOpG/7ZOIZQIR4FzWEE/RI4M/O0OZAliz8RIzjYgnkg=="],
-
     "@eve/board/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-kyOl3X0DuTiT1h2ft8r2fYO8JYtU9a9Xis/zBSiGArNaagCOWx90N1k2wxp18czFDH+OgcWGb5ZP/XMt3dcyPA=="],
@@ -6401,8 +6399,6 @@
 
     "@eslint/config-array/minimatch/brace-expansion": ["brace-expansion@5.1.2", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw=="],
 
-    "@eve/board/@vercel/board/@vercel/oidc": ["@vercel/oidc@6.0.8", "", { "dependencies": { "@vercel/cli-config": "0.6.4", "@vercel/cli-exec": "2.0.4" } }, "sha512-bP/o0Uv2viZ8hy9sz+aRDszVC49Jr9Z1gGfpBuRLCJSmXVHuXa2GOE1R+zgHjw9NTEd0KwFm6GPK7KXEdWitCg=="],
-
     "@inquirer/checkbox/ansi-escapes/type-fest": ["type-fest@0.21.3", "", {}, "sha512-t0rzBq87m3fVcduHDUFhKmyyX+9eo6WQjZvf51Ea/M0Q7+T374Jp1aUiyUl0GKxp8M/OETVHSDvmkyPgvX+X2w=="],
 
     "@inquirer/core/@types/node/undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
@@ -7381,10 +7377,6 @@
 
     "@electron/universal/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
 
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-config": ["@vercel/cli-config@0.6.4", "", { "dependencies": { "xdg-app-paths": "5.1.0", "zod": "^4.6.6" } }, "sha512-uzzTXQs08K3hrLRXQyk1d2D/5vc8+X4huEpi+p1q4kOka815Cruj2cuaQYeRqTOoxGSU6Vyzl7qTgEWq160g/Q=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec": ["@vercel/cli-exec@2.0.4", "", { "dependencies": { "execa": "5.1.1" } }, "sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw=="],
-
     "@inquirer/core/wrap-ansi/string-width/emoji-regex": ["emoji-regex@8.0.0", "", {}, "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="],
 
     "@inquirer/core/wrap-ansi/string-width/is-fullwidth-code-point": ["is-fullwidth-code-point@3.0.0", "", {}, "sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg=="],
@@ -7593,8 +7585,6 @@
 
     "@electron/rebuild/yargs/string-width/strip-ansi/ansi-regex": ["ansi-regex@5.0.1", "", {}, "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ=="],
 
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa": ["execa@5.1.1", "", { "dependencies": { "cross-spawn": "^7.0.3", "get-stream": "^6.0.0", "human-signals": "^2.1.0", "is-stream": "^2.0.0", "merge-stream": "^2.0.0", "npm-run-path": "^4.0.1", "onetime": "^5.1.2", "signal-exit": "^3.0.3", "strip-final-newline": "^2.0.0" } }, "sha512-8uSpZZocAZRBAPIEINJj3Lo9HyGitllczc27Eh5YYojjMFMn8yHMDMaUHE2Jqfq05D/wucwI4JGURyXt1vchyg=="],
-
     "@manypkg/find-root/find-up/locate-path/p-locate/p-limit": ["p-limit@2.3.0", "", { "dependencies": { "p-try": "^2.0.0" } }, "sha512-//88mFWSJx8lxCzwdAABTJL2MyWB12+eIY7MDL2SqLmAkeKU9qxRvWuSyTjm3FUmpBEMuFfckAIqEaVGUDxb6w=="],
 
     "@pierre/diffs/shiki/@shikijs/engine-javascript/oniguruma-to-es/oniguruma-parser": ["oniguruma-parser@0.12.2", "", {}, "sha512-6HVa5oIrgMC6aA6WF6XyyqbhRPJrKR02L20+2+zpDtO5QAzGHAUGw5TKQvwi5vctNnRHkJYmjAhRVQF2EKdTQw=="],
@@ -7732,18 +7722,6 @@
     "@chatjs/board/shadcn/ts-morph/@ts-morph/common/minimatch/brace-expansion": ["brace-expansion@5.1.2", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw=="],
 
     "@chatjs/chat/shadcn/ts-morph/@ts-morph/common/minimatch/brace-expansion": ["brace-expansion@5.1.2", "", { "dependencies": { "balanced-match": "^4.0.2" } }, "sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/get-stream": ["get-stream@6.0.1", "", {}, "sha512-ts6Wi+2j3jQjqi70w5AlN8DFnkSwC+MqmxEzdEALB2qXZYV3X/b1CTfgPLGJNMeAWxdPfU8FO1ms3NUfaHCPYg=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/human-signals": ["human-signals@2.1.0", "", {}, "sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/is-stream": ["is-stream@2.0.1", "", {}, "sha512-hFoiJiTl63nn+kstHGBtewWSKnQLpyb155KHheA1l39uvtO9nWIop1p3udqPcUd/xbF1VLMO4n7OI6p7RbngDg=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/npm-run-path": ["npm-run-path@4.0.1", "", { "dependencies": { "path-key": "^3.0.0" } }, "sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
-
-    "@eve/board/@vercel/board/@vercel/oidc/@vercel/cli-exec/execa/strip-final-newline": ["strip-final-newline@2.0.0", "", {}, "sha512-BrpvfNAE3dcvq7ll3xVumzjKjZQ5tI1sEUIKr3Uoks0XUl45St3FlatVqef9prk4jRDzhW6WZg+3bk93y6pLjA=="],
 
     "cacache/rimraf/glob/minimatch/brace-expansion/balanced-match": ["balanced-match@1.0.2", "", {}, "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw=="],
 

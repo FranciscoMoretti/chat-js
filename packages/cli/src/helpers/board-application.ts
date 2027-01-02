@@ -19,22 +19,6 @@ const writeJson = async (file: string, value: unknown) => {
   await writeFile(file, `${JSON.stringify(value, null, 2)}\n`);
 };
 
-export const renderBoardApplication = (
-  app: ReadonlyInput<BoardAppSelection>,
-  target: HostingTarget = "vercel"
-): string => `interface ApplicationConfig {
-  boardBackend: "managed" | "postgres";
-  boardHosting: "vercel" | "self-hosted";
-  dependencies: readonly ("database" | "board")[];
-}
-
-export const application: ApplicationConfig = {
-  boardBackend: "${app.backend}",
-  boardHosting: "${target}",
-  dependencies: [${applications.board.dependencies.map((name) => JSON.stringify(name)).join(", ")}],
-};
-`;
-
 const configureBoardApplication = async (
   cwd: string,
   app: ReadonlyInput<BoardAppSelection>,
@@ -53,13 +37,26 @@ const configureBoardApplication = async (
     "Package manifest"
   );
   const scripts = requireJsonObject(manifest.scripts, "Scripts");
-  scripts.dev = "node scripts/run-board.mts";
-  if (target === "self-hosted") {
-    scripts["board:build"] = "node scripts/run-board.mts --build";
-    scripts.start = "node scripts/run-board.mts --production";
+  const launcher = app.connectAgent
+    ? "node scripts/board-server.mts"
+    : "node scripts/run-board.mts";
+  scripts.dev = launcher;
+  if (app.connectAgent) {
+    delete scripts["eve:build"];
+    delete scripts["eve:setup"];
+    scripts["eve:check"] = "tsx scripts/check-env.ts --check-worker";
+    scripts.setup = "tsx scripts/check-env.ts && tsx lib/db/migrate.ts";
+    scripts.build = "tsx lib/db/migrate.ts --deployment && next build";
+    const dependencies = requireJsonObject(
+      manifest.dependencies,
+      "Dependencies"
+    );
+    delete dependencies["@workflow/world-postgres"];
   }
-  scripts["board:connect"] =
-    "node --env-file-if-exists=.env.local scripts/board-connect.mts";
+  if (target === "self-hosted") {
+    scripts["board:build"] = `${launcher} --build`;
+    scripts.start = `${launcher} --production`;
+  }
   scripts["board:seed"] = "node --env-file=.env.local scripts/seed-board.ts";
 
   const deployment = parseJsonObject(
@@ -119,12 +116,16 @@ const configureBoardApplication = async (
                 : []),
             ]
           : []),
-        "WORKER_PORT=3001",
-        "# Optional override for a separate Board Postgres database.",
-        "# BOARD_DATABASE_URL=",
-        "# AGENT_MODEL=",
-        "# AGENT_MODEL_CONTEXT_WINDOW_TOKENS=",
-        `BOARD_LOCAL=${app.backend === "postgres" ? "0" : "1"}`,
+        ...(app.connectAgent
+          ? []
+          : ["WORKER_PORT=3001", "# AGENT_MODEL_CONTEXT_WINDOW_TOKENS="]),
+        ...(app.backend === "postgres"
+          ? [
+              "# Optional override for a separate Board Postgres database.",
+              "# BOARD_DATABASE_URL=",
+              "BOARD_LOCAL=0",
+            ]
+          : ["BOARD_LOCAL=1"]),
         "",
       ].join("\n")
     ),
@@ -274,17 +275,12 @@ export const assembly: Assembly<"board"> = {
     product: "board",
     migrations: (artifacts) => artifacts,
     async configure(input) {
-      const { cwd, selection, defaultModel, recipe } = input;
+      const { cwd, selection, recipe } = input;
       if (selection.app?.kind !== "board") {
         throw new Error("Missing Board backend selection.");
       }
       const { target } = resolveInfrastructure(selection);
-      await writeWebConfiguration(
-        input,
-        applications.board,
-        renderBoardApplication(selection.app, target),
-        defaultModel
-      );
+      await writeWebConfiguration(input);
       await configureBoardApplication(
         cwd,
         selection.app,

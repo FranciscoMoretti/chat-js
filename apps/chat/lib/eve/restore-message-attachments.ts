@@ -3,7 +3,7 @@ import { attachmentDigest, draftAttachment } from "./draft";
 
 import type { ReadonlyEveMessagePart } from "./readonly-message-types";
 import type { SessionSnapshot } from "eve/client";
-import { config } from "@/lib/config";
+import { attachmentPolicy } from "@/lib/eve/attachment-type";
 import { canReadEveFile } from "@/lib/db/eve-file-access";
 import { downloadFile, getFileMetadata } from "@/lib/file-storage";
 import { uploadOwnedAttachment } from "./upload-attachment";
@@ -37,7 +37,7 @@ const validateAttachment = (
   if (
     file.type !== contentType ||
     file.size === EMPTY_ATTACHMENT_BYTES ||
-    file.size > config.attachments.maxBytes
+    file.size > attachmentPolicy.maxBytes
   ) {
     throw new Error("This attachment has an unsupported type or size.");
   }
@@ -48,7 +48,7 @@ const inlineAttachment = (url: string, contentType: string): Blob => {
   if (
     encoded.length >
     BASE64_CHARACTERS_PER_QUARTET *
-      Math.ceil(config.attachments.maxBytes / BASE64_BYTES_PER_QUARTET)
+      Math.ceil(attachmentPolicy.maxBytes / BASE64_BYTES_PER_QUARTET)
   ) {
     throw new Error("This attachment has an unsupported type or size.");
   }

@@ -178,7 +178,6 @@ const purposes: Record<PluginEntry, string> = {
     "Named agent routing, profile configuration and EVE wake path (`BoardAgentRuntime`)",
   "conversation/uploads.ts": "Attachment handling",
   "conversation/model-visibility.ts": "Model picker visibility",
-  "configuration-schema.ts": "Defaults and validation in `ai.tools`",
   "conversation/turn-models.ts":
     "Model picker with optional selection and recovery callbacks (`TurnModelContribution`)",
   "conversation/submit.ts": "Optional turn behavior (`TurnContribution`)",

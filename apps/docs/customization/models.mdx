@@ -3,7 +3,9 @@ title: Models
 description: "Choose the model that answers in Chat, Board or a standalone EVE agent. Set defaults for workflows and control model access in Chat."
 ---
 
-Every starter exports `agentOptions` from `agent.config.ts`. Set `agentOptions.model` to choose the agent’s default model. Configure [reasoning effort](/core/reasoning) and [instructions](/customization/prompts) separately.
+Set the standalone model in the `defineAgent` call in `agent/agent.ts`. In a web project that includes a worker, set `agentOptions.model` in `agent/options.ts`. Configure [reasoning effort](/core/reasoning) and [instructions](/customization/prompts) separately.
+
+Create shows the default model for a standalone worker. Clear your override to use that default again. The CLI writes the resolved ID into `defineAgent`.
 
 Chat and Board resolve model IDs through the [installed gateway](/gateways/overview). The standalone starter passes the model directly to EVE.
 
@@ -11,9 +13,9 @@ Chat and Board resolve model IDs through the [installed gateway](/gateways/overv
 
 | Starter | How the model is selected |
 | --- | --- |
-| Chat | For a signed-in conversation, an eligible selection on the turn or session takes priority. Otherwise Chat prefers `webModels.model`, then `agentOptions.model`, then `ai.workflows.chat`. |
-| Board | The worker uses a nonempty `AGENT_MODEL` environment override, then `agentOptions.model`. The CLI sets that option when creating the project. For [named agents](/plugins/multi-agent), the model saved in Workspace settings takes priority. Choose Board default to inherit the worker’s model. |
-| Agent only | Edit `agentOptions.model` in `agent.config.ts`. The native EVE starter passes these options to `defineAgent` directly. |
+| Chat | For a signed-in conversation, an eligible selection on the turn or session takes priority. Otherwise Chat prefers `modelPolicy.model`, then `agentOptions.model`. |
+| Board | A named profile can select a model. Otherwise the bundled worker uses `agentOptions.model`. Connected Board delegates the choice to the remote worker. |
+| Agent only | EVE reads the `model` option in `agent/agent.ts`. |
 
 Chat uses the first configured default in that order. If it is unavailable, Chat falls back to the first eligible standard model, then the first remaining variant. [Guest Chat](/plugins/guest-chat) has a separate fixed model in `chatjs/plugins/guest-chat/guest-policy.ts`. Check it when switching gateways.
 
@@ -21,58 +23,45 @@ Chat uses the first configured default in that order. If it is unavailable, Chat
 
 Create and the interactive CLI remember your model ID, picker list and compaction model for each gateway while you edit. When you choose a new gateway, it starts with its own defaults. Switch back to restore your earlier choices. Only the active gateway’s settings go into the generated project.
 
-If you restrict model access, review the eligible models for the new gateway before generating your app. An empty picker list allows the full gateway catalog.
+If you restrict model access, review the eligible models for the new gateway before generating your app. An empty allowlist permits every otherwise eligible model.
 
 ## Web project configuration
 
-In Chat or Board, edit the `ai` block of the default export in `agent.config.ts`. Keep the named `agentOptions` export and your existing tool settings. This example shows the default export for a Chat app using Vercel AI Gateway.
+The installed gateway defines defaults. Set only the values you want to override in `lib/model-policy.ts`. Chat also uses this file to control its picker. For example, to change Chat’s recommendations, edit the existing export.
 
-```ts title="agent.config.ts"
-import { defineConfig } from "./lib/config-schema";
+```ts title="lib/model-policy.ts"
+import { defineModelPolicy } from "@/lib/ai/model-policy";
 
-export default defineConfig({
-  ai: {
-    gateway: "vercel",
-    providerOrder: ["openai", "google", "anthropic", "xai"],
-    disabledModels: ["morph/morph-v3-large"],
-    curatedDefaults: ["openai/gpt-5-mini", "google/gemini-2.5-flash-lite"],
-    workflows: {
-      chat: "openai/gpt-5-mini",
-      title: "openai/gpt-5-nano",
-    },
-  },
+export const modelPolicy = defineModelPolicy({
+  providerOrder: ["openai", "google", "anthropic", "xai"],
+  disabledModels: ["morph/morph-v3-large"],
+  curatedDefaults: ["openai/gpt-5-mini", "google/gemini-2.5-flash-lite"],
 });
 ```
 
 | Setting | Purpose |
 | --- | --- |
-| `ai.gateway` | ID of the installed gateway |
-| `ai.providerOrder` | Chat picker order within each recommendation group. Unlisted providers follow. |
-| `ai.disabledModels` | Base IDs excluded from the Chat picker and rejected by the web worker model resolver |
-| `ai.curatedDefaults` | Base IDs promoted as a group in the Chat picker |
-| `ai.workflows.chat` | Default for Chat when no model override is set |
-| `ai.workflows.title` | Model used by [AI Titles](/plugins/ai-titles) when installed |
-| `ai.workflows.pdf`, `ai.workflows.chatImageCompatible` | Model IDs available to custom workflows. In built-in chat, the selected model must accept the attachment type. |
-| `ai.tools` | Options contributed by installed tools, plus follow-up suggestion settings |
+| `modelPolicy.providerOrder` | Provider order in Chat and Board within each recommendation group. Unlisted providers follow. |
+| `modelPolicy.disabledModels` | Base IDs excluded from Chat and Board model choices and rejected by the web worker model resolver |
+| `modelPolicy.curatedDefaults` | Base IDs promoted as a group in Chat and Board |
 
-Changing `ai.gateway` alone does not install another provider. Follow the [gateway setup instructions](/gateways/overview) and review your model IDs after switching providers.
+Follow the [gateway setup instructions](/gateways/overview) to switch adapters. Inherited defaults follow the new gateway. Explicit model IDs remain yours to review.
 
 If the worker reports an unavailable model, [check discovery and credentials](/gateways/overview#model-discovery).
 
 ## Visibility and preferences
 
-Chat can restrict model access for signed-in conversations, even without a picker. Board and standalone agents do not read `webModels`. See [Multi-Agent model selection](/plugins/multi-agent#manage-agents) for named profiles in Board.
+Chat enforces the conversation allowlist even when you omit the picker. In a Create or CLI installation selection, set `app.modelIds` for Chat. Board and standalone EVE reject this setting. See [Multi-Agent model selection](/plugins/multi-agent#manage-agents) for named profiles in Board.
 
-To offer a specific set of models to signed-in users, set the properties inside the existing typed `webModels` declaration in `integrations/models.ts`.
+After installation, edit `lib/model-policy.ts` to change which models signed-in users can choose. The recipe preserves the original selection for replay. Changing the allowlist leaves the worker's default model and other channels unchanged.
 
-```ts title="integrations/models.ts"
-export const webModels: {
-  readonly model?: string;
-  readonly modelIds?: readonly string[];
-} = {
+```ts title="lib/model-policy.ts"
+import { defineModelPolicy } from "@/lib/ai/model-policy";
+
+export const modelPolicy = defineModelPolicy({
   model: "openai/gpt-5-mini",
   modelIds: ["openai/gpt-5-mini", "google/gemini-2.5-flash-lite"],
-};
+});
 ```
 
 Omit `modelIds` or leave it empty to use the gateway catalog. A populated list contains the complete set of eligible web chat model IDs. Include your preferred model in that list. If the preferred model is unavailable, ChatJS picks an eligible model from the catalog.
@@ -81,14 +70,15 @@ Install [Model Picker](/plugins/model-picker) for single selection or [Parallel 
 
 ## Tool and plugin model defaults
 
-Installed tools contribute their own schemas and defaults under `ai.tools`. Model settings do not install a tool. Image generation, video generation, search, retrieval, code execution, and deep research do not have an `enabled` configuration field.
+Edit the model choice in the installed feature. To inherit the installed gateway’s defaults, use [model roles](/reference/registry/gateway#model-roles). An explicit ID needs review when you replace the gateway.
 
 | Capability | Configuration guide |
 | --- | --- |
+| Conversation titles | [AI Titles](/plugins/ai-titles#options) |
+| Suggested replies | [Follow-up Suggestions](/plugins/followup-suggestions#options) |
 | Image model selection and inline image output | [Image Generation](/tools/generate-image) |
 | Video model selection | [Video Generation](/tools/generate-video) |
 | Research with the parent agent’s model | [Deep Research](/tools/deep-research) |
 | Create and publish files from the sandbox | [Documents & Files](/tools/canvas) |
-| Suggestion generation model and runtime enablement | [Follow-up Suggestions](/plugins/followup-suggestions) |
 
 See [Configuration reference](/reference/config) for the complete configuration shape and [Instructions](/customization/prompts) for instructions sent to models.

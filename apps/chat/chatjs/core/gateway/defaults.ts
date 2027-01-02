@@ -3,44 +3,24 @@ import type { GatewayProvider } from "./gateway-provider.ts";
 
 const MODEL_ID_PARAMETER_INDEX = 0;
 
+type LanguageModelId<TGateway extends GatewayProvider> = Parameters<
+  TGateway["createLanguageModel"]
+>[typeof MODEL_ID_PARAMETER_INDEX];
+
 interface GatewayModelDefaults<TGateway extends GatewayProvider> {
-  curatedDefaults: Parameters<
-    TGateway["createLanguageModel"]
-  >[typeof MODEL_ID_PARAMETER_INDEX][];
-  disabledModels: Parameters<
-    TGateway["createLanguageModel"]
-  >[typeof MODEL_ID_PARAMETER_INDEX][];
+  curatedDefaults: LanguageModelId<TGateway>[];
+  disabledModels: LanguageModelId<TGateway>[];
   providerOrder: string[];
   roles: {
-    guest?: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    fast: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    balanced: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    smart: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
+    guest?: LanguageModelId<TGateway>;
+    light: LanguageModelId<TGateway>;
+    standard?: LanguageModelId<TGateway>;
+    advanced?: LanguageModelId<TGateway>;
+    frontier?: LanguageModelId<TGateway>;
     image?: ConfigMediaModelId<TGateway["createImageModel"]>;
     video?: ConfigMediaModelId<TGateway["createVideoModel"]>;
   };
-  workflows: {
-    chat: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    title: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    pdf: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-    chatImageCompatible: Parameters<
-      TGateway["createLanguageModel"]
-    >[typeof MODEL_ID_PARAMETER_INDEX];
-  };
+  defaultModel: LanguageModelId<TGateway>;
 }
 
 export type { GatewayModelDefaults };

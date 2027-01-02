@@ -21,8 +21,9 @@ If `chatjs.connectAgent` is true in `package.json`, Next.js skips starting an ag
 
 | To change | Start here |
 | --- | --- |
-| App name, sign-in providers and upload limits | `app.config.ts` |
-| Models and agent defaults | `agent.config.ts` |
+| App name and sign-in settings | `app.config.ts` |
+| Conversation model choices | `defineModelPolicy` in `lib/model-policy.ts` |
+| Worker defaults | `agent/options.ts` |
 | Agent instructions, hooks and tools | `agent/` |
 | Routes and page layout | `app/` |
 | Sidebar, messages and header | `components/chat/chat-sidebar.tsx`, `components/chat/chat-message-list.tsx`, `components/header-actions.tsx` |

@@ -17,12 +17,11 @@ const exists = async (file: string): Promise<boolean> => {
 };
 
 // A layout change must never silently generate registrations the app cannot read.
-export const assertCurrentInstallationLayout = async (
-  cwd: string
-): Promise<void> => {
-  // An installed starter must have a native project at the project root.
-  // Otherwise an adapter could be written and reported active outside EVE discovery.
-  if (await projectIdentity(cwd)) {
+export const assertCurrentInstallationLayout = async (cwd: string) => {
+  const project = await projectIdentity(cwd);
+  const app = project?.app;
+  // Connected Board is a client of a separate EVE project.
+  if (app && !(app.kind === "board" && app.connectAgent)) {
     const entry = "agent/agent.ts";
     await preflight(cwd, [entry]);
     if (!(await exists(path.join(cwd, entry)))) {
@@ -146,4 +145,5 @@ export const assertCurrentInstallationLayout = async (
       `Legacy ChatJS installation layout detected: ${legacy.join(", ")}. Before add, sync, or remove, move generated registrations to chatjs/generated and installation metadata/backups from .chatjs to chatjs without overwriting existing files. Move installed infrastructure to chatjs/core and selected provider implementations/configuration to chatjs/providers, updating imports and preserving source receipts. Adopt the current app-owned integrations/ modules and move custom tools/renderers there, plugin implementations/descriptors to chatjs/plugins/<id>, and installed tools/descriptors to chatjs/tools/<id>. Update app imports and plugin descriptors/entry points to the current template contract, then remove the old registration files. Existing files were not changed.`
     );
   }
+  return project;
 };

@@ -1,7 +1,6 @@
 import { APIError } from "better-auth/api";
 import type { ReadonlyNativeSurface } from "./readonly-native-surface";
 import { accessEnvSchema, accessPolicy } from "./app-access";
-import { restrictedAccess } from "./access-config";
 import { isNonEmptyString } from "@/lib/is-non-empty-string";
 
 import { authSessionOptions } from "./auth-session-options";
@@ -16,17 +15,23 @@ import { config } from "./config";
 import { getDb } from "./db/client";
 import { schema } from "./db/schema";
 import { authentication } from "@/integrations/auth/server";
-import { getAuthBaseUrl } from "./url";
+import { getAuthBaseUrl, isPublicAppUrl } from "./url";
 
 export const authBaseUrl = getAuthBaseUrl(config.appUrl);
 
-const credentials = (clientId?: string, clientSecret?: string) =>
-  isNonEmptyString(clientId) && isNonEmptyString(clientSecret)
+const credentials = (
+  provider: keyof typeof config.authentication,
+  clientId?: string,
+  clientSecret?: string
+) =>
+  config.authentication[provider] &&
+  isNonEmptyString(clientId) &&
+  isNonEmptyString(clientSecret)
     ? { clientId, clientSecret }
     : undefined;
 
 export const appAccess = accessPolicy(
-  restrictedAccess,
+  config.restrictedAccess,
   accessEnvSchema.parse(process.env)
 );
 
@@ -51,7 +56,7 @@ const authEnv = z.object(serverEnvSchema).pick({
 const createAuth = () => {
   const env = authEnv.parse(process.env);
   return betterAuth({
-    databaseHooks: restrictedAccess
+    databaseHooks: config.restrictedAccess
       ? {
           user: {
             create: {
@@ -92,9 +97,10 @@ const createAuth = () => {
     }),
 
     socialProviders: {
-      github: credentials(env.AUTH_GITHUB_ID, env.AUTH_GITHUB_SECRET),
-      google: credentials(env.AUTH_GOOGLE_ID, env.AUTH_GOOGLE_SECRET),
+      github: credentials("github", env.AUTH_GITHUB_ID, env.AUTH_GITHUB_SECRET),
+      google: credentials("google", env.AUTH_GOOGLE_ID, env.AUTH_GOOGLE_SECRET),
       vercel: credentials(
+        "vercel",
         env.VERCEL_APP_CLIENT_ID,
         env.VERCEL_APP_CLIENT_SECRET
       ),
@@ -105,7 +111,7 @@ const createAuth = () => {
       ...(isNonEmptyString(env.VERCEL_URL)
         ? [`https://${env.VERCEL_URL}`]
         : []),
-      config.appUrl,
+      ...(isPublicAppUrl(config.appUrl) ? [config.appUrl] : []),
       ...authentication.trustedOrigins,
     ],
   });
@@ -123,7 +129,7 @@ export const getAppSession = async (input: {
   query?: { disableCookieCache?: boolean };
 }) => {
   const session = await getAuth().api.getSession(
-    restrictedAccess
+    config.restrictedAccess
       ? { headers: input.headers, query: { disableCookieCache: true } }
       : input
   );

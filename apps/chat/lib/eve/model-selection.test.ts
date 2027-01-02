@@ -7,6 +7,8 @@ import {
   resolveEveModel,
 } from "./model-selection";
 
+vi.mock("@/agent/options", () => ({ agentOptions: { model: "plain" } }));
+
 const { discoverModels, modelCall } = vi.hoisted(() => ({
   modelCall: vi
     .fn<(id: string) => Promise<never>>()
@@ -73,13 +75,11 @@ vi.mock("../ai/active-gateway", () => ({
     fetchModels: discoverModels,
   }),
 }));
-vi.mock("../agent-config", () => ({
-  agentModel: "plain",
-  agentConfig: {
+vi.mock("../model-policy", () => ({
+  modelPolicy: {
     disabledModels: ["disabled"],
     providerOrder: [],
     gateway: "test",
-    workflows: { chat: "plain" },
   },
 }));
 

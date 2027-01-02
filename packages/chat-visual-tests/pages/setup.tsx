@@ -273,21 +273,26 @@ vi.mock("eve/react", () => {
 });
 
 // Keep the fixture's configured models independent of local builder selections.
-vi.mock("@/integrations/models", () => ({
-  webModels: {
-    model: "google/gemini-2.5-flash-lite",
-    get modelIds(): readonly string[] {
-      return (
-        route.server.modelIds ?? [
-          "google/gemini-2.5-flash-lite",
-          "openai/gpt-5-nano",
-          "openai/gpt-5-mini",
-          "anthropic/claude-sonnet-4",
-        ]
-      );
+vi.mock("@/lib/model-policy", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/model-policy")>();
+  return {
+    ...original,
+    modelPolicy: {
+      ...original.modelPolicy,
+      model: "google/gemini-2.5-flash-lite",
+      get modelIds(): readonly string[] {
+        return (
+          route.server.modelIds ?? [
+            "google/gemini-2.5-flash-lite",
+            "openai/gpt-5-nano",
+            "openai/gpt-5-mini",
+            "anthropic/claude-sonnet-4",
+          ]
+        );
+      },
     },
-  },
-}));
+  };
+});
 
 vi.mock("@/lib/ai/models", () => ({
   fetchModels: () =>

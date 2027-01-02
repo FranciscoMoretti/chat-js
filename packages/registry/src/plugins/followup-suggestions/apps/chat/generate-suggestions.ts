@@ -1,8 +1,10 @@
 import { claimEveFollowup, finishEveFollowup } from "./followup-queries";
-import { generateSuggestions } from "@/chatjs/plugins/followup-suggestions/suggestion-model";
+import {
+  generateSuggestions,
+  suggestionModel,
+} from "@/chatjs/plugins/followup-suggestions/suggestion-model";
 import { suggestForTurn } from "./suggest-for-turn";
 import type { FollowupContext } from "./followup-context";
-import { agentConfig } from "@/lib/agent-config";
 import { createModuleLogger } from "@/lib/logger";
 import type { accountTurn } from "@/lib/eve/model-accounting";
 
@@ -15,10 +17,8 @@ export const generateEveFollowupSuggestions = async (
     readonly eventId: string;
   }
 ): Promise<void> => {
-  const settings = agentConfig.tools.followupSuggestions;
   try {
     await suggestForTurn(context, {
-      enabled: settings.enabled,
       claim: async () => {
         const chatId = await claimEveFollowup(
           scope.ownerId,
@@ -32,7 +32,7 @@ export const generateEveFollowupSuggestions = async (
         return {
           generate: async (exchange) =>
             await generateSuggestions(
-              await scope.resolveModel(settings.default),
+              await scope.resolveModel(suggestionModel),
               exchange
             ),
           save: async (suggestions) => {

@@ -13,21 +13,14 @@ const gatewayModelDefaults = {
     "anthropic/claude-sonnet-4.5",
     "anthropic/claude-opus-4.5",
   ],
+  defaultModel: "openai/gpt-5-mini",
   disabledModels: [],
   providerOrder: ["openai", "google", "anthropic"],
   roles: {
-    balanced: "openai/gpt-5-mini",
-    fast: "google/gemini-2.5-flash-lite",
     guest: "openai/gpt-5-nano",
     image: "google/gemini-3-pro-image",
-    smart: "google/gemini-3-flash",
+    light: "google/gemini-2.5-flash-lite",
     video: "xai/grok-imagine-video",
-  },
-  workflows: {
-    chat: "google/gemini-2.5-flash-lite",
-    chatImageCompatible: "openai/gpt-6-luna",
-    pdf: "openai/gpt-5-mini",
-    title: "openai/gpt-5-nano",
   },
 } satisfies GatewayModelDefaults<InstanceType<typeof Gateway>>;
 const gatewayCapabilities = { image: true, video: true };

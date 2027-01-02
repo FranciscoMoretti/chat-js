@@ -1,3 +1,4 @@
+import type { InstallationSelection } from "./installation";
 import type { PluginDefinition } from "./metadata";
 import type { PluginEntry } from "./plugin-entry";
 import { pluginRoutes } from "./plugin-entry";
@@ -12,10 +13,42 @@ export const pluginSlots = (plugin: PluginDefinition) =>
     owner: plugin.id,
   }));
 
+type Project = Pick<InstallationSelection, "app" | "hosting">;
+
+const validateWorker = (
+  plugin: PluginDefinition,
+  routes: ReturnType<typeof pluginRoutes>,
+  { app, hosting }: Project
+) => {
+  if (app?.kind !== "board") {
+    return;
+  }
+  if (
+    app.connectAgent &&
+    plugin.files.some((file) => file.startsWith("agent/"))
+  ) {
+    throw new Error(
+      `${plugin.id} installs agent files. Use Board’s own worker or remove this plugin.`
+    );
+  }
+  if (routes.some(({ file }) => file === "board/agent-runtime.ts")) {
+    if (app.connectAgent) {
+      throw new Error(
+        `${plugin.id} needs Board’s own worker for named agents. Create an agent in Board or remove this plugin.`
+      );
+    }
+    if (app.backend === "postgres" && hosting?.target !== "self-hosted") {
+      throw new Error(
+        `${plugin.id} needs managed Board on Vercel or a self-hosted Board with PostgreSQL for named agents.`
+      );
+    }
+  }
+};
+
 // Create, planning and sync must reject the same target set, before any source is installed.
 export const validatePluginContributions = (
   plugins: readonly PluginDefinition[],
-  app?: { kind: string; connectAgent?: boolean }
+  project: Project = {}
 ) => {
   const byFile = new Map<string, PluginDefinition[]>();
   const owners = new Map<string, string>();
@@ -31,6 +64,8 @@ export const validatePluginContributions = (
   const authenticators = new Set(["chatjs-gateway"]);
   const ids = new Set(plugins.map(({ id }) => id));
   for (const plugin of plugins) {
+    const routes = pluginRoutes(plugin);
+    validateWorker(plugin, routes, project);
     if (plugin.files.includes(`chatjs/plugins/${plugin.id}/tool-ui.ts`)) {
       if (!plugin.nativeTool) {
         throw new Error(
@@ -51,16 +86,7 @@ export const validatePluginContributions = (
         `${plugin.id} requires installed plugin${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. Select an explicit source for each missing plugin.`
       );
     }
-    for (const { file, exclusive } of pluginRoutes(plugin)) {
-      if (
-        app?.kind === "board" &&
-        app.connectAgent === true &&
-        file === "board/agent-runtime.ts"
-      ) {
-        throw new Error(
-          `${plugin.id} needs Board’s own worker for named agents. Create an agent in Board or remove this plugin.`
-        );
-      }
+    for (const { file, exclusive } of routes) {
       const contributors = byFile.get(file) ?? [];
       contributors.push(plugin);
       byFile.set(file, contributors);

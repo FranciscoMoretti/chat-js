@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { agentModelId } from "./agent-configuration";
+
+export const applicationModelIds = z
+  .array(z.string().trim().max(200))
+  .transform((models) => [...new Set(models.filter(Boolean))])
+  .pipe(z.array(agentModelId).max(30))
+  .readonly();
 
 interface CapabilityInfo {
   id: string;
@@ -33,7 +40,6 @@ export interface SetupRequirement {
 export interface Application extends ApplicationPolicy {
   plugins?: ApplicationPlugins;
   packages?: readonly string[];
-  dependencies?: readonly string[];
   installer?: "custom";
   label: string;
   infrastructure: {
@@ -112,8 +118,13 @@ export const defineWebApplication = <
     interactiveApproval: options.interactiveApproval ?? true,
     required: options.required ?? [],
     unavailable: options.unavailable ?? {},
-    selection: schema.strictObject({ kind: schema.literal(id) }),
-    dependencies: ["database"],
+    selection: schema.strictObject({
+      kind: schema.literal(id),
+      modelIds: (options.modelPicker === true
+        ? applicationModelIds
+        : schema.never()
+      ).optional(),
+    }),
     infrastructure: { database: true, files: true, sandbox: true },
     web: true,
     template: `${id}-app`,

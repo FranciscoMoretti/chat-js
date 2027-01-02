@@ -13,11 +13,16 @@ import { publishFiles } from "../packages/registry/scripts/registry-mirror/publi
 import { withMirrorLock } from "../packages/registry/scripts/registry-mirror/lock";
 
 const boardSettings = async () => {
-  const { application } = await import("../apps/board/app.config");
+  const { default: project } = await import("../apps/board/package.json", {
+    with: { type: "json" },
+  });
   const { boardSources } = await import("./board-sources");
   return {
-    app: { kind: "board", backend: application.boardBackend } as const,
-    hosting: { target: application.boardHosting },
+    app: applications.board.selection.parse({
+      kind: "board",
+      backend: project.chatjs.backend,
+    }),
+    hosting: { target: project.chatjs.hosting },
     adapters: boardSources,
   };
 };

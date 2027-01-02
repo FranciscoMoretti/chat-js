@@ -158,11 +158,6 @@ export const toolItems: CatalogItem<"tool">[] = [
     ],
     files: [
       {
-        path: "src/tools/generate-image/src/configuration-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/tools/generate-image/configuration-schema.ts",
-      },
-      {
         path: "src/tools/generate-image/src/image-errors.ts",
         type: "registry:file",
         target: "~/chatjs/tools/generate-image/image-errors.ts",
@@ -208,7 +203,6 @@ export const toolItems: CatalogItem<"tool">[] = [
         agentCategory: "tool",
         requiresChatJS: true,
         channelSupport: { web: "supported", slack: "unverified" },
-        config: { key: "image" },
         envRequirements: [],
         id: "generate-image",
         kind: "tool",
@@ -244,11 +238,6 @@ export const toolItems: CatalogItem<"tool">[] = [
     ],
     files: [
       {
-        path: "src/tools/generate-video/src/configuration-schema.ts",
-        type: "registry:file",
-        target: "~/chatjs/tools/generate-video/configuration-schema.ts",
-      },
-      {
         path: "src/tools/generate-video/src/renderer.tsx",
         type: "registry:file",
         target: "~/chatjs/tools/generate-video/renderer.tsx",
@@ -269,7 +258,6 @@ export const toolItems: CatalogItem<"tool">[] = [
         agentCategory: "tool",
         requiresChatJS: true,
         channelSupport: { web: "supported", slack: "unverified" },
-        config: { key: "video" },
         envRequirements: [],
         id: "generate-video",
         kind: "tool",

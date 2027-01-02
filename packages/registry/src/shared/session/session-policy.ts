@@ -15,7 +15,7 @@ export const bindSessionPolicy = (
   options: Omit<
     AgentDefinition,
     "model" | "modelOptions" | "modelContextWindowTokens"
-  >,
+  > & { model?: AgentDefinition["model"] },
   policy: SessionPolicy
 ) => {
   const approval: ApprovalPolicy = async (context) => {

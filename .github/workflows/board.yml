@@ -58,6 +58,9 @@ jobs:
       - name: Local Board and EVE worker
         if: matrix.suite == 'worker' || matrix.suite == 'all'
         run: bash .github/scripts/board-network.sh bun packages/cli/test/board/run.ts
+      - name: Independent Board clients and task grants
+        if: matrix.suite == 'worker' || matrix.suite == 'all'
+        run: bash .github/scripts/board-network.sh bun packages/cli/test/board/participants.ts
       - name: Chat and Board on one EVE worker
         if: matrix.suite == 'shared' || matrix.suite == 'all'
         run: |

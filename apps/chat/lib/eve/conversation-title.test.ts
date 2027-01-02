@@ -22,8 +22,8 @@ vi.mock("ai", () => ({ generateText: mocks.generate }));
 vi.mock("@/lib/eve/model-selection", () => ({
   resolveAuxiliaryModel: mocks.model,
 }));
-vi.mock("@/lib/agent-config", () => ({
-  agentConfig: { workflows: { title: "openai/gpt-5-nano" } },
+vi.mock("@/lib/ai/gateways/models", () => ({
+  modelRoles: { light: "openai/gpt-5-nano" },
 }));
 vi.mock("@/lib/db/eve-title", () => ({
   isEveRootTitlePending: mocks.pending,

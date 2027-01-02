@@ -48,7 +48,7 @@ export const GuestPreview = ({
     Object.entries(GATEWAY_MODEL_DEFAULTS).find(
       ([id]) => id === gateway
     )?.[1] ?? GATEWAY_MODEL_DEFAULTS.vercel;
-  const modelId = defaults.roles.guest ?? defaults.roles.fast;
+  const modelId = defaults.roles.guest ?? defaults.roles.light;
 
   const stop = () => {
     window.clearTimeout(timer.current ?? 0);

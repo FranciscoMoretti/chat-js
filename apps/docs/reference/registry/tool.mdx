@@ -55,7 +55,6 @@ interface ToolItemOptions {
     format: "report";
     executionIdentities: ("user" | "service")[];
   };
-  config?: { key: string };
   availabilityExport?: string;
   envRequirements?: {
     options: string[][];
@@ -100,7 +99,6 @@ interface ToolItemOptions {
 | `tool.ts` | Required. Export `textStatsTool` using EVE’s `defineTool`. |
 | `renderer.tsx` | Export `TextStatsRenderer` using [`defineToolRenderer`](/tools/build#renderer). Omit this file for a server-only tool. |
 | `availability.ts` | Export `textStatsAvailability` to control availability. Override its name with `availabilityExport`. |
-| `configuration-schema.ts` | Export `configSchema`. The inferred configuration key is `textStats`. Override it with `config.key`. |
 | `definition.ts` | Supply this file when using `tools[].definitionExport`. Name the shared export explicitly. |
 
 For custom names or a bundle, set `tools` explicitly. Each entry needs a `toolExport`. Set `rendererExport` and `definitionExport` when applicable. Put `composer` on the item for an inferred tool or on individual entries for an explicit list. Use a Lucide icon export name.

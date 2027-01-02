@@ -195,10 +195,12 @@ echo 'throw new Error("test only");' > plugins/docs-link/src/label.test.js
 cat > plugins/docs-link/src/adapters/app/api/docs-link/route.ts <<'TS'
 import { requireCredentials } from "@/chatjs/shared/setup/required-credentials";
 import { getAccountUserId } from "@/lib/account-session";
+import { attachmentPolicy, isInlineAttachment } from "@/lib/eve/attachment-type";
+import { modelRoles } from "@/lib/ai/gateways/models";
 export const GET = async (request: Request) => {
   if (await getAccountUserId(request.headers) === null) return new Response(null, { status: 401 });
   requireCredentials("docs-link", [{ options: [["DOCS_URL"]] }], process.env);
-  return Response.json({ url: process.env.DOCS_URL });
+  return Response.json({ url: process.env.DOCS_URL, model: modelRoles.standard ?? modelRoles.light, pdf: isInlineAttachment("application/pdf"), maxBytes: attachmentPolicy.maxBytes });
 };
 TS
 cat > plugins/docs-link/src/adapters/agent/hooks/docs-link.ts <<'TS'
@@ -273,11 +275,13 @@ bun run test:types
 bun -e '
   import assert from "node:assert/strict";
   import { Gateway } from "./chatjs/providers/gateway";
-  import { modelRoles } from "./lib/config-models";
+  import { modelRoles } from "./lib/ai/gateways/models";
   import { hasProjectSelection, installedPlugins } from "./chatjs/generated/installed";
   assert.equal(installedPlugins.has("projects"), false);
   assert.equal(hasProjectSelection, true);
-  assert.equal(modelRoles.guest, "example-model");
+  assert.equal(modelRoles.light, "example-model");
+  assert.equal("tools" in (await import("./lib/model-policy")).modelPolicy, false);
+  assert.equal(modelRoles.advanced, undefined);
   const adapter = new Gateway({
     env: { STUDIO_API_KEY: "fixture" },
     fetch: async (url, init) => {
@@ -303,11 +307,11 @@ done
 
 # A replacement must type-check against its own defaults without changing the app.
 node node_modules/chat-js/dist/index.js registry add gateway replacement
-for file in agent.config.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
+for file in lib/model-policy.ts agent/options.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
   cp "../demo/$file" "$tmp/$(basename "$file")"
 done
 node node_modules/chat-js/dist/index.js registry check --target ../demo --item replacement-gateway
-for file in agent.config.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
+for file in lib/model-policy.ts agent/options.ts chatjs/providers/{gateway,gateway-defaults}.ts; do
   cmp "../demo/$file" "$tmp/$(basename "$file")"
 done
 

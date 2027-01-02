@@ -551,10 +551,10 @@ test("type-only dependencies do not put server settings in the browser", () => {
   expect([...client.runtime]).toEqual(["./view"]);
   const graph = new Map([
     ["page", ["./view"]],
-    ["./view", ["page", "lib/agent-config.ts"]],
+    ["./view", ["page", "lib/model-policy.ts"]],
   ]);
   expect(browserViolations(["page"], graph)).toEqual([
-    "Server dependency reached from client: page -> ./view -> lib/agent-config.ts",
+    "Server dependency reached from client: page -> ./view -> lib/model-policy.ts",
   ]);
 });
 

@@ -32,9 +32,9 @@ export interface ChatLinks {
 export interface ChatCreatedContext {
   /** Bound to this creation. A manual rename or another accepted suggestion wins. */
   readonly title: {
-    readonly resolveModel: () => Promise<
-      import("@ai-sdk/provider").LanguageModelV4
-    >;
+    readonly resolveModel: (
+      modelId: string
+    ) => Promise<import("@ai-sdk/provider").LanguageModelV4>;
     readonly isPending: () => Promise<boolean>;
     readonly suggest: (value: string) => Promise<boolean>;
   };

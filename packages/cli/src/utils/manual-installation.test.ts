@@ -100,7 +100,7 @@ test("manual export preserves conflicting source and dependencies without readin
 test("CLI offers files-only after a connection failure and exports against a legacy app", async () => {
   const root = await fixture();
   await mkdir(path.join(root, ".chatjs"));
-  await writeFile(path.join(root, "agent.config.ts"), "export default {};\n");
+  await writeFile(path.join(root, "app.config.ts"), "export default {};\n");
   const item = path.join(root, "example.json");
   await writeFile(
     item,
@@ -155,7 +155,7 @@ test("CLI offers files-only after a connection failure and exports against a leg
   const files = await readdir(root);
   expect(files.toSorted()).toEqual([
     ".chatjs",
-    "agent.config.ts",
+    "app.config.ts",
     "example.json",
   ]);
 }, 30_000);
@@ -196,7 +196,7 @@ test("an incomplete export drains writes and removes its partial bundle", async 
 test("add dry-run reports activation without changing the app or installing dependencies", async () => {
   const root = await fixture();
   await writeProjectFixture(root);
-  await writeFile(path.join(root, "agent.config.ts"), "export default {};\n");
+  await writeFile(path.join(root, "app.config.ts"), "export default {};\n");
   const item = path.join(root, "example.json");
   await writeFile(
     item,
@@ -247,7 +247,7 @@ test("add dry-run reports activation without changing the app or installing depe
   expect(stdout).toContain("app/api/example/route.ts");
   const after = await readdir(root, { recursive: true });
   expect(after.toSorted()).toEqual(before.toSorted());
-  expect(await readFile(path.join(root, "agent.config.ts"), "utf-8")).toBe(
+  expect(await readFile(path.join(root, "app.config.ts"), "utf-8")).toBe(
     "export default {};\n"
   );
 }, 30_000);

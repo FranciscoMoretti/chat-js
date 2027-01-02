@@ -1,3 +1,4 @@
+import { planEnvironment } from "./environment-example";
 import path from "node:path";
 import ts from "typescript";
 import {
@@ -35,6 +36,10 @@ export const planSync = async (cwd: string, app: WebApplicationId) => {
   const files = await planPluginRegistrations(cwd, plugins, { app });
   for (const [file, content] of await planToolRegistrations(cwd, tools)) {
     files.set(file, content);
+  }
+  const example = await planEnvironment(cwd, plugins, tools);
+  if (example !== null) {
+    files.set(".env.example", example);
   }
   return { files, plugins };
 };

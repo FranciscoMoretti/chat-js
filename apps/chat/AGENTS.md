@@ -26,8 +26,9 @@ These instructions apply to this application directory.
 
 - Define core variables in `lib/env-schema.ts`. Use `lib/env.ts` for full web validation. Worker modules and shared helpers should read only the settings their operation needs. Declare installable credentials in the item for `scripts/check-env.ts` and validate formats in its server code.
 - Follow the [database access rules](../docs/reference/slots/server.mdx#database-access). In app code, use `getAppSession` for account checks. Keep `getAuth()` inside operations that need the underlying auth service.
-- Keep session lookups in `lib/db/eve-session-binding.ts` independent of creation, deletion and plugin callbacks. Use `accountTurn` for [metering an existing turn](../docs/reference/slots/server.mdx#host-services). Only the session model handles initial binding and subagent registration for metered model selection.
-- Keep model and worker settings in `agent.config.ts` and web settings in `app.config.ts`. Tool and plugin settings compose through `integrations/tools/configuration.ts` from their separate generated registrations. Keep credential readers out of this client-visible schema graph.
+- Keep session lookups in `lib/db/eve-session-binding.ts` independent of creation, deletion and plugin callbacks. Use `accountTurn` for [metering an existing turn](../docs/reference/slots/server.mdx#host-services). Use `resolveEveConversationScope` to confirm bindings. Only a trusted initial root delivery can claim a pending reservation. Metered child calls register their own lineage.
+- Route worker requests for Chat data through `callChatApp` and the handlers in `lib/eve/operations/`. Test local and [connected execution](../docs/deployment/index.mdx#connect-a-running-worker). Reject unavailable or unauthorized operations without falling back to local storage or another identity.
+- Keep EVE behavior in `agent/options.ts`, model policy in `lib/model-policy.ts` and web settings in `app.config.ts`. Choose [feature models](../docs/customization/models.mdx#tool-and-plugin-model-defaults) inside the owning item. Verify that removal preserves a valid app configuration. Keep credential readers out of browser code.
 
 ## TypeScript and React
 

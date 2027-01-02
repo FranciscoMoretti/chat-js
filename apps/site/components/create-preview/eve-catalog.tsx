@@ -1,5 +1,6 @@
 "use client";
 
+import { isBoardSync } from "../../../../packages/registry/project-plan";
 import { ListFilter } from "lucide-react";
 import { useWorkspaceNavigation } from "./workspace-navigation";
 import { CategoryNavigation } from "./category-navigation";
@@ -235,6 +236,7 @@ export const EveCatalog = ({
   readonly modelSection?: ReactNode;
 }) => {
   const choices = useCatalogChoices();
+  const { resolution } = useInstallation();
   const {
     descriptor,
     enabled,
@@ -264,6 +266,64 @@ export const EveCatalog = ({
   );
   const [queries, setQueries] = useState(() => new Map<string, string>());
   const { selectedOnly, setSelectedOnly } = useWorkspaceNavigation();
+  if (resolution?.infrastructure.channelOnly === true && installation) {
+    const sync = catalogItems.filter((item) => isBoardSync(item.id));
+    return (
+      <CategoryNavigation
+        label="Agent categories"
+        prefix="agent"
+        headerAction={null}
+        action={null}
+        sections={[
+          {
+            id: "model",
+            title: "Connection",
+            icon: <AgentCategoryIcon category="model" />,
+          },
+          {
+            id: "integration",
+            title: "Integrations",
+            icon: <AgentCategoryIcon category="integration" />,
+          },
+        ]}
+      >
+        {modelSection}
+        {resolution.workerItems.length > 0 && (
+          <div className="space-y-2 text-sm">
+            <p>
+              These choices need a local worker. Switch back to keep them or
+              remove them from Board.
+            </p>
+            <p className="text-muted-foreground break-words">
+              {resolution.workerItems.join(", ")}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                update({
+                  ...installation,
+                  channels: [],
+                  eve: installation.eve?.filter(isBoardSync),
+                  agent: undefined,
+                });
+              }}
+            >
+              Remove worker choices
+            </Button>
+          </div>
+        )}
+        <ConfigurationSection
+          prefix="agent"
+          id="integration"
+          title="Integrations"
+          description="Sync conversations into Board. The connected agent replies to mentions in Board."
+        >
+          <IntegrationChoices items={sync} controls={choices} />
+        </ConfigurationSection>
+        {children}
+      </CategoryNavigation>
+    );
+  }
   const groupOptions = {
     ...choices,
     data: catalogItems,

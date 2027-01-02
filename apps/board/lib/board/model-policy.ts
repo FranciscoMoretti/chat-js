@@ -1,6 +1,6 @@
 import type { RestrictedScope } from "./agent-identity";
 import { parseDirectAgentProfile } from "../workspace/direct";
-import { agentConfig } from "../agent-config";
+import { modelPolicy } from "../model-policy";
 import {
   assertAgentAccess,
   profileOptions,
@@ -31,7 +31,7 @@ export const boardModelPolicy = async (
   if (settings || shared) {
     const definition = await loadEveModelDefinition(
       id,
-      agentConfig.disabledModels
+      modelPolicy.disabledModels
     );
     if (definition.toolCall === false) {
       throw new Error("Board agent model does not support task tools.");

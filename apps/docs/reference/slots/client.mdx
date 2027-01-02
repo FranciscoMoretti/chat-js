@@ -236,7 +236,7 @@ Match the logical message ID against `sharedPromptMessageId(group.id)` from the 
 
 `EveComposer` accepts a `modelPicker` React node. Omit it to leave the slot empty. The slot inherits the composer's disabled, read-only, and upload locks. Supply `modelIds` alongside a custom picker so attachment validation checks every selected model. Selection state and model counts belong to the caller. `ComposerAttachments` and `ComposerExtensions` contribute to the Add menu and do not replace the picker.
 
-Create selects the Model Picker plugin by default. Guest Chat displays the installed picker with its fixed model and disables changes. Choosing No picker leaves the slot empty in both guest and account chats. Installing Parallel Responses adds multi-response selection to account creation, edits, and follow-up messages. The plugin respects `config.features.parallelResponses`.
+Create selects the Model Picker plugin by default. Guest Chat displays the installed picker with its fixed model and disables changes. Choosing No picker leaves the slot empty in both guest and account chats. Installing Parallel Responses adds multi-response selection to account creation, edits, and follow-up messages. The picker owns its comparison setting.
 
 The generator selects at most one contribution per entry. The composer renders `<TurnModelPicker value={selection} onChange={setSelection} />` through its `modelPicker` prop. The turn module also supplies pending cards and restores the model selection when editing. Chat composes creation and submission contributions with its normal single-model behavior. Completed cards use the `MessageResponses` slot. The conversation renders the prompt and attachments in both states.
 

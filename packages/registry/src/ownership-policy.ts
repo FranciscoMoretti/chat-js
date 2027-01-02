@@ -45,10 +45,9 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
   {
     "components/chat-loading-shell.tsx": ["ChatLoadingShell"],
     "lib/eve/local-deletion-available.ts": ["localCleanupAvailable"],
-    "lib/access-config.ts": ["restrictedAccess"],
     "lib/account-session.ts": ["getAccountUserId"],
     "lib/social-auth.ts": ["SocialAuthSignInOptions"],
-    "lib/config-models.ts": [
+    "lib/ai/gateways/models.ts": [
       "imageModelSchema",
       "languageModelSchema",
       "modelRoles",
@@ -158,6 +157,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "multiModelCreationInput",
       "createConversationInput",
     ],
+    "lib/eve/attachment-type.ts": ["attachmentPolicy", "isInlineAttachment"],
     "lib/eve/draft.ts": ["attachmentDigest", "draftAttachment"],
     "lib/eve/upload-attachment.ts": ["uploadOwnedAttachment"],
     "lib/eve/turn-tools.ts": ["allowRemoteTools"],
@@ -173,7 +173,7 @@ export const applicationContracts: Readonly<Record<string, readonly string[]>> =
       "Contribution",
     ],
     "lib/config.ts": ["config", "Config"],
-    "lib/agent-config.ts": ["agentConfig", "agentModel"],
+    "lib/model-policy.ts": ["modelPolicy"],
     "trpc/init.ts": ["createTRPCRouter", "protectedProcedure"],
     "trpc/query-client.ts": ["makeQueryClient"],
   };
@@ -600,8 +600,8 @@ const serverOnly = new Set([
   "lib/eve/readiness.ts",
   "lib/eve/connection-env.ts",
   "lib/eve/connection-options.ts",
-  "lib/agent-config.ts",
-  "agent.config.ts",
+  "lib/model-policy.ts",
+  "agent/options.ts",
   "lib/ai/active-gateway.ts",
   "lib/eve/upload-attachment.ts",
   "lib/eve/tool-image-context.ts",

@@ -17,11 +17,10 @@ const { processFilesForUpload } =
   await import("./attachment-uploads/apps/chat/upload-prep");
 
 const options = {
-  acceptedTypes: { "application/pdf": [".pdf"], "image/png": [".png"] },
+  allowWorkspaceFiles: false,
   maxBytes: 10,
-  maxDimension: 2048,
 };
-test("upload preparation respects configured accepted types and size limits", async () => {
+test("upload preparation accepts Chat inline types and respects size limits", async () => {
   const pdf = new File(["pdf"], "document.pdf", { type: "application/pdf" });
   const oversized = new File(["oversized document"], "large.pdf", {
     type: "application/pdf",
@@ -32,9 +31,9 @@ test("upload preparation respects configured accepted types and size limits", as
     [pdf, oversized, svg, jpg],
     options
   );
-  expect(prepared.files).toEqual([pdf]);
+  expect(prepared.files).toEqual([pdf, jpg]);
   expect(prepared.stillOversized).toEqual([oversized]);
-  expect(prepared.unsupportedFiles).toEqual([svg, jpg]);
+  expect(prepared.unsupportedFiles).toEqual([svg]);
 });
 test("small accepted images preserve exact bytes without browser compression", async () => {
   const image = new File(["png"], "photo.png", { type: "image/png" });
@@ -53,7 +52,7 @@ test("compresses large accepted images with configured limits", async () => {
   expect(compressedFile?.size).toBe(COMPRESSED_IMAGE_TEXT.length);
   expect(compressionOptions).toMatchObject({
     maxSizeMB: options.maxBytes / BYTES_PER_MEBIBYTE,
-    maxWidthOrHeight: options.maxDimension,
+    maxWidthOrHeight: 2048,
   });
 });
 test("preserves MIME getter order during image compression", async () => {

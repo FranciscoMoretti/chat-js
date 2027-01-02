@@ -15,9 +15,11 @@ vi.mock("./connection-env", () => ({
   }),
 }));
 const config = vi.hoisted(() => ({ restrictAccess: false }));
-vi.mock("@/lib/access-config", () => ({
-  get restrictedAccess() {
-    return config.restrictAccess;
+vi.mock("@/lib/config", () => ({
+  config: {
+    get restrictedAccess() {
+      return config.restrictAccess;
+    },
   },
 }));
 const store = vi.hoisted(() => ({ read: vi.fn(), reserve: vi.fn() }));

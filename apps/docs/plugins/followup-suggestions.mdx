@@ -27,7 +27,7 @@ See [plugin migrations](/plugins/using-plugins#database-migrations).
 
 ### Control generation
 
-Installing the plugin enables generation by default. To disable model calls, set `ai.tools.followupSuggestions.enabled` to `false` in `agent.config.ts`. Chat stops polling and Board reports that suggestions are unavailable.
+Installing the plugin enables generation. Run `chat-js remove followup-suggestions` to stop generating and displaying suggestions. Removal preserves stored data.
 
 ## Board threads
 
@@ -47,12 +47,11 @@ Guest and background sessions do not generate suggestions. A new, failed, or can
 
 ## Options
 
-Configure these fields under `ai.tools.followupSuggestions` in `agent.config.ts`.
+Edit `suggestionModel` in the installed plugin. Both apps use the gateway’s [light role](/reference/registry/gateway#model-roles) by default.
 
-| Option | Default | Purpose |
-| --- | --- | --- |
-| `enabled` | `true` | Enable generation |
-| `default` | The configured fast model role | Choose the model for suggestion generation |
+```ts title="chatjs/plugins/followup-suggestions/suggestion-model.ts"
+export const suggestionModel = modelRoles.light;
+```
 
 Choose a model available through your gateway. Both apps use core model resolution. Chat records usage against the active turn.
 

@@ -7,18 +7,15 @@ import { getDefaultWebChatModelId } from "./web-chat-models";
 
 const modelSettings = vi.hoisted((): { modelIds?: string[] } => ({}));
 
-vi.mock("@/lib/agent-config", () => ({
-  agentModel: "openai/gpt-5-mini",
-  agentConfig: {
-    workflows: { chat: "openai/gpt-5-mini" },
+vi.mock("@/lib/model-policy", () => ({
+  modelPolicy: {
+    get modelIds() {
+      return modelSettings.modelIds;
+    },
     curatedDefaults: ["openai/gpt-5-mini"],
     disabledModels: ["fixture/disabled"],
-    gateway: "vercel",
     providerOrder: ["preferred", "secondary"],
   },
-}));
-vi.mock("@/integrations/models", () => ({
-  webModels: modelSettings,
 }));
 vi.mock("./models", () => ({
   fetchModels: vi.fn(),

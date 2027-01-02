@@ -28,7 +28,7 @@ test(
       if (page === "reference/config") {
         const titles = snippets.map(({ groups }) => groups?.title);
         expect(titles).toContain("config-types.ts");
-        expect(titles).toContain("agent.config.ts");
+        expect(titles).toContain("lib/model-policy.ts");
         expect(titles).toContain("app.config.ts");
       }
       for (const [index, match] of snippets.entries()) {

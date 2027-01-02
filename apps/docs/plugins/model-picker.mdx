@@ -54,7 +54,7 @@ If you see only one entry, inspect the adapter’s `fetchModels()` output. The b
 
 ## Customization
 
-To show just the standard entry, include its catalog ID in `webModels.modelIds` and omit the generated variant. Include all other entries you want to offer. Adding the catalog ID to `ai.disabledModels` excludes both choices.
+To show just the standard entry, include its catalog ID in `modelPolicy.modelIds` and omit the generated variant. Include all other entries you want to offer. Adding the catalog ID to `modelPolicy.disabledModels` excludes both choices.
 
 Chat builds the list in `lib/ai/web-chat-models.ts`. The web worker maps selections to provider options in `integrations/providers/model-options.ts`.
 

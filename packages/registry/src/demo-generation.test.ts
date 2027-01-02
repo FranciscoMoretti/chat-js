@@ -94,7 +94,6 @@ test("fresh workers reload declarations, preserve transforms, discover new files
       "packages/observability/pino",
       "packages/agent/presets/capabilities.json",
       "packages/agent/application.mts",
-      "packages/agent/scaffold/agent.config.ts",
       "apps/board/application.mts",
       "apps/chat/application.mts",
       "packages/registry-validation/src",

@@ -5,7 +5,11 @@ import { back, choose, chooseMany, promptValue } from "#cli/helpers/prompts";
 import { editGateway } from "#cli/helpers/create-providers";
 import { itemAddress, listTools, readItem } from "#cli/registry/shadcn";
 import { registryItems } from "../../../registry/registry-items";
-import { installationCatalog } from "../../../registry/installation-catalog";
+import { resolveProject, isBoardSync } from "../../../registry/project-plan";
+import {
+  installationCatalog,
+  resolveInstallationSelection,
+} from "../../../registry/installation-catalog";
 import type { InstallationSelection } from "../../../registry/installation";
 import { toolDefinitionSchema } from "../../../registry/metadata";
 import {
@@ -386,7 +390,35 @@ const editModel = async (selection: InstallationSelection) => {
     selection.agent = { ...agent, model: model || undefined, reasoning };
   }
 };
-export const editAgent = async (
+const editConnectedBoard = async (
+  selection: InstallationSelection,
+  cwd: string,
+  inactive: InactiveSettings
+) => {
+  const choices = applications.board.optional.filter(({ id }) =>
+    isBoardSync(id)
+  );
+  const selected = await chooseMany(
+    "Sync with Board",
+    choices.map(({ id, title }) => ({ value: id, label: title })),
+    selection.eve?.filter(isBoardSync) ?? []
+  );
+  if (selected !== undefined) {
+    selection.eve = [
+      ...(selection.eve ?? []).filter((id) => !isBoardSync(id)),
+      ...selected,
+    ];
+  }
+  const { infrastructure } = resolveInstallationSelection(
+    selection,
+    installationCatalog(registryItems)
+  );
+  if (infrastructure.appGateway) {
+    await editGateway(selection, cwd, inactive);
+  }
+};
+
+const editWorker = async (
   selection: InstallationSelection,
   cwd: string,
   inactive: InactiveSettings = {}
@@ -474,4 +506,15 @@ export const editAgent = async (
     }
     /* eslint-enable no-await-in-loop */
   }
+};
+
+export const editAgent = async (
+  selection: InstallationSelection,
+  cwd: string,
+  inactive: InactiveSettings = {}
+) => {
+  const edit = resolveProject(selection).infrastructure.channelOnly
+    ? editConnectedBoard
+    : editWorker;
+  await edit(selection, cwd, inactive);
 };

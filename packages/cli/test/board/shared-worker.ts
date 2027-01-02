@@ -3,6 +3,7 @@ import { publicInstruction, research, installNative } from "./research-agent";
 import { threadReceipt } from "../../../registry/src/shared/board/thread-protocol";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readdir } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import postgres from "postgres";
@@ -63,6 +64,7 @@ const connect = async (
   base: NodeJS.ProcessEnv,
   board: NodeJS.ProcessEnv
 ) => {
+  await run(path.join(root, "app"), ["node", cli, "config"]);
   const cwd = path.join(root, native ? "research" : "chat");
   if (native) {
     await installNative(cwd, base);
@@ -204,7 +206,7 @@ export default defineInstructions({content:"private-instruction-canary"})
     { env, cwd, detached: true, stdio: "inherit" }
   );
   const exited = once(child, "exit");
-  return async () => {
+  const stop = async () => {
     if (
       child.pid !== undefined &&
       child.exitCode === null &&
@@ -214,16 +216,60 @@ export default defineInstructions({content:"private-instruction-canary"})
     }
     await exited;
   };
+  // The worker can accept the credential before the Board server has started.
+  // It must not advertise a working connection until it can reach Board.
+  try {
+    await expect
+      .poll(
+        async () => {
+          const url = `${board.EVE_INTERNAL_ORIGIN}/eve/v1/board-threads/ready`;
+          return await request(url, board.BOARD_WORKER_SECRET)
+            .then((res) => res.status)
+            .catch(() => 0);
+        },
+        { timeout: 90_000 }
+      )
+      .toBe(503);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return stop;
 };
 
 try {
   await withBoard(
     async (board) => {
+      expect(await readdir(board.cwd)).not.toContain("agent");
+      expect(await readdir(path.join(board.cwd, "lib/eve"))).not.toContain(
+        "lifecycle"
+      );
+      expect(await readdir(path.join(board.cwd, "scripts"))).not.toContain(
+        "setup-workflows.ts"
+      );
+      await run(board.cwd, ["bun", "run", "test:types"], undefined, board.env);
+      expect(await readdir(path.join(board.cwd, "scripts"))).not.toContain(
+        "build-eve.ts"
+      );
+      const manifest = await Bun.file(
+        path.join(board.cwd, "package.json")
+      ).text();
+      expect(
+        await Bun.file(path.join(board.cwd, "agent.config.ts")).exists()
+      ).toBe(false);
+      expect(
+        await readdir(path.join(board.cwd, "chatjs/shared/board"))
+      ).not.toContain("thread-channel.ts");
+      expect(await readdir(path.join(board.cwd, "scripts"))).not.toContain(
+        "run-board.mts"
+      );
+      expect(manifest).not.toContain('"eve:build"');
+      expect(manifest).not.toContain('"@workflow/world-postgres"');
       const sample = await Bun.file(
         path.join(board.cwd, ".env.example")
       ).text();
       expect(sample).not.toMatch(
-        /^(?:EVE_GATEWAY_SECRET|WORKFLOW_POSTGRES_URL|OPENAI_COMPATIBLE_BASE_URL|OPENAI_COMPATIBLE_API_KEY)=/mu
+        /^(?:WORKER_PORT|EVE_SANDBOX_IMAGE_TAG|EVE_GATEWAY_SECRET|WORKFLOW_POSTGRES_URL|OPENAI_COMPATIBLE_BASE_URL|OPENAI_COMPATIBLE_API_KEY)=/mu
       );
       expect(sample).toContain("BOARD_WORKER_SECRET=");
       await run(board.cwd, ["bun", "run", "check-env"], undefined, board.env);
@@ -366,7 +412,11 @@ try {
         const validate = async (env: NodeJS.ProcessEnv) => {
           await run(board.cwd, ["bun", "run", "check-env"], undefined, env);
         };
+        const sampleFile = Bun.file(path.join(board.cwd, ".env.example"));
         await board.restart(undefined, { command: "add", plugins });
+        expect(await sampleFile.text()).toContain(
+          "OPENAI_COMPATIBLE_BASE_URL="
+        );
         await expect(validate(board.env)).rejects.toThrow(
           /OPENAI_COMPATIBLE_BASE_URL/u
         );
@@ -376,6 +426,9 @@ try {
           OPENAI_COMPATIBLE_API_KEY: "fixture",
         });
         await board.restart(undefined, { command: "remove", plugins });
+        expect(await sampleFile.text()).not.toContain(
+          "OPENAI_COMPATIBLE_BASE_URL="
+        );
         await validate(board.env);
       }
     },

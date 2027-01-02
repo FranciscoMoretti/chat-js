@@ -1,5 +1,5 @@
 import { agentAudiences } from "@/lib/workspace/agent-audiences";
-import { agentConfig } from "@/lib/agent-config";
+import { modelPolicy } from "@/lib/model-policy";
 import {
   EveModelUnavailableError,
   loadEveModelDefinition,
@@ -64,7 +64,7 @@ export const POST = async (request: Request) => {
     try {
       const model = await loadEveModelDefinition(
         fields.model,
-        agentConfig.disabledModels
+        modelPolicy.disabledModels
       );
       if (model.toolCall === false) {
         return Response.json(

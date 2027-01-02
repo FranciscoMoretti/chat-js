@@ -11,9 +11,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   getAppSession: mocks.session,
 }));
-vi.mock("@/lib/access-config", () => ({
-  get restrictedAccess() {
-    return mocks.restricted;
+vi.mock("@/lib/config", () => ({
+  config: {
+    get restrictedAccess() {
+      return mocks.restricted;
+    },
   },
 }));
 vi.mock("@/integrations/auth/server", () => ({

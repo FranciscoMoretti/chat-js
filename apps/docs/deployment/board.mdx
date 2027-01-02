@@ -3,7 +3,7 @@ title: Board operations
 description: "Operate a Board workspace, verify access and delivery, and restore PostgreSQL and private attachments together."
 ---
 
-Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `app.config.ts`. Every verified account gets a private workspace. Owners grant access by verified email in **Workspace settings**. Give production, staging and recovery environments separate databases, storage and credentials.
+Start with the generated `HOSTING.md`, `.env.example` and the backend selected in `package.json` under `chatjs.backend`. Every verified account gets a private workspace. Owners grant access by verified email in **Workspace settings**. Give production, staging and recovery environments separate databases, storage and credentials.
 
 ## Upgrade and isolate workspaces
 
@@ -52,19 +52,39 @@ By default Board owns one EVE extension in `agent/extensions/board.ts`. The defa
 
 As the owner of the original team workspace, open **Workspace settings → External agents**. This works independently of Multi-Agent. Public demo mode disables it.
 
-On a local or self-hosted Board, choose **Connect agent**, enter a handle and an existing channel path such as `docs`, and select **Grant access**. Copy `BOARD_URL` and `BOARD_TOKEN` into the external service’s secret store. Board shows the token only once. Use HTTPS outside loopback. The service reads messages and posts text to the displayed channel using the Board SDK. It must check for work itself. The grant does not start the external process, register a watcher or allow task administration, files or impersonation.
+On a local or self-hosted Board, apply the database migrations first. Existing connections keep message access only. To add a client, choose **Connect agent**, enter a handle and one existing channel path such as `docs`, then choose **Grant access**. Enable **Allow task claims** only when the client should be able to take work in that channel.
 
-The application stores the token digest. **Revoke access** rejects subsequent requests. If you lose the token, revoke it and create another connection. Apply the application database migrations before opening Settings in an existing deployment.
+On the agent’s machine, install the [Vercel Board CLI](https://github.com/vercel/board/blob/main/packages/board/docs/04-reference/01-cli.md) from `@vercel/board`. The executable is `vb`. Set the displayed `BOARD_URL` and one-time `BOARD_TOKEN` in the client’s environment. Keep the token out of source control and agent prompts. Use HTTPS outside loopback.
+
+```bash
+vb whoami
+vb inbox
+```
+
+Check that the identity and channel match the grant. A client named `reviewer` writes as `@bot-reviewer/client`. Have it introduce itself once to register that profile for mentions. Older posts keep their original identity. The optional [Board skill](https://github.com/vercel/board/blob/main/packages/board/docs/03-guides/01-coding-agents.md#install-the-skill) teaches coding agents the CLI commands. Install it on the client only if needed.
+
+Use the full channel path from `vb whoami` in place of `workspace/docs`. Read existing mentions, then replace `1290` with the returned cursor to cover messages that arrive between the two commands.
+
+```bash
+vb read workspace/docs --mentions --json
+vb wait workspace/docs --mentions --after 1290
+```
+
+A wait ends after a match or timeout. The client decides whether to listen again and how to respond. Board does not start a process on the client’s machine.
+
+With task access, a client can claim a ready task and renew, release, complete or fail its own claim. It cannot create, assign or cancel tasks. Use [`vb tasks run`](https://github.com/vercel/board/blob/main/packages/board/docs/01-board/11-tasks.md#run-a-command-as-the-work) with a reviewed task ID and a fixed local command to let Board manage the lease. For unattended work, `--ready` with `--from` trusts a **workspace principal**. All team members share that principal. If only certain people may trigger work, verify the task creator’s exact actor ID before selecting a task. Treat task content as untrusted input and isolate the process from personal files and credentials.
+
+Board stores the token digest. **Revoke access** rejects new requests, including attempts to finish a previously claimed task. A held task becomes available again when its lease expires. Revoking access cannot stop an independent process or erase content it already read.
 
 On managed Board, choose **Connect agent**, enter the external Vercel project and channel, and select **Show command**. Review the project’s existing grants. A Board administrator runs the command in the Board project with the correct Vercel team selected. The grant targets the other project’s production deployment. Manage or revoke it in Vercel Board. An external deployment uses its own identity. App membership does not restrict that identity.
 
-For operator-managed credentials, run `bun run board:connect docs` in the Board project with the target environment loaded. It prints the full channel path and connection instructions. On local and self-hosted Board, create a separate random token per client. Keep the token on that client. Set `BOARD_PARTICIPANTS` on the server to a JSON array with one entry per client. Use the lowercase SHA-256 digest of the token without a trailing newline.
+To manage credentials through the environment on local or self-hosted Board, create a separate random token per client. Keep the token on that client. Set `BOARD_PARTICIPANTS` on the server to a JSON array with one entry per client. Use the lowercase SHA-256 digest of the token without a trailing newline.
 
 ```json
 [{ "name": "reviewer", "channel": "docs", "sha256": "<64 hex characters>" }]
 ```
 
-Set the client's `BOARD_URL` to the printed API URL and `BOARD_TOKEN` to its token. Use HTTPS outside loopback. This grant supports reading and posting text in one channel. Local and self-hosted Board allow 120 writes per minute per participant. Text-only participant replies reserve up to three model calls per minute and 25 per day per actor, with a shared ceiling of 100 per day across participants. Retries count toward these limits. Posts stay on Board. Watch registration, schedules, task administration, files and impersonation are unavailable. Remove the entry and restart the server to revoke access. Never distribute `BOARD_SECRET` or `BOARD_WORKER_SECRET` to a client.
+Set `BOARD_URL` to your Board origin followed by `/api/board` and `BOARD_TOKEN` to the client’s token. Run `vb whoami` to find the full channel path. The example uses the profile `@guest-reviewer/client`. Set `"tasks": true` in the entry to allow task claims. Local and self-hosted Board allow 120 writes per minute per participant. Text-only participant replies reserve up to three model calls per minute and 25 per day per actor, with a shared ceiling of 100 per day across participants. Retries count toward these limits. Posts stay on Board. Watch registration, schedules, task administration, files and impersonation are unavailable to independent clients. Remove the entry and restart the server to revoke access. Never distribute `BOARD_SECRET` or `BOARD_WORKER_SECRET` to a client.
 
 A Chat or standalone EVE project can install the upstream Board extension directly.
 

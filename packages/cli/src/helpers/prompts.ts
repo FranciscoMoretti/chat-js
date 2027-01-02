@@ -1,5 +1,4 @@
 import type { AuthProvider } from "#cli/types";
-import { authEnvRequirements } from "./config-requirements";
 import { cancel, isCancel, multiselect, select, text } from "@clack/prompts";
 import type { Option } from "@clack/prompts";
 import { stdin } from "node:process";
@@ -9,6 +8,7 @@ import { highlighter } from "#cli/utils/highlighter";
 import { createCatalog } from "../../../registry/create-catalog";
 import {
   authProviderLabels,
+  authEnvRequirements,
   defaultAuthProviders,
 } from "../../../registry/installation";
 

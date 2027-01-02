@@ -1,6 +1,6 @@
 # Maintained runtime dependencies
 
-ChatJS and generated apps install official [EVE 1.32.0](https://github.com/vercel/eve/releases/tag/eve%401.32.0). See the [EVE upgrade notes](../docs/eve-package-development.md) for session continuity across versions.
+ChatJS and generated apps install official [EVE 1.33.0](https://github.com/vercel/eve/releases/tag/eve%401.33.0). See the [EVE upgrade notes](../docs/eve-package-development.md) for session continuity across versions.
 
 ## Supported upstream contracts
 

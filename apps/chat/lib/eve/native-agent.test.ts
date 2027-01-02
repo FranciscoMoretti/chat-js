@@ -14,10 +14,10 @@ const mocks = vi.hoisted(() => ({
   profileModel: vi.fn(),
   modelSettings: { modelIds: ["test/allowed"], model: "test/preferred" },
 }));
-vi.mock("@/lib/agent-config", () => ({ agentModel: "test/native" }));
+vi.mock("@/agent/options", () => ({ agentOptions: { model: "test/native" } }));
 const resolve = dynamicEvaluate(agent.model);
-vi.mock("@/integrations/models", () => ({
-  webModels: mocks.modelSettings,
+vi.mock("@/lib/model-policy", () => ({
+  modelPolicy: mocks.modelSettings,
 }));
 vi.mock("@/integrations/billing", () => ({ billing: mocks.billing }));
 vi.mock("@/chatjs/generated/installed-session-profiles", () => ({

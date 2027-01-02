@@ -130,13 +130,14 @@ await writeFile(
   )
 );
 await writeFile(
-  path.join(cwd, "agent.config.ts"),
+  path.join(cwd, "agent/agent.ts"),
   `import { mockModel } from "eve/evals";
-export const agentOptions = { model: mockModel(({ userMessages }) => {
+import {defineAgent} from "eve";
+export default defineAgent({ model: mockModel(({ userMessages }) => {
   const first = userMessages.some(text => text.includes("first-token"));
   const second = userMessages.some(text => text.includes("second-token"));
   return first && second ? "continued-thread" : first ? "first-reply" : "no-context";
-}), modelContextWindowTokens: 10000 };`
+}), modelContextWindowTokens: 10000 });`
 );
 const build = Bun.spawn(["bun", "run", "build"], {
   cwd,

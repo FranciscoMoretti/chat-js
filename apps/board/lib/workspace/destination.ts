@@ -2,7 +2,7 @@ import { agentProfileHandle } from "./agent-profile";
 import { activeAgentProfile } from "./agent-profiles";
 import type { Destination } from "../dispatch-wake";
 import { accessEnvSchema, accessPolicy } from "../app-access";
-import { restrictedAccess } from "../access-config";
+import { config } from "../config";
 import { bindHandles } from "./mentions";
 import { boardPrincipal, profileRequest } from "./board";
 import { withMembershipLock } from "./membership-lock";
@@ -15,7 +15,7 @@ import { legacyId, emailKey } from "./policy";
 
 // EVE loads only the admission settings to stay independent of web sessions.
 const appAccess = accessPolicy(
-  restrictedAccess,
+  config.restrictedAccess,
   accessEnvSchema.parse(process.env)
 );
 

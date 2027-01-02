@@ -27,7 +27,7 @@ With this example, discovery uses `http://localhost:11434/v1/models` and inferen
 
 ## Available models
 
-The adapter inherits OpenAI model defaults. Replace them with IDs from your server. For example, if it lists `llama3.2`, set `ai.workflows.chat` and `ai.workflows.title` to `"llama3.2"` in `agent.config.ts`. In Board, also set `agentOptions.model` to the same ID.
+The adapter inherits OpenAI defaults. If your endpoint lists `llama3.2`, set `agentOptions.model` to `"llama3.2"` in `agent/options.ts` and `titleModel` in `chatjs/plugins/ai-titles/title-model.ts` to the same ID when using AI Titles.
 
 Check [which model answers](/customization/models#which-model-answers) if you have an explicit agent or web model. Discovery treats every returned ID as a language model. [Limit the Chat picker](/customization/models#visibility-and-preferences) if your endpoint also lists embeddings or other incompatible models.
 
@@ -45,4 +45,4 @@ For [LM Studio](https://lmstudio.ai), use the API prefix shown by your running s
 
 ## Image generation
 
-If your endpoint also supports the OpenAI image generation API, install [Image Generation](/tools/generate-image) with persistent storage and set `ai.tools.image.default` to a supported image model. The adapter does not infer inline image output from the model list.
+If your endpoint also supports the OpenAI image generation API, install [Image Generation](/tools/generate-image) with persistent storage and change the fallback in `chatjs/tools/generate-image/image-model.ts` to a supported image model. The adapter does not infer inline image output from the model list.

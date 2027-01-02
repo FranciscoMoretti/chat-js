@@ -1,27 +1,10 @@
-import type { AppConfig } from "./lib/web-config";
-
-export const application = {
-  dependencies: ["database"] as const,
-};
-
-const MAX_ATTACHMENT_BYTES = 1_048_576;
+import type { AppConfig } from "./lib/config";
 
 export default {
   appDescription: "Chat with AI, explore ideas, and work with files and tools.",
   appName: "Chat",
   appPrefix: "chatjs",
   appUrl: "https://chat.chatjs.dev",
-  attachments: {
-    allowWorkspaceFiles: true,
-    acceptedTypes: {
-      "application/pdf": [".pdf"],
-      "image/jpeg": [".jpg", ".jpeg"],
-      "image/png": [".png"],
-    },
-    // 1MB
-    maxBytes: MAX_ATTACHMENT_BYTES,
-    maxDimension: 2048,
-  },
   authentication: {
     // Requires AUTH_GITHUB_ID + AUTH_GITHUB_SECRET
     github: true,

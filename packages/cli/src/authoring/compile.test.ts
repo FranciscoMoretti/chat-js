@@ -23,7 +23,7 @@ test("gateway defaults, environment and custom entry match installer metadata", 
   expect(definition).toMatchObject({
     kind: "gateway",
     envRequirements: [{ options: [["EXAMPLE_API_KEY"]] }],
-    defaults: { roles: { smart: "text" }, workflows: { chat: "text" } },
+    defaults: { roles: { light: "text" }, defaultModel: "text" },
   });
   if (definition?.kind !== "gateway") {
     throw new Error("Expected gateway");

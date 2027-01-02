@@ -1,4 +1,4 @@
-import { authEnvRequirements } from "./auth-requirements";
+import { authProviders } from "./auth-providers.mts";
 import {
   formatRequirementDescription,
   getMissingRequirement,
@@ -116,7 +116,10 @@ test("code execution credential descriptions retain actionable environment key n
 });
 
 test("credential descriptions avoid duplicate exact key names across separators", () => {
-  const requirement = authEnvRequirements.github;
+  const requirement = {
+    ...authProviders.github,
+    description: "AUTH_GITHUB_ID, AUTH_GITHUB_SECRET",
+  };
   expect(
     getMissingRequirement(
       { ...requirement, description: "" },

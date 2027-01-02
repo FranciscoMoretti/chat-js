@@ -67,7 +67,7 @@ Chat binds these operations to the owner, branch and original fallback title of 
 | Operation | Result |
 | --- | --- |
 | `await title.isPending()` | Returns `true` while this bound chat still needs a title. Check before spending tokens. |
-| `await title.resolveModel()` | Resolve the title model configured by the application for this operation. |
+| `await title.resolveModel(modelId)` | Resolve the model ID selected by the plugin through the application gateway. |
 | `await title.suggest(text)` | Chat normalizes and limits the suggestion to 40 characters. Returns `true` only if the database accepted it. |
 
 The write rechecks ownership, branch state, fallback text and pending status. An empty suggestion leaves the title pending. A manual rename wins even if its text matches the fallback. The first accepted suggestion wins across retries and competing contributions. Neither suggesting a title nor settling the fallback changes chat recency. See [AI Titles](/plugins/ai-titles) for an example.
@@ -269,11 +269,11 @@ For configuration diagnostics, `@/lib/config-requirements` provides `EnvRequirem
 
 ### Model execution
 
-Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchema` from `@/lib/config-models` for gateway defaults and input shape. A valid ID still needs a runtime catalog check. Keep prompts, budgets and output rules in the feature.
+Use `modelRoles`, `languageModelSchema`, `imageModelSchema` and `videoModelSchema` from `@/lib/ai/gateways/models` for gateway defaults and input shape. A valid ID still needs a runtime catalog check. Keep prompts, budgets and output rules in the feature.
 
 | Need | Server operation |
 | --- | --- |
 | Inspect a model | `loadEveModelDefinition` from `@/lib/eve/model-selection` resolves the enabled catalog entry. |
-| Generate a title after creation | Check `title.isPending()` before calling `await title.resolveModel()`. Chat selects its configured title model and handles provider reasoning. Write through `title.suggest(text)`, which checks ownership and the original title again. |
+| Generate a title after creation | Check `title.isPending()` before calling `await title.resolveModel(modelId)`. The plugin supplies its configured model ID. Chat handles provider reasoning. Write through `title.suggest(text)`, which checks ownership and the original title again. |
 | Configure an EVE session | `resolveEveModel` from the same module returns the session model and options. Guest Chat applies its own limits. |
 | Meter a completed account turn | In `onAccountActivity`, call `accountTurn(scope, turnId)` from `@/lib/eve/model-accounting`. It returns `null` for ineligible sessions. Claim the event in the owned branch before calling `await turn.resolveModel(modelId)`. The ledger authorizes each attempt before provider execution. |

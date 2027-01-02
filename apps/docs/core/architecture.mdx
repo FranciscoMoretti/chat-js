@@ -3,9 +3,15 @@ title: Architecture
 description: "Learn how ChatJS combines an EVE agent, optional web UI, messaging channels and hosting, and decide where to add a new capability."
 ---
 
-One EVE worker can serve multiple applications and messaging channels. Each web starter runs its own worker by default. You can also run an agent on its own or connect an application to a compatible worker. The CLI assembles the selected source files in your project. You own the result.
+ChatJS is a framework for building AI applications from source you own. Choose a starting point in Create or the CLI. You get a Next.js application with an EVE agent, or just the agent if your users already work in a service like Slack.
+
+The **agent** is the behavior you define with instructions, a model and tools. The **worker** runs that behavior. A **channel** carries messages between the worker and a service. A **session** keeps the history the agent can use to continue one conversation.
+
+Your [application](/core/applications-and-agents) decides who can participate, which messages belong together and what gets published. For instance, a support inbox can show a draft to a teammate while keeping it out of the customer’s conversation.
 
 ## How a request reaches the agent
+
+Each web starter runs its own worker by default. You can reuse the same agent source across independent deployments. Share a running worker when applications need to reach the same live agent through compatible channels. This diagram shows another arrangement. Chat, Board and a messaging service all reach one worker through separate channels.
 
 ```mermaid
 flowchart TD
@@ -21,13 +27,20 @@ flowchart TD
     Worker --> Tools[Available tools]
 ```
 
-Chat authenticates accounts through the EVE HTTP channel. [Board threads](/plugins/board-threads) delivers mentions through a separate channel. Board checks workspace access and publishes the reply to the original thread. The applications can share execution while keeping their databases, credentials and conversation histories separate.
+Chat signs users in and checks conversation access. Its server authenticates to the worker through the EVE HTTP channel. [Board threads](/plugins/board-threads) delivers mentions through a separate channel. Board checks workspace access and publishes the reply to the original thread. The applications can share execution while keeping their databases, credentials and conversation histories separate.
 
 An application decides who can invite an agent into a conversation. The agent decides which resources it can use there. Sharing an agent grants permission to interact with it. The owner’s private instructions, memory, files and credentials stay outside the shared conversation. Scope the session to the conversation and agent, and check access again when a tool runs or a reply leaves the worker.
 
 Messaging services can reach the same worker independently. Each [channel](/core/channels) handles replies to its own conversations. Adding a channel does not broadcast the agent’s other replies to that service.
 
-You can [reuse agent source](/cli/create#examples) in separate projects or [connect to a running worker](/deployment#connect-a-running-worker). Copying source gives each project its own runtime. Connecting to a worker shares execution while each channel keeps its own identity and conversation boundaries.
+## Reuse an agent
+
+| What you want to share | How it works |
+| --- | --- |
+| Agent behavior | [Create a project from agent source](/cli/create#examples) with `--from-agent`. Each project gets its own copy. Later edits, sessions and credentials stay separate. |
+| A running worker | [Connect an application](/deployment#connect-a-running-worker) with `--connect-agent`. The worker must already support that application’s channel and operations. Chat needs a matching Chat integration. Board can use [Board threads](/plugins/board-threads) for text replies. |
+
+Sharing a worker does not give one application access to another’s sessions. For example, if Chat goes offline, the worker must deny operations that need Chat’s authorization. Board can still answer through its own channel.
 
 ## Where to make a change
 
@@ -52,7 +65,8 @@ ChatJS is designed for the developer who will maintain the project after the fir
 4. **Start with a concrete problem.** A direct function call is often enough. Introduce a [slot](/core/composition#slots) when an application needs a specific place for extensions to contribute.
 5. **Keep the first install and the next change easy.** Start with the features you need. You should be able to customize a layout today and install a plugin later without giving up those edits.
 6. **Account for the cost of dependencies.** Weigh the code a library saves against what you will have to learn, configure, debug and upgrade. Keep optional dependencies with the features that use them.
-7. **Author the agent independently.** Applications reach your EVE agent through native channels and scoped integrations. Hosting runs the worker. You should be able to change any of the three without rewriting the agent’s core behavior. An integration changes behavior only for sessions it owns. Other channels keep the agent’s configured model and tool policy. If the integration cannot verify a session it owns, stop the operation instead of falling back to broader permissions.
+7. **Applications define how agents participate. Agents own how they execute. Hosting determines where they run.** Use the integration’s own client and protocol when they cover the task. Add ChatJS tooling only for a concrete gap. Keep application permissions at the boundary and agent behavior in the agent. You should be able to change any of the three without rewriting the agent’s core behavior. An integration changes behavior only for sessions it owns. Other channels keep the agent’s configured model and tool policy. If the integration cannot verify a session it owns, stop the operation instead of falling back to broader permissions.
+8. **Configure behavior where it lives.** Introduce a configuration file when independent consumers need a shared, stable setting. Let installed providers supply defaults and keep explicit overrides in the project.
 
 ## Native capabilities and application plugins
 
@@ -66,13 +80,15 @@ A Bun recipe captures the initial worker files, dependency manifest, lockfile an
 
 ## What the CLI assembles
 
-[Create](/cli/create) resolves compatible source, providers and dependencies. In web apps, the CLI also writes ordinary TypeScript imports for the selected integrations. Next.js discovers routes and EVE discovers the agent's native files. At runtime, your app calls the installed contributions through [typed slots](/core/composition#slots).
+Create and [the CLI](/cli/create) check which features fit your starter. The CLI installs their source and dependencies and writes ordinary TypeScript imports for web integrations. You can follow those imports in the [generated project](/project-structure).
+
+At runtime, Next.js handles routes and EVE runs the agent. [Slots and APIs](/core/composition) describe the two directions of a plugin interaction. The application calls a plugin through a slot. The plugin calls an operation the application exposes through an API. File conventions tell the CLI and runtimes where to find that code.
 
 To change the layout, edit your application and keep the slots you want to use. [Installation and configuration](/core/configuration) explains which changes require new source files and which you can make in settings. For an exact filename or export, see [File conventions](/reference/file-conventions).
 
 ## What needs hosting
 
-Every starter needs a worker and workflow storage. If you build a web app, plan for its server and application data as well. Additional services depend on the channels and capabilities you choose. Check the generated `HOSTING.md` for the requirements of your selection.
+The project that runs EVE owns workflow storage. If you build a web app, plan for its server and application data as well. Additional services depend on the channels and capabilities you choose. Check the generated `HOSTING.md` for the requirements of your selection.
 
 See [Data and persistence](/core/data-and-persistence) for where state lives and [Deployment](/deployment) for provisioning and startup.
 

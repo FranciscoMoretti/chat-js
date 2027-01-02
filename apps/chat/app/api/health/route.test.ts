@@ -10,12 +10,8 @@ const HTTP_STATUS = {
 };
 
 const database = vi.hoisted(() => vi.fn<() => Promise<void>>());
-const dependencies = vi.hoisted(() => ["database"]);
 const backend = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock("node:timers/promises", { spy: true });
-vi.mock("@/app.config", () => ({
-  application: { dependencies },
-}));
 vi.mock("@/lib/eve/worker-dependencies", () => ({
   workerChannel: null,
   workerDependencies: { database, board: backend },
@@ -28,7 +24,6 @@ vi.mock("@/lib/eve/connection-env", () => ({
 }));
 
 afterEach(() => {
-  dependencies.splice(0, dependencies.length, "database");
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetAllMocks();
@@ -101,7 +96,6 @@ test("a failed shared worker makes the production instance unavailable", async (
 
 test("an unavailable backend takes a healthy worker out of readiness", async () => {
   database.mockResolvedValue();
-  dependencies.push("board");
   backend.mockRejectedValue(new Error("private backend connection details"));
   vi.stubGlobal(
     "fetch",

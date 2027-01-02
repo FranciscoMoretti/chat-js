@@ -28,7 +28,6 @@ export const toolNames = (id: string) => {
     .join("");
   const key = stem.charAt(0).toLowerCase() + stem.slice(1);
   return {
-    key,
     toolExport: `${key}Tool`,
     rendererExport: `${stem}Renderer`,
     availabilityExport: `${key}Availability`,
@@ -39,20 +38,13 @@ export const toolNames = (id: string) => {
 export const toolEntries = (
   id: string,
   files: readonly string[],
-  configKey?: string,
   composer?: ToolDefinition["tools"][number]["composer"]
 ) => {
   const names = toolNames(id);
   if (!files.includes("tool.ts")) {
     throw new Error(`Missing tool.ts for ${id}`);
   }
-  if (configKey !== undefined && !files.includes("configuration-schema.ts")) {
-    throw new Error(`Missing configuration-schema.ts for ${id}`);
-  }
   return {
-    ...(files.includes("configuration-schema.ts") && {
-      config: { key: configKey ?? names.key },
-    }),
     ...(files.includes("availability.ts") && {
       availabilityExport: names.availabilityExport,
     }),

@@ -1,11 +1,18 @@
 import { z } from "zod";
 
-// Non-native files are staged by EVE in the sandbox. Never serve arbitrary
-// browser-provided types (for example HTML or SVG) from the app origin.
+// Sending and restoring messages use these limits even without the upload UI.
+export const attachmentPolicy = {
+  allowWorkspaceFiles: true,
+  maxBytes: 1024 * 1024,
+  inlineTypes: ["image/jpeg", "image/png", "application/pdf"] as const,
+};
+
+export const isInlineAttachment = (type: string): boolean =>
+  attachmentPolicy.inlineTypes.some((mime) => mime === type);
+
+// Never serve arbitrary browser-provided types from the app origin.
 export const attachmentType = z.enum([
-  "image/jpeg",
-  "image/png",
-  "application/pdf",
+  ...attachmentPolicy.inlineTypes,
   "text/markdown",
   "application/octet-stream",
 ]);

@@ -28,11 +28,11 @@ const second = {
 const original = {
   ...defaultAgentConfiguration,
   model: "original",
-  modelIds: ["original"],
   compaction: { model: "original" },
 };
 const chat = installationSelectionSchema.parse({
   gateway: "vercel",
+  app: { kind: "chat", modelIds: ["original"] },
   agent: original,
   sandbox,
   tools: [tool],
@@ -46,7 +46,8 @@ test("offline edits preserve registry ownership across starters, and removal for
   const changed = selectGateway(chat, gateway);
   const external = {
     ...changed.selection,
-    agent: { ...original, model: "studio", modelIds: ["studio"] },
+    agent: { ...original, model: "studio" },
+    app: { kind: "chat" as const, modelIds: ["studio"] },
   };
   const board = selectApplication(external, "board", changed.inactive);
   const standalone = selectApplication(board.selection, "none", board.inactive);
@@ -73,6 +74,7 @@ test("offline edits preserve registry ownership across starters, and removal for
   expect(installationSelectionSchema.parse(restored.selection)).toMatchObject({
     gateway: "vercel",
     agent: original,
+    app: chat.app,
     sandbox: "default",
     tools: [],
     plugins: ["search", other],

@@ -1,7 +1,5 @@
-import type { AuthProvider } from "#cli/types";
 import type { ReadonlyInput } from "./readonly-input";
 import { builtInGateways } from "#cli/registry/gateways";
-import { authProviderEnv } from "../../../registry/installation";
 
 type EnvVarName = string;
 
@@ -27,20 +25,5 @@ const gatewayEnvRequirements: Record<string, EnvRequirement[]> =
     )
   );
 
-const authEnvRequirements: Record<AuthProvider, EnvRequirement> = {
-  github: {
-    description: authProviderEnv.github.join(" + "),
-    options: [authProviderEnv.github],
-  },
-  google: {
-    description: authProviderEnv.google.join(" + "),
-    options: [authProviderEnv.google],
-  },
-  vercel: {
-    description: authProviderEnv.vercel.join(" + "),
-    options: [authProviderEnv.vercel],
-  },
-};
-
-export { authEnvRequirements, gatewayEnvRequirements };
+export { gatewayEnvRequirements };
 export type { EnvRequirement };

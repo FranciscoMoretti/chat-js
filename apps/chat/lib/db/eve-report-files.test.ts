@@ -8,7 +8,13 @@ import { fileURLToPath } from "node:url";
 const postgres = new PGlite();
 const database = drizzle(postgres);
 vi.mock("./client", () => ({ getDb: () => database }));
-vi.mock("@/lib/config", () => ({ config: { attachments: { maxBytes: 128 } } }));
+vi.mock(import("@/lib/eve/attachment-type"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    attachmentPolicy: { ...actual.attachmentPolicy, maxBytes: 128 },
+  };
+});
 vi.mock("@/lib/env", () => ({ env: {} }));
 vi.mock("@/integrations/chat/server", async () => {
   const { default: reports } =

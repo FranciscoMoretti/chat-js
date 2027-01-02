@@ -1,24 +1,27 @@
 #!/usr/bin/env bun
-import { restrictedAccess } from "../lib/access-config";
 import { accessEnvSchema, accessPolicy } from "../lib/app-access";
 /**
  * Build-time config validation script.
  * Validates environment requirements for installed integrations.
  * Run via `bun run check-env` or automatically in prebuild.
  */
-import { authEnvRequirements } from "@/lib/auth-requirements";
+import { authProviders } from "@/lib/auth-providers.mts";
 import {
   getMissingRequirement,
   isRequirementSatisfied,
 } from "@/lib/config-requirements";
 import { reportEnvironmentFailure } from "./environment-validation-report";
-import { agentConfig } from "@/lib/agent-config";
+import "@/lib/model-policy";
 import { config } from "@/lib/config";
 import { databaseEnvOptions } from "@/lib/db/connection";
-import { gatewayEnvRequirements } from "@/chatjs/providers/gateway-defaults";
+import {
+  gatewayEnvRequirements,
+  gatewayType,
+} from "@/chatjs/providers/gateway-defaults";
 import { getEveRuntimeEnvOptions } from "@/lib/env-runtime-options";
 import { isPlaywrightTestEnvironment } from "@/lib/playwright-test-environment";
 import { config as loadEnvConfig } from "dotenv";
+import { checkWorker } from "@/lib/eve/health";
 import { workerChannel } from "@/lib/eve/worker-dependencies";
 import { workerOrigin } from "@/lib/eve/worker-host";
 import { resolveEveEnvironment } from "@/lib/eve/environment";
@@ -44,7 +47,7 @@ const EMPTY_MISSING_REQUIREMENT_COUNT = 0;
 const validateGatewayKey = (
   env: Readonly<NodeJS.ProcessEnv>
 ): ValidationError | null => {
-  const gateway: string = agentConfig.gateway;
+  const gateway: string = gatewayType;
   const missing = gatewayEnvRequirements
     .map((requirement: RequirementInput) =>
       getMissingRequirement(requirement, env)
@@ -62,15 +65,15 @@ const validateGatewayKey = (
 const validateAuthentication = (
   env: Readonly<NodeJS.ProcessEnv>
 ): ValidationError[] => {
-  const authKeys = Object.keys(authEnvRequirements).filter(
-    (key): key is keyof typeof authEnvRequirements =>
-      Object.hasOwn(authEnvRequirements, key)
+  const authKeys = Object.keys(authProviders).filter(
+    (key): key is keyof typeof authProviders =>
+      Object.hasOwn(authProviders, key)
   );
   const errors = authKeys.flatMap((provider): ValidationError[] => {
     if (!config.authentication[provider]) {
       return [];
     }
-    const requirement = authEnvRequirements[provider];
+    const requirement = authProviders[provider];
     const missing = getMissingRequirement(requirement, env);
     if (typeof missing === "string" && missing !== "") {
       return [{ feature: `authentication.${provider}`, missing: [missing] }];
@@ -78,7 +81,10 @@ const validateAuthentication = (
     return [];
   });
 
-  const policy = accessPolicy(restrictedAccess, accessEnvSchema.parse(env));
+  const policy = accessPolicy(
+    config.restrictedAccess,
+    accessEnvSchema.parse(env)
+  );
   if (policy.errors.length) {
     errors.push({ feature: "restrictAccess", missing: policy.errors });
   }
@@ -86,7 +92,7 @@ const validateAuthentication = (
     if (!config.authentication[provider]) {
       return false;
     }
-    return isRequirementSatisfied(authEnvRequirements[provider], env);
+    return isRequirementSatisfied(authProviders[provider], env);
   });
 
   if (!hasAuth) {
@@ -235,6 +241,17 @@ const checkEnv = async (): Promise<void> => {
 
 try {
   await checkEnv();
+  if (process.argv.includes("--check-worker")) {
+    try {
+      await checkWorker(AbortSignal.timeout(10_000));
+    } catch {
+      console.error(
+        "ChatJS setup could not reach a ready EVE worker.",
+        workerChannel?.configuration ?? ""
+      );
+      process.exitCode = VALIDATION_FAILURE_EXIT_STATUS;
+    }
+  }
 } catch (error) {
   console.error(error);
   process.exit(VALIDATION_FAILURE_EXIT_STATUS);

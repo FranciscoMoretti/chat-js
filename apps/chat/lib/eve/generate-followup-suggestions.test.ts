@@ -21,7 +21,7 @@ const fixture = () => {
       () => Promise<{ generate: typeof generate; save: typeof save } | null>
     >()
     .mockResolvedValue({ generate, save });
-  return { claim, generate, save, enabled: true };
+  return { claim, generate, save };
 };
 
 it("uses only the operations bound to the claimed completion", async () => {
@@ -31,9 +31,8 @@ it("uses only the operations bound to the claimed completion", async () => {
   expect(turn.save).toHaveBeenCalledExactlyOnceWith(suggestions);
 });
 
-it("skips disabled and blank completions before claiming", async () => {
+it("skips blank completions before claiming", async () => {
   const turn = fixture();
-  await suggestForTurn(exchange, { ...turn, enabled: false });
   await suggestForTurn({ ...exchange, assistant: "  " }, turn);
   expect(turn.claim).not.toHaveBeenCalled();
 });

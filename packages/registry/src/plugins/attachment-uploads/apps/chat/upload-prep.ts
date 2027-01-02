@@ -1,5 +1,6 @@
 // Utilities for client-side file preparation prior to upload
 
+import { isInlineAttachment } from "@/lib/eve/attachment-type";
 import { workspaceFile } from "./workspace-file";
 import { fileBatch } from "@/chatjs/plugins/attachment-uploads/file-batch";
 import imageCompression from "browser-image-compression";
@@ -19,15 +20,7 @@ const imageExtension = (mimeType: string): string => {
 
 const compressImageIfNeeded = async (
   file: Readonly<File>,
-  {
-    maxBytes,
-    maxDimension,
-    minQuality = 0.5,
-  }: Readonly<{
-    maxBytes: number;
-    maxDimension: number;
-    minQuality?: number;
-  }>
+  maxBytes: number
 ): Promise<File> => {
   if (!file.type.startsWith("image/")) {
     return file;
@@ -45,9 +38,9 @@ const compressImageIfNeeded = async (
 
   const options = {
     fileType: outputMime,
-    initialQuality: Math.min(0.9, Math.max(minQuality, 0.1)),
+    initialQuality: 0.5,
     maxSizeMB: maxBytes / (1024 * 1024),
-    maxWidthOrHeight: maxDimension,
+    maxWidthOrHeight: 2048,
     useWebWorker: true,
   } as const;
 
@@ -78,9 +71,7 @@ export const processFilesForUpload = async (
   files: readonly Readonly<File>[],
   options: Readonly<{
     maxBytes: number;
-    maxDimension: number;
-    allowWorkspaceFiles?: boolean;
-    acceptedTypes: Readonly<Record<string, readonly string[]>>;
+    allowWorkspaceFiles: boolean;
   }>,
   attachmentCount = 0
 ): Promise<{
@@ -103,15 +94,15 @@ export const processFilesForUpload = async (
   const { maxBytes } = options;
 
   for (const file of files) {
-    if (!Object.hasOwn(options.acceptedTypes, file.type)) {
-      if (options.allowWorkspaceFiles === true) {
+    if (!isInlineAttachment(file.type)) {
+      if (options.allowWorkspaceFiles) {
         prepared.push(workspaceFile(file));
       } else {
         unsupportedFiles.push(file);
       }
     } else if (file.type.startsWith("image/")) {
       // oxlint-disable-next-line no-await-in-loop -- Compress one image at a time to bound browser worker and memory use.
-      const maybeCompressed = await compressImageIfNeeded(file, options);
+      const maybeCompressed = await compressImageIfNeeded(file, maxBytes);
       prepared.push(maybeCompressed);
     } else if (file.type === "application/pdf") {
       prepared.push(file);

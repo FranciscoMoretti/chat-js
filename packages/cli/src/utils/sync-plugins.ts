@@ -129,7 +129,6 @@ const renderPluginRegistrations = (
 ): Map<string, string> => {
   const entries = (file: PluginEntry, suffix: string, reserved?: string) =>
     fileEntries(contributors(file), file, suffix, reserved);
-  const config = entries("configuration-schema.ts", "");
   const uploads = entries("conversation/uploads.ts", "", "installedUploads");
   const modelVisibility = entries(
     "conversation/model-visibility.ts",
@@ -300,8 +299,6 @@ ${imports(chat)}
 import type { ChatServerIntegration } from "@/chatjs/core/chat/contracts";
 type Registration = ChatServerIntegration & { readonly pluginId?: string };
 export const installedChat: readonly Registration[] = [${projects.length ? "...installedProjects," : ""}${chat.map(({ name }) => name).join(", ")}];`,
-    "configuration-schema.ts": `${imports(config)}
-export const installedPluginConfig = { ${config.map(({ name }) => name).join(", ")} };`,
     "router.ts": renderRouters(contributors("router.ts")),
     "instrumentation.ts": renderInstrumentation(
       contributors("instrumentation.ts")
@@ -373,7 +370,7 @@ const planPluginRegistrations = async (
   if (webApp === undefined) {
     return new Map();
   }
-  await assertCurrentInstallationLayout(cwd);
+  const project = await assertCurrentInstallationLayout(cwd);
   // The target preview, add, upgrade and sync must agree even when requests arrive out of order.
   const plugins = input.toSorted((left, right) =>
     left.id.localeCompare(right.id, "en")
@@ -389,7 +386,10 @@ const planPluginRegistrations = async (
   }
   await assertUiCompatibility(cwd, plugins);
   await checkChannelMemory(cwd, plugins);
-  const contributors = validatePluginContributions(plugins);
+  const contributors = validatePluginContributions(
+    plugins,
+    project ?? undefined
+  );
   const databaseSchemas = await planDatabaseSchemas(
     cwd,
     plugins,

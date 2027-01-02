@@ -1,3 +1,4 @@
+import { standaloneModel } from "../agent/application.mts";
 import { dependencyBatches, installationReasons } from "./installation-graph";
 import { nativeToolIssues, toolContributionIssues } from "./tool-contributions";
 import type { Application } from "./define-application";
@@ -282,12 +283,12 @@ const itemIssue = (host: Application, definition: Definition | undefined) => {
 
 const contributionIssues = (
   definitions: Definition[],
-  app: InstallationSelection["app"]
+  selection: InstallationSelection
 ) => {
   try {
     validatePluginContributions(
       definitions.filter((item) => item.kind === "plugin"),
-      app
+      selection
     );
     return [];
   } catch (error) {
@@ -295,6 +296,18 @@ const contributionIssues = (
       error instanceof Error ? error.message : "Invalid plugin contributions.",
     ];
   }
+};
+
+const inheritedModel = (
+  selection: InstallationSelection,
+  gateway?: Definition
+) => {
+  if (selection.app?.kind === "none") {
+    return standaloneModel;
+  }
+  return gateway?.kind === "gateway"
+    ? gateway.defaults.defaultModel
+    : undefined;
 };
 
 export const resolveInstallationSelection = (
@@ -404,7 +417,7 @@ export const resolveInstallationSelection = (
   );
   issues.push(...registryConflicts(capabilities));
   if (issues.length === 0) {
-    issues.push(...contributionIssues(definitions, selection.app));
+    issues.push(...contributionIssues(definitions, selection));
   }
   // Persist the user's choices. Target dependencies are derived on every plan.
   selection.plugins = capabilities
@@ -441,8 +454,7 @@ export const resolveInstallationSelection = (
   return {
     requested,
     ...project,
-    defaultModel:
-      gateway?.kind === "gateway" ? gateway.defaults.workflows.chat : undefined,
+    defaultModel: inheritedModel(selection, gateway),
     reasons,
     explanations,
     issues: [...new Set(issues)],

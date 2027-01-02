@@ -35,15 +35,15 @@ test("account capabilities reject missing persisted authentication", () => {
   }).toThrow("account session");
 });
 test.each([
-  [{ fast: "local/small" }, "local/small"],
-  [{ fast: "local/small", guest: "local/visitor" }, "local/visitor"],
+  [{ light: "local/small" }, "local/small"],
+  [{ light: "local/small", guest: "local/visitor" }, "local/visitor"],
 ])(
   "guest policy takes the installed gateway's role %j",
   async (roles, expected) => {
     vi.resetModules();
     vi.doMock("@/chatjs/providers/gateway-defaults", () => ({
       gatewayModelDefaults: {
-        roles: { balanced: "balanced", smart: "smart", ...roles },
+        roles,
       },
       gatewayCapabilities: { image: false, video: false },
     }));

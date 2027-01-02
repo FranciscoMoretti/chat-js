@@ -46,8 +46,8 @@ vi.mock("@/lib/eve/tool-image-context", () => ({
 vi.mock("@/lib/ai/model-catalog", () => ({
   loadModelCatalog: mocks.catalog,
 }));
-vi.mock("@/lib/agent-config", () => ({
-  agentConfig: { tools: { image: { default: "test-image" } } },
+vi.mock("@/lib/ai/gateways/models", () => ({
+  modelRoles: { image: "test-image" },
 }));
 vi.mock("@/lib/file-storage", () => ({
   downloadFile: mocks.download,

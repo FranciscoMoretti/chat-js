@@ -16,10 +16,12 @@ import {
 
 import type { TurnModelPickerProps } from "@/chatjs/core/chat/turn-model-picker";
 import { ModelSelector } from "@/chatjs/shared/chat/model-selector";
-import { config } from "@/lib/config";
+
 import { selectedModelIds } from "./selected-model-ids";
 import { useChatModels } from "@/components/chat/model-catalog";
 import { useDefaultModel } from "@/components/chat/model-preference";
+
+const showComparisonSetting = true;
 
 const stopEventPropagation = (event: {
   readonly stopPropagation: () => void;
@@ -145,7 +147,7 @@ export const ParallelResponseModelPicker = ({
       <ModelSelector
         className="h-8 w-fit max-w-none shrink justify-start truncate px-2 text-xs @[500px]:h-10 @[500px]:px-3 @[500px]:text-sm"
         options={
-          (config.features?.parallelResponses ?? true)
+          showComparisonSetting
             ? {
                 header: (
                   <MultipleModelsSetting

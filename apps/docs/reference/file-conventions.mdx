@@ -7,7 +7,7 @@ Paths start at the root of your generated project. **Identify the reader before 
 
 ## Project identity
 
-The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend`. Chat or Board sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
+The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend` and the deployment target in `chatjs.hosting`. Chat or Board sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
 
 ```json
 { "chatjs": { "app": "board", "backend": "postgres" } }
@@ -29,11 +29,11 @@ For example, Chat renders `/chat/:chatId` from `app/(chat)/chat/[chatId]/page.ts
 
 ## EVE worker
 
-All starters use the project root as the worker directory. The exact files present depend on what you selected.
+EVE discovers the following files in the project running the worker. Connected Chat keeps the worker source in the same project. Connected Board has no local `agent/` directory.
 
 | Path | What belongs there |
 | --- | --- |
-| `agent/agent.ts` | Default export of the EVE agent definition. It imports `agentOptions` from the root `agent.config.ts`. |
+| `agent/agent.ts` | EVE discovers the default agent definition here. Standalone projects configure it inline. Web workers import their reusable settings from `agent/options.ts`. Connected Board omits both files. |
 | `agent/channels/eve.ts` | The default export configures the EVE HTTP channel under `/eve/v1`. Chat authenticates its gateway. Board disables general session access. The standalone starter accepts Vercel OIDC or local development authentication. |
 | `agent/channels/board-threads.ts` | Board supplies this EVE channel by default. Install [Board threads](/plugins/board-threads) on a standalone EVE or Chat worker to accept direct mentions from a connected Board. |
 | `agent/channels/<name>.ts` | A messaging channel definition, such as the default export in `agent/channels/slack.ts`. |
@@ -58,7 +58,6 @@ In a web app, `chatjs/plugins/<id>/plugin.json` describes the installed plugin a
 | `markdown.ts` | `default` | Supply [Markdown renderers](/reference/slots/client#markdown-providers) for declared keys. |
 | `tool-results.ts` | `default` | Present [dynamic tool results](/reference/slots/client#dynamic-tool-results) in order. |
 | `database/tables.ts` | Named Drizzle tables | The registry builder records this [schema module](/reference/plugin-api#storage-and-installation) in `plugin.json`. |
-| `configuration-schema.ts` | `default` | Validate this plugin's settings. |
 | `conversation/lifecycle.ts` | `default` | Register Chat lifecycle callbacks. |
 | `conversation/turn-models.ts` | `default` | Provide Chat's model picker. |
 | `router.ts` | `default` | Contribute a Chat tRPC router. |
@@ -79,7 +78,8 @@ Keep the execution code separate from the renderer. See [Tool runtime](/referenc
 
 | Path | How it connects |
 | --- | --- |
-| `app.config.ts` and `agent.config.ts` | Starter modules import these settings. Preserve the named and default exports your starter uses. |
+| `app.config.ts` | Public application identity and sign-in settings. |
+| `lib/model-policy.ts` | The `modelPolicy` export holds web model overrides. |
 | `integrations/chat/slots.tsx` and `integrations/board/slots.tsx` | Application code imports and renders the slots. Plugins bind contributions to the same slot definitions. |
 | `chatjs/shared/` | Plugins and tools import optional helpers from registry dependencies. The CLI installs a shared file once and keeps it while any consumer needs it. |
 | `chatjs/ui/` | Optional UI primitives follow the same dependency and removal rules. |

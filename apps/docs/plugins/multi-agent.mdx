@@ -7,7 +7,7 @@ Multi-Agent lets the team workspace owner define roles such as Developer, Accoun
 
 ## Installation
 
-Choose **Create an agent** in Board. Named agents need Board’s own worker for task claims and settlement. The [Board threads connection](/plugins/board-threads) supports text replies from a connected agent and excludes named agents.
+Choose **Create an agent** in Board. Deploy with managed Board on Vercel or self-host Board with PostgreSQL. Named agents need Board’s own worker for task claims and settlement. The [Board threads connection](/plugins/board-threads) supports text replies from a connected agent and excludes named agents.
 
 Select **Multi-Agent** under **App → Features** in Create, or install the plugin when creating a Board project with the CLI.
 
@@ -17,7 +17,7 @@ bunx chat-js@beta create my-team --app board --hosting self-hosted --board-backe
 
 For an existing project generated with the current Board starter, back up the application database, workflow database and Board storage. Run `bunx chat-js@beta add multi-agent`, apply any pending database migrations with `bun run db:migrate`, and restart the app and worker. If you are upgrading an older starter, follow the [Board upgrade steps](/deployment/board#multi-agent) first.
 
-Set `BOARD_OWNER_EMAIL` and configure the database. Use managed Board on Vercel or self-hosted PostgreSQL in production. For development, use `BOARD_LOCAL=1` with the managed selection. Run `bun run setup` and `bun run dev`. See [Board operations](/deployment/board#multi-agent) for deployment and recovery.
+Set `BOARD_OWNER_EMAIL` and configure the database. For development, use `BOARD_LOCAL=1` with the managed selection. Run `bun run setup` and `bun run dev`. See [Board operations](/deployment/board#multi-agent) for deployment and recovery.
 
 ## Manage agents
 

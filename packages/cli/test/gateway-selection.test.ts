@@ -502,7 +502,27 @@ it("creates a Board with Search and viewers and replays the worker and migration
     recipe.eve?.some((file) => file.path === "agent/tools/deepResearch.ts")
   ).toBe(true);
   const installedFile = (file: string) => Bun.file(nodePath.join(cwd, file));
+  await writeFile(
+    nodePath.join(cwd, "probe-board-models.ts"),
+    `import type { ModelSettings } from "./lib/ai/model-policy";
+import type { modelPolicy } from "./lib/model-policy";
+import type { AppConfig, Config } from "./lib/config";
+// @ts-expect-error Board uploads follow its storage backend.
+const uploads: AppConfig = { attachments: {} };
+const noUploads: "attachments" extends keyof Config ? false : true = true;
+type Settings = ModelSettings;
+// @ts-expect-error Chat conversations own the preferred model.
+const preferred: Settings = { model: "chat-only" };
+// @ts-expect-error Board profiles do not use the Chat allowlist.
+const limited: Settings = { modelIds: ["chat-only"] };
+type NoPicker = Extract<keyof typeof modelPolicy, "model" | "modelIds"> extends never ? true : false;
+const separate: NoPicker = true;
+export { preferred, limited, separate, uploads, noUploads };
+`
+  );
   const chatOnly = [
+    "lib/eve/attachment-type.ts",
+    "lib/access-config.ts",
     "app/api/cron/cleanup/route.ts",
     "lib/conversations/single-creation.ts",
     "lib/conversations/single-turn.ts",
@@ -547,12 +567,10 @@ it("creates a Board with Search and viewers and replays the worker and migration
     "lib/account-schema.ts"
   );
   expect(await installedFile("CHANNELS.md").text()).toContain("Slack");
-  expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
-    'boardBackend: "postgres"'
-  );
-  expect(await Bun.file(nodePath.join(cwd, "app.config.ts")).text()).toContain(
-    'boardHosting: "self-hosted"'
-  );
+  expect(
+    await Bun.file(nodePath.join(cwd, "package.json")).json()
+  ).toMatchObject({ chatjs: { backend: "postgres", hosting: "self-hosted" } });
+  expect(await installedFile("agent.config.ts").exists()).toBe(false);
   const deployment = await Bun.file(nodePath.join(cwd, "vercel.json")).text();
   expect(deployment).not.toContain("experimentalTriggers");
   expect(
@@ -590,6 +608,7 @@ it("creates a Board with Search and viewers and replays the worker and migration
   await rejectSandbox("--sandbox-provider", "docker");
   await rejectSandbox("@chatjs/docker-sandbox");
   await run(cwd, ["bun", "run", "test:types"]);
+  await rm(nodePath.join(cwd, "probe-board-models.ts"));
   await run(cwd, ["bun", "run", "lint"]);
 
   registryAvailable = false;
@@ -1108,7 +1127,7 @@ const verifyOptionalToolFiles = async (
     ).exists()
   ).toBe(gateway === "vercel");
   expect(
-    await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")
+    await readFile(nodePath.join(cwd, "lib/model-policy.ts"), "utf-8")
   ).not.toMatch(/(?:image|video):\s*\{[^}]*\benabled:/u);
 };
 
@@ -1293,26 +1312,22 @@ assert.equal(await files.exists("test.txt"), false);
     const other = gateway === "vercel" ? "openai" : "vercel";
     await writeFile(
       nodePath.join(cwd, "gateway-type-check.ts"),
-      `import { defineConfig } from "./lib/config-schema";
+      `import type {ModelSettings} from "./lib/ai/model-policy";
 import { getActiveGateway } from "./lib/ai/active-gateway";
 // Live provider catalogs may expose IDs newer than the SDK literal suggestions.
 getActiveGateway().createLanguageModel("new/model-from-live-catalog");
 getActiveGateway().createImageModel?.("new/image-from-live-catalog");
 getActiveGateway().createVideoModel?.("new/video-from-live-catalog");
 // @ts-expect-error An uninstalled gateway must not typecheck.
-defineConfig({ ai: { gateway: "${other}" } });
+({gateway:"${other}"} satisfies ModelSettings);
 ${
   gateway === "vercel" || gateway === "openai"
     ? `// @ts-expect-error Preserve the selected SDK's model ID type across package declarations.
-defineConfig({ ai: { gateway: "${gateway}", workflows: { chat: "not-a-model" } } });`
+({curatedDefaults:["not-a-model"]} satisfies ModelSettings);`
     : ""
 }
-${
-  gateway === "vercel"
-    ? ""
-    : `// @ts-expect-error This gateway has no video model IDs.
-defineConfig({ ai: { gateway: "${gateway}", tools: { video: { default: "video" } } } });`
-}
+// @ts-expect-error Feature models are owned by the selected tool.
+({tools:{video:{default:"video"}}} satisfies ModelSettings);
 `
     );
     if (gateway === "vercel") {
@@ -1432,30 +1447,30 @@ assert.equal(result.text, "External gateway works.");
     await writeFile(
       nodePath.join(cwd, "probe-config.ts"),
       `import { getProvider } from "files-sdk/providers";
-import config from "./agent.config";
+import { modelPolicy as config } from "./lib/model-policy";
 import { config as web } from "./lib/config";
-import { applyDefaults } from "./lib/ai-config";
-import { aiConfigSchema } from "./lib/ai-config";
+import { defineModelPolicy } from "./lib/ai/model-policy";
+import { gatewayType } from "./chatjs/providers/gateway-defaults";
 import assert from "node:assert/strict";
 assert.ok(getProvider("vercel-blob"));
+assert.equal("attachments" in web, false);
 assert.equal("ai" in web, false);
 assert.equal("agentOptions" in web, false);
-assert.equal(applyDefaults(config).ai.gateway, "${gateway}");
-assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, tools: { ...applyDefaults(config).ai.tools, image: {} } }).success, ${gateway === "vercel"});
-assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, gateway: "${other}" }).success, false);
-assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, workflows: { ...applyDefaults(config).ai.workflows, chat: "" } }).success, false);
-assert.equal(aiConfigSchema.safeParse({ ...applyDefaults(config).ai, tools: { ...applyDefaults(config).ai.tools, image: { default: "" } } }).success, false);
+assert.equal(gatewayType, "${gateway}");
+assert.equal("tools" in config, false);
+assert.equal("gateway" in config, false);
+assert.throws(() => defineModelPolicy({ gateway: "${other}" }));
+assert.throws(() => defineModelPolicy({ disabledModels: [""] }));
 ${
   gateway === "vercel"
     ? `const { processFilesForUpload } = await import("./chatjs/plugins/attachment-uploads/upload-prep");
 const photo = new File(["sample"], "flowers.jpg", { type: "image/jpeg" });
 const markdown = new File(["note"], "notes.md", { type: "text/markdown" });
-const prepared = await processFilesForUpload([photo, markdown], web.attachments);
+const { attachmentPolicy } = await import("./lib/eve/attachment-type");
+const prepared = await processFilesForUpload([photo, markdown], attachmentPolicy);
 assert.deepEqual(prepared.files, [photo, markdown]);
 assert.equal(prepared.error, undefined);`
-    : `const ai = applyDefaults(config).ai;
-assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: {} } }).success, false);
-assert.equal(aiConfigSchema.safeParse({ ...ai, tools: { ...ai.tools, video: { default: "unsupported" } } }).success, false);`
+    : ""
 }
 
 `
@@ -1713,7 +1728,7 @@ for (const installAtCreation of [false, true]) {
       ).exists()
     ).toBe(installAtCreation);
     expect(
-      await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")
+      await readFile(nodePath.join(cwd, "lib/model-policy.ts"), "utf-8")
     ).not.toMatch(/\bmcp:/u);
     if (!installAtCreation) {
       await run(cwd, ["bun", "run", "test:types"]);
@@ -1768,8 +1783,11 @@ requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENC
     );
     await run(cwd, ["bun", "mcp-setup-probe.ts"]);
     if (!installAtCreation) {
-      const previousConfig = `${await readFile(nodePath.join(cwd, "agent.config.ts"), "utf-8")}\n// User model configuration remains editable.\n`;
-      await writeFile(nodePath.join(cwd, "agent.config.ts"), previousConfig);
+      const previousConfig = `${await readFile(nodePath.join(cwd, "lib/model-policy.ts"), "utf-8")}\n// User model configuration remains editable.\n`;
+      await writeFile(
+        nodePath.join(cwd, "lib/model-policy.ts"),
+        previousConfig
+      );
       const gatewayCore = nodePath.join(cwd, "chatjs/core/gateway/runtime.ts");
       const editedCore = `${await readFile(gatewayCore, "utf-8")}\n// Local gateway runtime customization.\n`;
       await writeFile(gatewayCore, editedCore);
@@ -1825,15 +1843,18 @@ requireCredentials("mcp", descriptor.envRequirements, {NODE_ENV: "test", MCP_ENC
         )
       ).toContain("after-gateway");
       const nextConfig = await readFile(
-        nodePath.join(cwd, "agent.config.ts"),
+        nodePath.join(cwd, "lib/model-policy.ts"),
         "utf-8"
       );
-      expect(nextConfig).toBe(
-        previousConfig.replace(
-          'gateway: "openai"',
-          'gateway: "openai-compatible"'
-        )
-      );
+      expect(nextConfig).toBe(previousConfig);
+      await run(cwd, [
+        "bun",
+        "-e",
+        `import assert from "node:assert/strict";
+import {gatewayModelDefaults} from "./chatjs/providers/gateway-defaults";
+import {agentOptions} from "./agent/options";
+assert.equal(agentOptions.model,gatewayModelDefaults.defaultModel);`,
+      ]);
       await run(cwd, ["bun", "run", "format"]);
       await run(cwd, ["bun", "run", "test:types"]);
     }

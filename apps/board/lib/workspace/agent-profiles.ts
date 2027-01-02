@@ -10,7 +10,7 @@ import { boardAccounts, boardHandles } from "../account-schema";
 import { user } from "../db/auth-schema";
 import { workspaceFor } from "./membership";
 import { accessEnvSchema, accessPolicy } from "../app-access";
-import { restrictedAccess } from "../access-config";
+import { config } from "../config";
 import { nativeAgentsEnabled } from "./native-agents";
 import { parseDirectAgentProfile } from "./direct";
 import { legacyId } from "./policy";
@@ -174,7 +174,7 @@ const authorizedAgent = async (
     .from(user)
     .where(eq(user.id, row.createdBy));
   const access = accessPolicy(
-    restrictedAccess,
+    config.restrictedAccess,
     accessEnvSchema.parse(process.env)
   );
   if (account === undefined || !access.allows(account)) {
@@ -232,9 +232,10 @@ export const nativeAuthorActive = async (profile: string | null) => {
     .where(eq(boardAccounts.handle, profile));
   return (
     account !== undefined &&
-    accessPolicy(restrictedAccess, accessEnvSchema.parse(process.env)).allows(
-      account.account
-    ) &&
+    accessPolicy(
+      config.restrictedAccess,
+      accessEnvSchema.parse(process.env)
+    ).allows(account.account) &&
     (await workspaceFor(account.account, legacyId)) !== null
   );
 };

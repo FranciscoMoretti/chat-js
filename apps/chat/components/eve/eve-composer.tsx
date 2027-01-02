@@ -1,7 +1,10 @@
 "use client";
 
-import { config } from "@/lib/config";
-import { isWorkspaceFile, supportsAttachment } from "@/lib/eve/attachment-type";
+import {
+  attachmentPolicy,
+  isWorkspaceFile,
+  supportsAttachment,
+} from "@/lib/eve/attachment-type";
 import { attachmentUploads } from "@/integrations/chat/uploads";
 
 import type {
@@ -40,7 +43,7 @@ const attachmentProblem = (
     return null;
   }
   if (
-    config.attachments.allowWorkspaceFiles !== true &&
+    !attachmentPolicy.allowWorkspaceFiles &&
     files.some((file) => isWorkspaceFile(file.contentType))
   ) {
     return "Workspace files are disabled. Remove the file to send your message.";

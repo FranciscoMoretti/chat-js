@@ -34,6 +34,10 @@ test.each([false, true])(
       expect(example).toContain("EVE_INTERNAL_ORIGIN=");
       expect(example).not.toContain("EVE_GATEWAY_SECRET=");
       expect(example).not.toContain("WORKFLOW_POSTGRES_URL=");
+      expect(example).toContain("AUTH_GITHUB_ID=");
+      expect(example).not.toMatch(
+        /AUTH_GOOGLE|VERCEL_APP_CLIENT|CRON_SECRET|EVE_SANDBOX_IMAGE_TAG|Guest admissions/u
+      );
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
@@ -138,7 +142,7 @@ test("a native worker only requests dependencies used by the selected channels a
       path.join(cwd, "package.json"),
       JSON.stringify({
         scripts: { dev: "eve dev" },
-        dependencies: { eve: "1.32.0" },
+        dependencies: { eve: "1.33.0" },
       })
     );
     await writeProjectHosting(cwd, selection);
@@ -153,10 +157,10 @@ test("a native worker only requests dependencies used by the selected channels a
     });
     expect(await contents("HOSTING.md")).toContain("Railway");
     expect(await contents(".env.example")).toContain("WORKFLOW_POSTGRES_URL=");
-    expect(await contents("agent.config.ts")).toContain(
+    expect(await contents("agent/agent.ts")).toContain(
       'world: "@workflow/world-postgres"'
     );
-    expect(await contents("agent.config.ts")).not.toContain("projectAgent");
+    expect(await contents("agent/agent.ts")).not.toContain("projectAgent");
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
@@ -187,4 +191,23 @@ test.each([
   { hosting: { target: "self-hosted", databaseUrl: "secret" } },
 ])("rejects incompatible or unsupported infrastructure %j", (input) => {
   expect(installationSelectionSchema.safeParse(input).success).toBe(false);
+});
+
+test("web setup includes credentials only for selected sign-in providers", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "chat-auth-example-"));
+  try {
+    await writeProjectHosting(cwd, {
+      app: { kind: "chat" },
+      plugins: [],
+      tools: [],
+      auth: ["google"],
+    });
+    const sample = await Bun.file(path.join(cwd, ".env.example")).text();
+    expect(sample).toContain("AUTH_GOOGLE_ID=");
+    expect(sample).toContain("AUTH_GOOGLE_SECRET=");
+    expect(sample).not.toMatch(/AUTH_GITHUB|VERCEL_APP_CLIENT/u);
+    expect(sample).toContain("CRON_SECRET=");
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });

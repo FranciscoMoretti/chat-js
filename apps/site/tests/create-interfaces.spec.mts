@@ -2040,6 +2040,17 @@ for (const id of applicationIds) {
     const { web } = applications[id];
     await expect(model).toBeVisible();
     await expect(gateway).toHaveCount(web ? 1 : 0);
+    if (id === "none") {
+      await expect(model).toHaveValue("openai/gpt-5-mini");
+      await uiVerify.snapshot("Standalone inherited model");
+      await page.screenshot({
+        path: testInfo.outputPath("standalone-default.png"),
+      });
+      await model.fill("test/temporary");
+      await model.clear();
+      await model.blur();
+      await expect(model).toHaveValue("openai/gpt-5-mini");
+    }
     await model.fill("test/model");
     await reasoning.selectOption("high");
     if (web) {
@@ -2207,7 +2218,6 @@ test("gateway round trips isolate the exported picker and worker models", async 
   const model = "anthropic/claude-opus-5.5";
   const agent = {
     model,
-    modelIds: [model],
     compaction: { model, threshold: 0.75 },
     reasoning: "provider-default" as const,
     defaultTools: true,
@@ -2215,6 +2225,7 @@ test("gateway round trips isolate the exported picker and worker models", async 
   };
   const app = encodeAppPreset({
     gateway: "vercel",
+    app: { kind: "chat", modelIds: [model] },
     agent,
     plugins: ["model-picker"],
     tools: [],
@@ -2234,7 +2245,7 @@ test("gateway round trips isolate the exported picker and worker models", async 
     await page.getByTestId("create-command").textContent()
   );
   expect(exported.gateway).toBe("openai");
-  expect(exported.agent?.modelIds).toBeUndefined();
+  expect(exported.app).not.toHaveProperty("modelIds");
   expect(exported.agent?.compaction).toEqual({ threshold: 0.75 });
   await page.keyboard.press("Escape");
   await page.reload();
@@ -2242,11 +2253,10 @@ test("gateway round trips isolate the exported picker and worker models", async 
     .getByRole("radio", { name: "Vercel AI Gateway", exact: true })
     .check();
   await expect
-    .poll(
-      () =>
-        decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "").agent
+    .poll(() =>
+      decodeAppPreset(new URL(page.url()).searchParams.get("app") ?? "")
     )
-    .toEqual(agent);
+    .toMatchObject({ app: { kind: "chat", modelIds: [model] }, agent });
 });
 
 test("a full preset can return from Board with overflow items inactive", async ({

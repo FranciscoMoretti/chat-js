@@ -103,19 +103,16 @@ vi.mock("@/components/chat/model-catalog", () => ({
     }),
   }),
 }));
-vi.mock("@/lib/config", () => ({
-  config: {
-    attachments: {
-      acceptedTypes: {
-        "application/pdf": [".pdf"],
-        "image/jpeg": [".jpg"],
-        "image/png": [".png"],
-      },
-      maxBytes: 1_048_576,
-      maxDimension: 2048,
+vi.mock(import("@/lib/eve/attachment-type"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    attachmentPolicy: {
+      ...actual.attachmentPolicy,
+      allowWorkspaceFiles: false,
     },
-  },
-}));
+  };
+});
 
 vi.mock("@/integrations/tools/catalog", async () => ({
   ...(await vi.importActual("@/integrations/tools/catalog")),

@@ -17,7 +17,7 @@ Only one plugin can provide the picker. Both pickers use Chat's model list. [Mod
 
 ## Which model answers?
 
-An eligible turn or session selection takes precedence. Otherwise Chat looks at `webModels.model`, `agentOptions.model` and `ai.workflows.chat` in that order. If the configured default is unavailable, Chat falls back to an eligible model. [Guest Chat](/plugins/guest-chat) uses a fixed model.
+An eligible turn or session selection takes precedence. Otherwise Chat looks at `modelPolicy.model`, then `agentOptions.model`. If the configured default is unavailable, Chat falls back to an eligible model. [Guest Chat](/plugins/guest-chat) uses a fixed model.
 
 For example, if you change the agent default and an existing chat still uses the same model, check the selection on that conversation before changing the gateway. See [Models](/customization/models#which-model-answers) for the exact fallback order and the different rules for Board and agent-only projects.
 
@@ -26,6 +26,6 @@ For example, if you change the agent default and an existing chat still uses the
 1. Check that the gateway returns the model as a language model. Use the provider's catalog ID when configuring it.
 2. Check [visibility rules](/customization/models#visibility-and-preferences), including disabled IDs and the web allowlist.
 3. Check whether the user hid the model in preferences. For a second entry with the same base model, check [reasoning variants](/plugins/model-picker#reasoning-variants).
-4. To compare answers, check that Parallel Responses supplies the picker and `features.parallelResponses` allows comparisons. Wait for the current turn to finish before starting a new comparison.
+4. To compare answers, check that Parallel Responses supplies the picker and its `showComparisonSetting` allows comparisons. Wait for the current turn to finish before starting a new comparison.
 
 See [Conversations](/core/conversations#parallel-responses) for how the resulting branches share workspace files.

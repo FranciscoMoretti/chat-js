@@ -29,9 +29,11 @@ chat-js create my-factory --project-template factory --yes
 
 All three starters accept `general`, `coding` and `research`. Presets expand into editable EVE items. You can add items with `--eve-item` and change them in the interactive Agent menu. The generated recipe records the resulting choices. Coding uses the agent sandbox without granting repository access. The Factory project template adds Board and its thread-scoped repository integration. Configure provider credentials locally.
 
-Use `chat-js create my-web --app chat --connect-agent --yes` for a web server that connects to an existing worker from the same Chat project. Set `EVE_INTERNAL_ORIGIN` and `EVE_GATEWAY_SECRET` on the server and follow `HOSTING.md`. The worker must have the matching Chat integration and data access.
+Use `chat-js create my-web --app chat --connect-agent --yes` to deploy the web server and worker from the same Chat project separately. Keep their Chat integration, gateway and plugins in sync. Follow `HOSTING.md` to configure the worker origin and signed callbacks.
 
-With Bun, use `chat-js create my-chat --from-agent ./my-agent --app chat --yes` to assemble a fresh project from a standalone agent. Keep your agent modules under `agent/` and use a literal model in `agentOptions` or an inline `defineAgent` call. Reuse the resulting project as a source to change apps again. Each destination has its own authentication, configuration and running worker. Keep the original source for recipe replay.
+Use `chat-js create team-board --app board --connect-agent --yes` to connect Board to a trusted Chat or standalone EVE worker with the [Board threads channel](https://www.chatjs.dev/docs/plugins/board-threads). This project omits the local worker and workflow setup. For named agents and task execution, create Board without `--connect-agent`.
+
+With Bun, use `chat-js create my-chat --from-agent ./my-agent --app chat --yes` to assemble a fresh project from a standalone agent. You can also supply a Bun-generated Chat or Board project that includes its worker and `chatjs/agent-recipe.json`. The CLI verifies the original app bindings before leaving them behind. Keep your agent modules under `agent/` and use a literal model in `agentOptions` or an inline `defineAgent` call. Reuse the resulting project as a source to change apps again. Each destination has its own authentication, configuration and running worker. Keep the original source for recipe replay.
 
 Choose the existing app's gateway interactively, or pass a built-in name, external registry item URL, or local JSON path:
 
@@ -168,7 +170,6 @@ Start with an installed plugin under `chatjs/plugins/<id>/`. Its `plugin.json` r
 | `router.ts` | Default export of a namespaced tRPC router |
 | `conversation/lifecycle.ts` | Default export with conversation lifecycle handlers |
 | `cleanup.ts`, `instrumentation.ts` | Default cleanup task or startup function |
-| `configuration-schema.ts` | Default export of a Zod schema |
 | `conversation/turn-models.ts`, `conversation/submit.ts`, `conversation/create.ts` | Exclusive chat model picker, submission or creation behavior |
 | `auth/provider.ts`, `auth/form.tsx`, `auth/sign-out.ts`, `auth/signed-out.tsx` | Authentication and signed-out behavior |
 | `navigation.ts`, `billing.ts`, `conversation/uploads.ts`, `conversation/model-visibility.ts` | Exclusive behavior for each integration |
@@ -177,7 +178,7 @@ For example, adding `chatjs/plugins/notes/router.ts` registers the router in Cha
 
 Each starter selects its supported entry points. Board exposes a typed `ThreadSearch` slot through `integrations/board/slots.tsx`. Database retention still requires `databaseSchemas`, and `auth/session-profile.ts` requires an explicit `sessionAuthenticator`. Next.js routes and native EVE files follow their own conventions. Run `chat-js status --files` to see paths for the selected starter.
 
-For an installed single tool named `paint`, add `renderer.tsx` exporting `PaintRenderer`, `availability.ts` exporting `paintAvailability`, or `configuration-schema.ts` exporting `configSchema`. A local `composer.json` supplies `name`, `shortName` and a Lucide `icon`. Run `chat-js sync` after changes. Existing descriptor export names take precedence. Bundles with multiple tools require explicit renderer and composer mappings.
+For an installed single tool named `paint`, add `renderer.tsx` exporting `PaintRenderer` or `availability.ts` exporting `paintAvailability`. A local `composer.json` supplies `name`, `shortName` and a Lucide `icon`. Run `chat-js sync` after changes. Existing descriptor export names take precedence. Bundles with multiple tools require explicit renderer and composer mappings.
 
 ## Removing plugins
 

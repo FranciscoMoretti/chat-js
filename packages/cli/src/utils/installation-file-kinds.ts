@@ -28,7 +28,8 @@ export const installationFileKind = (
   if (
     file.startsWith("integrations/") ||
     file === "app.config.ts" ||
-    file === "agent.config.ts" ||
+    file === "agent/options.ts" ||
+    file === "lib/model-policy.ts" ||
     file === ".env.example"
   ) {
     return "application";

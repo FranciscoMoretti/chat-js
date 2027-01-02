@@ -91,7 +91,7 @@ test("a directory supplies one identity and app-specific sources stay in their v
       }
     };`
     );
-    await source("src/configuration-schema.ts", "export default {};");
+    await source("src/notes-model.ts", "export default {};");
     await source("apps/chat/database/tables.ts", "export const note = {};");
     await source(
       "apps/board/board.slots.tsx",
@@ -125,7 +125,7 @@ test("a directory supplies one identity and app-specific sources stay in their v
           requiresApp: "board",
           files: [
             "chatjs/plugins/notes/board.slots.tsx",
-            "chatjs/plugins/notes/configuration-schema.ts",
+            "chatjs/plugins/notes/notes-model.ts",
           ],
         },
       },

@@ -11,6 +11,7 @@ import { issueConnection, revokeConnection } from "@/lib/board/connections";
 const grant = z.strictObject({
   name: participantName,
   channel: participantChannel,
+  tasks: z.boolean().default(false),
 });
 const revoke = z.strictObject({ id: z.uuid() });
 const handle = async (request: Request) => {
@@ -51,7 +52,12 @@ const handle = async (request: Request) => {
   if (denied) {
     return denied;
   }
-  const result = await issueConnection(input.data.name, path, member.user.id);
+  const result = await issueConnection(
+    input.data.name,
+    path,
+    member.user.id,
+    input.data.tasks
+  );
   return result
     ? Response.json(result, {
         status: 201,

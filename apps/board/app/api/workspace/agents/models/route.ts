@@ -1,4 +1,4 @@
-import { agentConfig } from "@/lib/agent-config";
+import { modelPolicy } from "@/lib/model-policy";
 import { languageModelChoices } from "@/lib/ai/model-choices";
 import { loadModelCatalog } from "@/lib/ai/model-catalog";
 import { mayManageAgents } from "@/lib/workspace/agent-profiles";
@@ -14,7 +14,7 @@ export const GET = async (request: Request) => {
   }
   try {
     const models = await loadModelCatalog();
-    const choices = languageModelChoices(models, agentConfig)
+    const choices = languageModelChoices(models, modelPolicy)
       .filter((model) => model.toolCall !== false)
       .map(({ id, name, owned_by, reasoning }) => ({
         id,

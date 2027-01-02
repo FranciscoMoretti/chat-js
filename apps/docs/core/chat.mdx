@@ -38,7 +38,7 @@ See [Explicit tool selection](/core/tool-selection) to follow a composer choice 
 
 The Next.js app owns navigation, the composer and transcript rendering. EVE stores the messages. Edit the ordinary components in your project. Keep the [typed plugin mounts](/reference/slots/client) in the layouts where you want future plugins to appear. For a walkthrough, see [Customize the chat layout](/customization/chat-layout).
 
-Use `app.config.ts` for app behavior and `agent.config.ts` for model choices. Your EVE agent runs tools and manages execution. [Streaming and recovery](/core/execution) explains what happens when a browser disconnects before a turn finishes.
+Use `app.config.ts` for app behavior and `lib/model-policy.ts` for model choices. Your EVE agent runs tools and manages execution. [Streaming and recovery](/core/execution) explains what happens when a browser disconnects before a turn finishes.
 
 ## Reading the active chat
 

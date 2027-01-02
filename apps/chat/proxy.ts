@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { restrictedAccess } from "@/lib/access-config";
+import { config as appConfig } from "@/lib/config";
 import { getAppSession } from "@/lib/auth";
 import { authentication } from "@/integrations/auth/server";
 import { isPlaywrightTestEnvironment } from "@/lib/constants";
@@ -92,7 +92,7 @@ export const proxy = async (
   // An optional guest entry point or public transcript must not bypass a
   // restricted installation. Machine callbacks authenticate independently.
   if (
-    restrictedAccess &&
+    appConfig.restrictedAccess &&
     !isMetadataRoute(pathname) &&
     !isAuthPage(pathname) &&
     !authentication.isAuthRoute(url) &&

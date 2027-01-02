@@ -37,8 +37,11 @@ export const getBaseUrl = (): string => {
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Keep share links on the deployed app even when the scaffold has a local URL. */
-export const getMetadataBaseUrl = (configuredUrl: string): string => {
+export const isPublicAppUrl = (url: string | undefined): url is string =>
+  url !== undefined && !loopbackHosts.has(new URL(url).hostname);
+
+/** A loopback starter URL must never take precedence over a deployment. */
+export const getMetadataBaseUrl = (configuredUrl?: string): string => {
   const env = originEnv.parse(process.env);
   if (isNonEmptyString(env.APP_URL)) {
     return env.APP_URL;
@@ -46,8 +49,7 @@ export const getMetadataBaseUrl = (configuredUrl: string): string => {
   if (env.VERCEL_ENV === "preview") {
     return getBaseUrl();
   }
-  const host = new URL(configuredUrl).hostname;
-  if (host !== "your-domain.com" && !loopbackHosts.has(host)) {
+  if (isPublicAppUrl(configuredUrl)) {
     return configuredUrl;
   }
   const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
@@ -56,23 +58,8 @@ export const getMetadataBaseUrl = (configuredUrl: string): string => {
     : getBaseUrl();
 };
 
-export const getAuthBaseUrl = (configuredUrl: string): string => {
-  const env = originEnv.parse(process.env);
-  if (isNonEmptyString(env.APP_URL)) {
-    return env.APP_URL;
-  }
-  if (env.VERCEL_ENV === "production") {
-    const host = URL.parse(configuredUrl)?.hostname;
-    if (isNonEmptyString(host) && !loopbackHosts.has(host)) {
-      return configuredUrl;
-    }
-    const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    if (isNonEmptyString(productionHost)) {
-      return `https://${productionHost}`;
-    }
-    return isNonEmptyString(env.VERCEL_URL)
-      ? `https://${env.VERCEL_URL}`
-      : configuredUrl;
-  }
-  return getBaseUrl();
-};
+// Local OAuth must return to this listener even when the app has a public domain.
+export const getAuthBaseUrl = (configuredUrl?: string): string =>
+  process.env.VERCEL_ENV === "production"
+    ? getMetadataBaseUrl(configuredUrl)
+    : getBaseUrl();

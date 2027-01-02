@@ -6,6 +6,11 @@ import {
   databaseChoices,
   resolveInfrastructure,
 } from "../../../registry/infrastructure";
+import {
+  authEnvRequirements,
+  authProviderLabels,
+  defaultAuthProviders,
+} from "../../../registry/installation";
 import type { InstallationSelection } from "../../../registry/installation";
 import { parseJsonObject, requireJsonObject } from "./json-object";
 
@@ -15,7 +20,7 @@ const boardSetup = (plan: ReturnType<typeof resolveInfrastructure>) => {
   }
   return [
     "## Board workspace",
-    "Run `bun run board:connect docs` for the team channel path and independent client setup. See [Board operations](https://www.chatjs.dev/docs/deployment/board#connect-an-independent-agent) for grants, credentials and revocation.",
+    "Open Workspace settings → External agents to grant channel access. See [Board operations](https://www.chatjs.dev/docs/deployment/board#connect-an-independent-agent) for the Vercel Board CLI, project grants and revocation.",
     "Each verified account gets a private workspace. BOARD_OWNER_EMAIL is only needed for the original shared Board. Generate separate BOARD_SECRET and BOARD_WORKER_SECRET values with `openssl rand -hex 32` for each. Keep secrets out of source control. Invite teammates from Workspace settings and send the workspace link yourself. Board does not send email.",
     plan.app.connectAgent === true
       ? "Install [Board threads](https://www.chatjs.dev/docs/plugins/board-threads) on your trusted standalone EVE or Chat worker. Set BOARD_APP_ORIGIN there and EVE_INTERNAL_ORIGIN here. Share a dedicated BOARD_WORKER_SECRET. Keep the databases, BOARD_SECRET and gateway credentials separate. Run `bun run setup` and `bun run dev`. Test /api/health and an @agent mention. Only direct text replies are supported."
@@ -35,7 +40,13 @@ const workerConnectionGuide = (
 ) =>
   plan.app.kind === "chat" &&
   plan.app.connectAgent &&
-  "## Connect to the running agent\n\nNext.js runs only the Chat web app. Set EVE_INTERNAL_ORIGIN to the trusted worker’s HTTPS origin (HTTP only on loopback) and EVE_GATEWAY_SECRET to the gateway secret shared by these two services. Set CHAT_APP_ORIGIN on the worker to this Chat server. Match the Chat integration, plugins and gateway. The worker owns workflow storage. Chat owns its database, file storage and billing. Configure gateway credentials on Chat only for plugins that generate content there. A plain EVE or Board endpoint cannot serve as Chat’s account gateway. Restrict the private proxy to /eve/v1/* for Chat and keep Workflow delivery routes private. Run `bun run eve:check` and send a test message. Worker changes require a separate deployment.";
+  [
+    "## Connect to the running agent",
+    "Deploy the same Chat project twice. Keep the channel, plugins and gateway in sync. A plain EVE or Board endpoint cannot serve Chat accounts.",
+    "**Web app** — Keep `chatjs.connectAgent` enabled. Set `EVE_INTERNAL_ORIGIN` to the trusted worker origin (HTTPS except on loopback). Configure sign-in, database, files and billing here. Only plugins that generate content here need model credentials.",
+    "**Worker** — Leave `chatjs.connectAgent` unset in this checkout. Set `CHAT_APP_ORIGIN` to the Chat server. Configure workflow storage, model credentials and messaging providers here. Deploy worker changes separately.",
+    "Share a dedicated `EVE_GATEWAY_SECRET` between the pair. Allow Chat to reach `/eve/v1/*` and the worker to reach `/api/agent/chat`. Keep Workflow delivery routes private. Run `bun run eve:check` on Chat and send a test message.",
+  ].join("\n\n");
 
 export const renderHostingGuide = (selection: InstallationSelection) => {
   const plan = resolveInfrastructure(selection);
@@ -100,6 +111,25 @@ export const writeProjectHosting = async (
     throw new Error(plan.issues.join("\n"));
   }
   const persistentWorker = !plan.web && plan.workflows === "postgres";
+  if (plan.web) {
+    const auth = (selection.auth ?? defaultAuthProviders).flatMap(
+      (provider) => [
+        `# ${authProviderLabels[provider]}`,
+        ...authEnvRequirements[provider].options.flat().map((key) => `${key}=`),
+      ]
+    );
+    await appendFile(
+      path.join(cwd, ".env.example"),
+      [
+        "",
+        ...auth,
+        ...(plan.app.kind === "chat"
+          ? ["", "# Protect the scheduled cleanup endpoint.", "CRON_SECRET="]
+          : []),
+        "",
+      ].join("\n")
+    );
+  }
   if (selection.restrictAccess === true) {
     await appendFile(
       path.join(cwd, ".env.example"),
@@ -120,9 +150,7 @@ export const writeProjectHosting = async (
         )
         .replace(
           /^# <chatjs-gateway-provider>[^]*?^# <\/chatjs-gateway-provider>/mu,
-          plan.appGateway
-            ? "# Gateway for local application plugins only.\n$&"
-            : ""
+          plan.appGateway ? "$&" : ""
         )
     );
   }

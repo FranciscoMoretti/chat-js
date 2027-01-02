@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-import { updateEnvironmentExample } from "./environment-example";
+import {
+  planEnvironment,
+  updateEnvironmentExample,
+} from "./environment-example";
 
 test("replacement updates owned credential examples while preserving user entries and real credentials", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-env-example-"));
@@ -47,8 +50,10 @@ test("independent provider sections retain shared credentials and preserve unmar
       "VERCEL_OIDC_TOKEN",
       "AI_GATEWAY_API_KEY",
     ]);
+    const both = await readFile(file, "utf-8");
+    expect(both.match(/^VERCEL_OIDC_TOKEN=$/gmu)).toHaveLength(1);
     await updateEnvironmentExample(cwd, "storage-provider", ["AWS_REGION"]);
-    expect(await readFile(file, "utf-8")).toContain("VERCEL_OIDC_TOKEN=");
+    expect(await readFile(file, "utf-8")).toMatch(/^VERCEL_OIDC_TOKEN=$/mu);
     await updateEnvironmentExample(cwd, "storage-provider", [
       "VERCEL_OIDC_TOKEN",
       "BLOB_STORE_ID",
@@ -63,6 +68,47 @@ test("independent provider sections retain shared credentials and preserve unmar
     expect(result).toContain("VERCEL_OIDC_TOKEN=");
     expect(result).not.toContain("AI_GATEWAY_API_KEY=");
     expect(result).toStartWith("OPENAI_API_KEY=legacy-example\n");
+  } finally {
+    await rm(cwd, { force: true, recursive: true });
+  }
+});
+
+test("connected Board sync keeps only local credentials and leaves developer entries intact", async () => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "chatjs-connected-env-"));
+  const file = path.join(cwd, ".env.example");
+  const custom = "CUSTOM=value\nUSER_OWNED=example\n";
+  const tools = [{ envRequirements: [{ options: [["REMOTE_SECRET"]] }] }];
+  const plugins = [
+    {
+      requiresGateway: true,
+      envRequirements: [{ options: [["PLUGIN_SECRET"]] }],
+    },
+  ];
+  try {
+    await writeFile(file, custom);
+    await writeFile(
+      path.join(cwd, "package.json"),
+      JSON.stringify({
+        chatjs: { app: "board", backend: "managed", connectAgent: true },
+      })
+    );
+    await mkdir(path.join(cwd, "chatjs/providers"), { recursive: true });
+    await writeFile(
+      path.join(cwd, "chatjs/providers/gateway-defaults.ts"),
+      'export const gatewayEnvVariables = ["CUSTOM_GATEWAY_KEY", "USER_OWNED"] as const;\nthrow new Error("do not run provider code");'
+    );
+    const added = await planEnvironment(cwd, plugins, tools);
+    expect(added).toContain("CUSTOM_GATEWAY_KEY=");
+    expect(added).toContain("PLUGIN_SECRET=");
+    expect(added).not.toContain("REMOTE_SECRET");
+    await writeFile(file, added ?? "");
+    expect(await planEnvironment(cwd, plugins, tools)).toBeNull();
+    const removed = await planEnvironment(cwd, [], tools);
+    expect(removed).toStartWith(custom);
+    expect(removed).not.toContain("CUSTOM_GATEWAY_KEY");
+    expect(removed).not.toContain("PLUGIN_SECRET");
+    await writeFile(file, removed ?? "");
+    expect(await planEnvironment(cwd, [], tools)).toBeNull();
   } finally {
     await rm(cwd, { force: true, recursive: true });
   }

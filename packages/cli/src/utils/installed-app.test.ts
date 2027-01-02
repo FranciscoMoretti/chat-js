@@ -22,6 +22,7 @@ test("commands require a valid app identity and never infer it from the recipe",
         undefined,
         {},
         { app: "unknown" },
+        { app: "chat", modelIds: ["stale"] },
         { app: "board", backend: "other" },
         { app: "chat", backend: "postgres" },
       ].map(async (chatjs, index) => {

@@ -76,7 +76,8 @@ run_case() (
 
   test -f "$app_dir/package.json"
   test -f "$app_dir/app.config.ts"
-  test -f "$app_dir/agent.config.ts"
+  test -f "$app_dir/agent/options.ts"
+  test -f "$app_dir/lib/model-policy.ts"
   if [ "$electron_flag" = "true" ]; then
     test -f "$app_dir/electron/package.json"
     test -f "$app_dir/electron/forge.config.ts"

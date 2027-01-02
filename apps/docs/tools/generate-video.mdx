@@ -9,7 +9,7 @@ description: "Install video generation with a compatible gateway and durable sto
 npx chat-js@beta create my-app --yes --video-generation-tool generate-video
 ```
 
-Choose the built-in gateway implementation or an external registry item. The built-in tool needs a [gateway](/gateways/overview) supporting video models, a configured `ai.tools.video.default`, and durable [file storage](/storage).
+Choose the built-in gateway implementation or an external registry item. The built-in tool needs a [gateway](/gateways/overview) supporting video models, a video model, and durable [file storage](/storage).
 
 ## Installation
 
@@ -19,7 +19,7 @@ In a ChatJS app with registry-based media tools:
 npx chat-js@beta add generate-video
 ```
 
-Configure `ai.tools.video.default` in `agent.config.ts`. Installation makes the tool available without a separate `enabled` flag. You receive `chatjs/tools/generate-video/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates registrations and credential requirements. Fresh apps without video generation receive neither the built-in tool nor its renderer.
+Installation makes the tool available without a separate `enabled` flag. You receive `chatjs/tools/generate-video/tool.ts`, `renderer.tsx`, and `chatjs.json`. Sync generates registrations and credential requirements. Fresh apps without video generation receive neither the built-in tool nor its renderer.
 
 ## Behavior
 
@@ -37,20 +37,7 @@ The tool records a fixed estimate of 50 cents when the provider returns a clip, 
 
 ### Model selection
 
-If the selected chat model supports video output, the tool uses it. Otherwise, it uses `ai.tools.video.default`. Only the built-in Vercel gateway currently declares video support.
-
-```ts title="agent.config.ts"
-import { defineConfig } from "@/lib/config-schema";
-
-export default defineConfig({
-  ai: {
-    gateway: "vercel",
-    tools: {
-      video: { default: "xai/grok-imagine-video" },
-    },
-  },
-});
-```
+The tool uses the selected chat model when it supports video output. Otherwise, it tries the gateway’s [`video` role](/reference/registry/gateway#model-roles). To use a specific fallback, replace `modelRoles.video` in `chatjs/tools/generate-video/tool.ts` with a model ID supported by your gateway. Without either model, generation fails before the provider call.
 
 ## External implementations
 

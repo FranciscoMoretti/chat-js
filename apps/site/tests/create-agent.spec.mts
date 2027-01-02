@@ -62,9 +62,12 @@ for (const width of [1440, 845, 390]) {
     const initial = installationSelectionSchema.parse({
       gateway: "vercel",
       storage: { source: "vercel-blob" },
+      app: {
+        kind: "chat",
+        modelIds: ["openai/gpt-5-mini", "openai/gpt-5-nano"],
+      },
       agent: {
         model: "openai/gpt-5-mini",
-        modelIds: ["openai/gpt-5-mini", "openai/gpt-5-nano"],
         reasoning: "high",
         compaction: { model: "openai/gpt-5-nano" },
       },
@@ -417,10 +420,10 @@ for (const width of [1440, 845, 390]) {
     expect(recipe.eve).toContain("memory/file");
     expect(recipe.tools).not.toContain("tavily-search");
     expect(recipe.tools).not.toContain("firecrawl-search");
+    expect(recipe.app).toEqual(initial.app);
     expect(recipe.agent).toMatchObject({
       compaction: { model: "openai/gpt-5-nano" },
       model: "openai/gpt-5-mini",
-      modelIds: ["openai/gpt-5-mini", "openai/gpt-5-nano"],
       reasoning: "high",
     });
     await page.reload();
@@ -1514,7 +1517,23 @@ for (const width of [1440, 390]) {
     await expect(page.getByText(/Tools are off by default/u)).toBeVisible();
     await expect(page.getByLabel("Model ID", { exact: true })).toHaveCount(0);
     await expect(page.locator("#agent-reasoning")).toHaveCount(0);
+    await expect(page.locator("#agent-tool")).toHaveCount(0);
+    await expect(page.getByTestId("eve-integration/board-slack")).toBeVisible();
+    await expect(
+      page.getByTestId("eve-integration/board-repository")
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Edit channels" })
+    ).toHaveCount(0);
     await uiVerify.snapshot("Board with an existing worker");
+    await page.screenshot({
+      path: test.info().outputPath("board-connection.png"),
+    });
+    await page
+      .getByRole("radio", { name: "Create an agent", exact: true })
+      .click();
+    await expect(page.locator("#agent-tool")).toHaveCount(1);
+    await existing.click();
     await page.getByRole("button", { name: "Get Code", exact: true }).click();
     const command = await page.getByTestId("create-command").textContent();
     expect(command).not.toContain("BOARD_WORKER_SECRET");
@@ -1530,5 +1549,20 @@ for (const width of [1440, 390]) {
     await expect(page.locator("#agent-gateway")).toBeVisible();
     await expect(model).toHaveCount(0);
     await uiVerify.snapshot("Connected Board with a local plugin gateway");
+    await page.goto(
+      `/create?tab=agent&app=${encodeAppPreset({ ...recipe, agent: { model: "demo/worker", reasoning: "high", defaultTools: false, approval: "never" }, channels: ["slack"], eve: ["integration/board-github"] })}`
+    );
+    const remove = page.getByRole("button", { name: "Remove worker choices" });
+    await expect(remove).toBeVisible();
+    await uiVerify.snapshot("Connected Board with pending worker choices");
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+    await page.getByRole("button", { name: "Get Code", exact: true }).click();
+    const cleaned = commandAppPreset(
+      await page.getByTestId("create-command").textContent()
+    );
+    expect(cleaned.agent).toBeUndefined();
+    expect(cleaned.channels ?? []).toEqual([]);
+    expect(cleaned.eve).toEqual(["integration/board-github"]);
   });
 }

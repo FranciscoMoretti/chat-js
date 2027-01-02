@@ -1,5 +1,6 @@
 import { optionalFile } from "./installation-files";
 import path from "node:path";
+import { hostingTargets } from "../../../registry/infrastructure";
 import { z } from "zod";
 import {
   appSelectionSchema,
@@ -9,12 +10,13 @@ import {
 // The recipe is a reproducible installation snapshot. Project commands only
 // need the application's declarative identity, even before a recipe exists.
 const manifest = z.object({
-  chatjs: z.object({ app: z.string() }).catchall(z.unknown()).optional(),
+  chatjs: z
+    .object({ app: z.string(), hosting: z.enum(hostingTargets).optional() })
+    .catchall(z.unknown())
+    .optional(),
 });
 
-export const projectIdentity = async (
-  cwd: string
-): Promise<z.infer<typeof appSelectionSchema> | null> => {
+export const projectIdentity = async (cwd: string) => {
   const file = path.join(cwd, "package.json");
   const source = await optionalFile(file);
   if (!source) {
@@ -28,23 +30,33 @@ export const projectIdentity = async (
   if (!chatjs) {
     return null;
   }
-  const { app, ...settings } = chatjs;
+  const { app, hosting, ...settings } = chatjs;
+  if ("modelIds" in settings) {
+    throw new Error(
+      `Move chatjs.modelIds from ${file} to lib/model-policy.ts.`
+    );
+  }
   const selection = appSelectionSchema.safeParse({ ...settings, kind: app });
   if (!selection.success) {
     throw new Error(
       `Invalid chatjs application settings in ${file}: ${selection.error.message}`
     );
   }
-  return selection.data;
+  return { app: selection.data, hosting: hosting && { target: hosting } };
 };
 
-export const installedApp = async (cwd: string) => {
-  const app = await projectIdentity(cwd);
-  if (!app) {
+export const installedProject = async (cwd: string) => {
+  const project = await projectIdentity(cwd);
+  if (!project) {
     throw new Error(
       `Missing chatjs.app in ${path.join(cwd, "package.json")}. Set it to the application used to create this project.`
     );
   }
+  return project;
+};
+
+export const installedApp = async (cwd: string) => {
+  const { app } = await installedProject(cwd);
   return app;
 };
 

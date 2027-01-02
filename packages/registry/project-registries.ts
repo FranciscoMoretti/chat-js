@@ -164,6 +164,7 @@ export const removeRegistry = (
   return {
     selection: {
       ...current,
+      app: restored.selection.app,
       agent: restored.selection.agent,
       gateway:
         current.gateway === undefined ? undefined : restored.selection.gateway,

@@ -15,6 +15,7 @@ import {
 } from "#cli/helpers/application-assembly";
 import { registryResolution } from "#cli/registry/resolution-context";
 import {
+  fingerprintHost,
   readPortableAgent,
   installPortableAgent,
 } from "#cli/helpers/portable-agent";
@@ -147,7 +148,6 @@ interface CreateSetup {
 interface ProjectTarget {
   appName: string;
   appPrefix: string;
-  appUrl: string;
   displayPath: string;
   projectName: string;
   targetDir: string;
@@ -180,7 +180,6 @@ const promptProjectTarget = async (
   return {
     appName,
     appPrefix: projectName,
-    appUrl: "http://localhost:3000",
     displayPath,
     projectName,
     targetDir,
@@ -316,7 +315,11 @@ const configureCreate = async (
           project.targetDir,
           draft.useDefaultModelPicker
         );
-        return { setup, selection: setup.plan.selection };
+        return {
+          setup,
+          selection: setup.plan.selection,
+          targetPlugins: setup.plan.targetPlugins,
+        };
       }
     );
   }
@@ -332,6 +335,7 @@ const scaffoldProject = async (
   withElectron: boolean,
   shadcnArgs: readonly string[],
   app: WebApplicationId,
+  channelOnly: boolean,
   recipe?: AgentRecipe
 ): Promise<void> => {
   await scaffoldNativeProject(
@@ -339,7 +343,8 @@ const scaffoldProject = async (
     packageManager,
     shadcnArgs,
     recipe,
-    app
+    app,
+    channelOnly
   );
   if (withElectron) {
     await scaffoldElectron(project.targetDir, {
@@ -366,34 +371,33 @@ const writeConfiguration = async (
     const { kind, ...settings } = setup.plan.selection.app ?? {
       kind: web.product,
     };
-    packageJson.chatjs = { app: kind, ...settings };
+    // The recipe records the original choices. Only the authored policy controls model access.
+    if ("modelIds" in settings) {
+      delete settings.modelIds;
+    }
+    packageJson.chatjs = {
+      app: kind,
+      ...settings,
+      ...(kind === "board" && {
+        hosting: resolveInfrastructure(setup.plan.selection).target,
+      }),
+    };
     await writeFile(
       packageJsonPath,
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`
     );
-    const { app, agent } = buildConfigTs({
+    const app = buildConfigTs({
       product: web.product,
       appName: project.appName,
       appPrefix: project.appPrefix,
-      appUrl: project.appUrl,
       auth: setup.auth,
-      gateway: setup.gateway,
-      gatewayDefaults: setup.gatewaySelection.definition.defaults,
+      restrictedAccess: setup.plan.selection.restrictAccess === true,
     });
-    if (setup.plan.selection.restrictAccess === true) {
-      await writeFile(
-        path.join(project.targetDir, "lib/access-config.ts"),
-        "export const restrictedAccess = true;\n"
-      );
-    }
     await web.configure({
       cwd: project.targetDir,
       selection: setup.plan.selection,
       recipe,
       app,
-      agent,
-      gateway: setup.gateway,
-      defaultModel: setup.gatewaySelection.definition.defaults.workflows.chat,
     });
     configSpinner.succeed("Configuration written.");
   } catch (error) {
@@ -464,10 +468,9 @@ const installRegistryItems = async (
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/core")),
       ...(await optionalDirectoryFiles(project.targetDir, "chatjs/providers")),
       "app.config.ts",
-      "agent.config.ts",
+      "lib/model-policy.ts",
       "chatjs/providers/gateway-defaults.ts",
       "chatjs/providers/storage-options.ts",
-      ".env.example",
     ]);
     installSpinner.succeed("App capabilities installed.");
     return installedTools;
@@ -594,6 +597,45 @@ const sourceForCreation = async (
   return { input, source };
 };
 
+const validateSource = (
+  source: Awaited<ReturnType<typeof readPortableAgent>>,
+  plan: ReturnType<typeof planApplication>
+) => {
+  if (plan.infrastructure.channelOnly) {
+    throw new Error(
+      "Use --from-agent in the worker project or create Board without --connect-agent."
+    );
+  }
+  if (source.interactive && !plan.descriptor.interactiveApproval) {
+    throw new Error(
+      `${plan.descriptor.label} runs unattended. Use a policy with explicit non-interactive decisions or choose a starter that supports user approval.`
+    );
+  }
+};
+
+const finalizeAgent = async (
+  stage: string,
+  web: boolean,
+  source: Awaited<ReturnType<typeof readPortableAgent>> | undefined,
+  host: Set<string>,
+  setup?: CreateSetup
+): Promise<AgentRecipe["portable"]> => {
+  if (source) {
+    return await installPortableAgent(stage, source, web);
+  }
+  await bindPrivateMemory(stage, web);
+  if (setup && host.size > 0) {
+    for (const file of plannedSourceTargets(setup.plan)) {
+      if (file.startsWith("agent/")) {
+        host.add(file);
+      }
+    }
+  }
+  return host.size > 0
+    ? { host: await fingerprintHost(stage, host) }
+    : undefined;
+};
+
 const createProject = async (
   options: Readonly<CreateOptions>,
   shadcnArgs: readonly string[],
@@ -638,12 +680,10 @@ const createProject = async (
       ? configured.agentOnly
       : configured.setup.plan.selection;
   const application = applications[selection.app?.kind ?? "chat"];
-  if (source?.interactive === true && !application.interactiveApproval) {
-    throw new Error(
-      `${application.label} runs unattended. Use a policy with explicit non-interactive decisions or choose a starter that supports user approval.`
-    );
-  }
   const initial = planApplication(selection, packageManager);
+  if (source) {
+    validateSource(source, initial);
+  }
   logger.break();
   logger.info(`Creating ${project.projectName}…`);
   const { installedTools, hasEveSetup } = await createStagedProject(
@@ -672,6 +712,7 @@ const createProject = async (
           setup.withElectron,
           appearance,
           web.product,
+          plan.infrastructure.channelOnly,
           recipe
         );
         // Native init chooses the actual component library before final resolution.
@@ -679,7 +720,7 @@ const createProject = async (
         plan = planApplication(setup.plan.selection, packageManager);
         await writeConfiguration(stagedProject, setup, web, recipe);
       }
-      await prepareWorker(stage, plan, recipe);
+      const host = await prepareWorker(stage, plan, recipe);
       const webSetup = "setup" in configured ? configured.setup : undefined;
       if (webSetup && plan.assembly.web) {
         installed = await installRegistryItems(
@@ -697,6 +738,8 @@ const createProject = async (
       );
       const eve = await installWorker(stage, plan, recipe);
       if (webSetup) {
+        // Hosting and native integrations finish the sample after registry installation.
+        await recordInstalledSource(stage, [".env.example"]);
         await checkWorkerFiles(
           stage,
           webSetup.plan.targetPlugins.flatMap(({ nativeTool }) =>
@@ -704,12 +747,13 @@ const createProject = async (
           )
         );
       }
-      let portable: AgentRecipe["portable"];
-      if (source) {
-        portable = await installPortableAgent(stage, source, application.web);
-      } else {
-        await bindPrivateMemory(stage, application.web);
-      }
+      const portable = await finalizeAgent(
+        stage,
+        application.web,
+        source,
+        host,
+        webSetup
+      );
       if (recipe && webSetup) {
         const lockfile = recipe.native.find((file) => file.path === "bun.lock");
         if (!lockfile) {
@@ -720,7 +764,7 @@ const createProject = async (
       }
       if (packageManager === "bun") {
         await writeAgentRecipe(stage, {
-          selection: portable
+          selection: source
             ? { ...plan.selection, agent: undefined }
             : plan.selection,
           portable,

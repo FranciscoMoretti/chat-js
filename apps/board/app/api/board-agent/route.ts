@@ -67,6 +67,15 @@ const canAct = async (
   return view.success && view.data.message.id === thread;
 };
 
+// A readiness probe verifies the return path without creating a delivery.
+export const HEAD = (request: Request) =>
+  new Response(null, {
+    status: verifyThreadWorker(request.headers.get("authorization"))
+      ? 204
+      : 401,
+    headers: { "cache-control": "no-store" },
+  });
+
 // The worker can authorize a model call or answer an accepted delivery.
 // Only the dispatch transaction supplies the thread and membership.
 export const POST = async (request: Request) => {

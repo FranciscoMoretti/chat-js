@@ -1440,12 +1440,22 @@ test("Multi-Agent previews agent management when enabled", async ({
   await external.getByRole("button", { name: "Connect agent" }).click();
   await external.getByLabel("Agent handle").fill("reviewer");
   await external.getByLabel("Channel").fill("docs");
+  const tasks = external.getByRole("checkbox", { name: "Allow task claims" });
+  await expect(tasks).toHaveCount(1);
+  await expect(tasks).not.toBeChecked();
+  await tasks.check();
   await uiVerify.snapshot("Board external agent access");
   await external.getByRole("button", { name: "Grant access" }).click();
   await expect(
     external.getByText("workspace/docs", { exact: true })
   ).toBeVisible();
   await expect(external.getByLabel("Board token")).toHaveValue("preview-only");
+  await expect(external.getByText("Messages and tasks")).toBeVisible();
+  await expect(external.getByText("vb whoami", { exact: true })).toBeVisible();
+  await expect(external.getByText("vb inbox", { exact: true })).toBeVisible();
+  await expect(
+    external.getByRole("link", { name: "Board skill" })
+  ).toHaveAttribute("href", /vercel\/board.*#install-the-skill$/u);
   await uiVerify.snapshot("Board external agent connection");
   await external.getByRole("button", { name: "Revoke access" }).click();
   await expect(external.getByLabel("Board token")).toHaveCount(0);

@@ -3,7 +3,7 @@ import { agentConfigurationSchema } from "../../../registry/agent-configuration"
 
 const unsupported = () =>
   new Error(
-    'Expected a self-contained defineAgent({ model: "provider/model", ... }) in agent/agent.ts or the standalone ChatJS entry with agentOptions in agent.config.ts. Keep application bindings, custom workflows and dynamic model selection in the destination entry.'
+    'Expected a self-contained defineAgent({ model: "provider/model", ... }) in agent/agent.ts or agentOptions in agent/options.ts. Keep application bindings, custom workflows and dynamic model selection in the destination entry.'
   );
 
 const parse = (file: string, text: string) =>
@@ -17,16 +17,11 @@ const checkBindings = (file: ts.SourceFile) => {
     if (
       ts.isImportDeclaration(statement) &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
-      (statement.moduleSpecifier.text === "./lib/config-schema" ||
-        (statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword &&
-          statement.moduleSpecifier.text === "eve"))
-    ) {
-      continue;
-    }
-    if (
-      ts.isExportAssignment(statement) &&
-      ts.isCallExpression(statement.expression) &&
-      statement.expression.expression.getText() === "defineConfig"
+      ((statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword &&
+        statement.moduleSpecifier.text === "eve") ||
+        (namedImport(statement)?.name === "gatewayModelDefaults" &&
+          statement.moduleSpecifier.text ===
+            "../chatjs/providers/gateway-defaults"))
     ) {
       continue;
     }
@@ -35,7 +30,7 @@ const checkBindings = (file: ts.SourceFile) => {
 };
 
 export const nativeOptions = (source: string) => {
-  const file = parse("agent.config.ts", source);
+  const file = parse("agent/options.ts", source);
   checkBindings(file);
   const statements = file.statements.filter(ts.isVariableStatement);
   const declaration = statements[0]?.declarationList.declarations[0];
@@ -92,7 +87,7 @@ export const boardEntry = (source: string) => {
   const file = parse("agent/agent.ts", source);
   const required = new Map([
     ["eve", "defineAgent"],
-    ["../agent.config", "agentOptions"],
+    ["./options", "agentOptions"],
     ["./lib/board-threads/standalone", "withBoardThreads"],
   ]);
   let argument = "";
@@ -202,8 +197,24 @@ const mayPrompt = (value: ts.Expression) => {
   );
 };
 
+export const usesGatewayDefault = (value: ts.Expression) =>
+  ts.isPropertyAccessExpression(value) &&
+  value.name.text === "defaultModel" &&
+  ts.isIdentifier(value.expression) &&
+  value.expression.text === "gatewayModelDefaults" &&
+  value.getSourceFile().statements.some((statement) => {
+    const binding = namedImport(statement);
+    return (
+      binding?.name === "gatewayModelDefaults" &&
+      binding.from === "../chatjs/providers/gateway-defaults"
+    );
+  });
+
 // Keep executable policy as source. Never evaluate a project to read its defaults.
-export const portableDefaults = (options: ts.ObjectLiteralExpression) => {
+export const portableDefaults = (
+  options: ts.ObjectLiteralExpression,
+  gatewayModel?: string
+) => {
   const fields = new Map<string, string>();
   let interactive = false;
   const selection: Record<string, unknown> = {};
@@ -222,6 +233,15 @@ export const portableDefaults = (options: ts.ObjectLiteralExpression) => {
     // A generated Postgres workflow belongs to the deployment, not the agent.
     if (name === "experimental") {
       checkWorkflow(value);
+      continue;
+    }
+    if (
+      name === "model" &&
+      gatewayModel !== undefined &&
+      usesGatewayDefault(value)
+    ) {
+      selection.model = gatewayModel;
+      fields.set(name, `model: ${JSON.stringify(gatewayModel)}`);
       continue;
     }
     if (name === "approval") {
@@ -256,25 +276,4 @@ export const portableDefaults = (options: ts.ObjectLiteralExpression) => {
     interactive,
     selection: agentConfigurationSchema.parse(selection),
   };
-};
-
-/** Keep the target's gateway settings and deployment configuration. */
-export const applyPortableDefaults = (
-  generated: string,
-  fields: ReadonlyMap<string, string>
-) => {
-  const options = nativeOptions(generated);
-  const settings = [...fields.values()];
-  for (const property of options.properties) {
-    if (
-      property.name?.getText() === "experimental" ||
-      (!fields.has("reasoning") &&
-        property.name?.getText().replaceAll('"', "") === "reasoning")
-    ) {
-      settings.push(property.getText());
-    }
-  }
-  return `${generated.slice(0, options.getStart())}{\n  ${settings.join(
-    ",\n  "
-  )},\n}${generated.slice(options.end)}`;
 };

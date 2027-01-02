@@ -1,10 +1,8 @@
 import { resolveInfrastructure } from "../../../registry/infrastructure";
 import { AUTH_PROVIDERS } from "#cli/types";
 import type { AuthProvider, Gateway } from "#cli/types";
-import {
-  authEnvRequirements,
-  gatewayEnvRequirements,
-} from "./config-requirements";
+import { gatewayEnvRequirements } from "./config-requirements";
+import { authEnvRequirements } from "../../../registry/installation";
 
 interface EnvRequirement {
   readonly description?: string;
