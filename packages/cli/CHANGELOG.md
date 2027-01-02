@@ -1,5 +1,13 @@
 # chat-js
 
+## 1.0.0-beta.23
+
+Pair with `@chat-js/registry@0.2.0-beta.31`. Use `create --from-agent` with Bun to copy supported EVE source into a new project. Use `--connect-agent` for an independently deployed worker with the matching application integration. Connected Board omits the local agent.
+
+In web starters, move worker defaults from `agent.config.ts` to `agent/options.ts` and web model choices to `lib/model-policy.ts`. For Chat selections, move `agent.modelIds` to `app.modelIds` with `kind: "chat"`. Keep the original CLI for replaying earlier recipes. Compare a fresh starter before migrating an existing project.
+
+Web projects record their hosting target without requiring a Bun recipe. The CLI resolves storage against the installed adapter. The npm UI SDK starter now satisfies the React types peer requirement.
+
 ## 1.0.0-beta.22
 
 Pair with `@chat-js/registry@0.2.0-beta.30`. Chat and Board now use distinct icons in the sidebar, browser and desktop companion. Both `create --electron` and `add --electron` copy the selected app’s icon. The project name still determines the app name. Existing projects keep their branding.

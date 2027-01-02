@@ -67,6 +67,10 @@ run_case() (
     create_args+=(--electron)
   else
     create_args+=(--no-electron)
+    # npm enforces the UI SDK React type peer during shadcn init.
+    if [ "$package_manager" = "npm" ]; then
+      create_args+=(-- --base ui-sdk)
+    fi
   fi
 
   (

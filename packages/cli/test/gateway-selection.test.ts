@@ -1239,7 +1239,7 @@ for (const gateway of [...GATEWAYS, "acme"]) {
 import {tools} from "./integrations/tools/execution";
 import type { ToolContext } from "eve/tools";
 const unavailable = () => { throw new Error("Unexpected resource access"); };
-const context: ToolContext = { callId: "fixture", toolName: "fixture", messages: [], abortSignal: new AbortController().signal, session: { id: "fixture", auth: { current: null, initiator: null }, turn: { id: "turn", sequence: 0 } }, getSandbox: unavailable, getToken: unavailable, requireAuth: unavailable, to: unavailable, channel: { kind: "http", metadata: {} } };
+const context: ToolContext = { callId: "fixture", toolName: "fixture", messages: [], abortSignal: new AbortController().signal, session: { id: "fixture", auth: { current: null, initiator: null }, turn: { id: "turn", sequence: 0 } }, emitData: unavailable, getSandbox: unavailable, getToken: unavailable, requireAuth: unavailable, to: unavailable, channel: { kind: "http", metadata: {} } };
 assert.ok(tools.generateVideo.execute);
 assert.deepEqual(await tools.generateVideo.execute({subject: "ocean"}, context), {asset: "ocean"});
 assert.ok(tools.generateImage.execute);

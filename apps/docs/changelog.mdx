@@ -3,6 +3,18 @@ title: Changelog
 description: "Review the ChatJS 1.0 prereleases, including native EVE agents, editable gateways, workspace reports, and file-based plugin entry points."
 ---
 
+## January 2027 · ChatJS 1.0 beta
+
+### Reuse an agent and configure models by feature
+
+CLI `1.0.0-beta.23` pairs with registry `0.2.0-beta.31`.
+
+- **Agent reuse.** [Copy supported agent source or connect a running worker](/cli/create). A connected Board uses [Board threads](/plugins/board-threads) and omits its local worker. Independent Board clients need an explicit grant to claim tasks.
+- **Model choices.** In web starters, edit worker defaults in `agent/options.ts`, web model policy in `lib/model-policy.ts` and [feature models](/customization/models#tool-and-plugin-model-defaults) in each tool or plugin. Chat remembers the intended conversation when recovering a first send or switching branches.
+- **Installation.** The npm UI SDK starter uses compatible React types. [Config](/cli/config) reads the hosting target even without a Bun recipe. If storage is unavailable, Chat suggests pasting Markdown directly.
+
+To upgrade, compare a fresh starter with your project. Move Chat’s `agent.modelIds` selection to `app.modelIds`, set `app.kind` to `"chat"` and update [custom gateways](/reference/registry/gateway#model-roles) to contract v2 with `roles.light`. Keep your original CLI for replaying older recipes. Back up Board data and review the [Board migration steps](/deployment/board#multi-agent) before updating the app and worker together. Existing connections have task access disabled.
+
 ## December 2026 · ChatJS 1.0 beta
 
 ### Chat and Board app icons

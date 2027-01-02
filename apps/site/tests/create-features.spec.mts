@@ -111,6 +111,9 @@ test("Create sections share selections, dependencies and the install command", a
     "Files & connections",
     "Access & permissions",
   ]);
+  await expect(
+    panel.getByRole("checkbox", { name: "Board threads", exact: true })
+  ).toBeVisible();
   await expect(panel.getByRole("checkbox", { name: "Langfuse" })).toHaveCount(
     0
   );

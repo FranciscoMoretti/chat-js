@@ -1,5 +1,13 @@
 # @chat-js/registry
 
+## 0.2.0-beta.31
+
+Pair with `chat-js@1.0.0-beta.23`. Gateway contract v2 replaces `roles.fast` with `roles.light`. Update custom gateways and consumers together. Move feature model overrides into their owning tools or plugins. Follow-up Suggestions runs when installed and no longer reads an enable flag.
+
+Board threads lets a compatible EVE worker answer mentions from a separate Board. Independent clients can receive explicit channel and task grants. Review and apply the new Board migrations before restarting. Existing connections have no task access by default.
+
+Chat recovers first sends and branch navigation, and suggests pasting Markdown when the upload provider is unavailable.
+
 ## 0.2.0-beta.30
 
 Pair with `chat-js@1.0.0-beta.22`. Desktop sign-in, file tools and image editing refer to the current app and conversation. Chat’s Attachment Uploads plugin preserves filenames and bytes when staging workspace files for EVE. Update the Chat starter alongside the plugin for the matching message validation. Guest Chat now declares its icon dependency.
