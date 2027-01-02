@@ -89,11 +89,11 @@ Chat and Board share a strict schema for public settings. Omit fields to use the
 
 Keep behavior with the code that owns it. For example, Chat defines its [attachment limits](/plugins/attachments#options) alongside message validation. The upload plugin owns image compression.
 
-When several independent consumers need a stable public setting, extend `webConfigSchema` in the app’s `lib/config.ts`. Derive `AppConfig` from that schema and parse `app.config.ts` once. Keep secrets and server policy out of browser settings. Keep optional settings in the plugin that uses them.
+When several independent consumers need a stable public setting, extend `webConfigSchema` in `lib/web-config.ts`. The app’s `lib/config.ts` derives `AppConfig` from that schema and parses `app.config.ts` once. Keep secrets and server policy out of browser settings. Keep optional settings in the plugin that uses them.
 
-### Board deployment
+### Web deployment
 
-Board reads `chatjs.backend` and `chatjs.hosting` from `package.json`. The CLI generates the selected sync providers in `lib/board/sync.ts`. See [Board operations](/deployment/board).
+Chat and Board record the deployment target in `package.json` under `chatjs.hosting`. This lets `chat-js config` report the target even without a replay recipe. Board also reads `chatjs.backend`. The CLI generates the selected Board sync providers in `lib/board/sync.ts`. See [Board operations](/deployment/board).
 
 ## Environment validation
 

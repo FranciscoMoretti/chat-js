@@ -359,7 +359,7 @@ it("creates a Board with only the Slack mirror and no direct channel", async () 
   expect(sync).not.toContain("githubSync");
   expect(
     requireJsonObject(await file("package.json").json(), "project").chatjs
-  ).toEqual({ app: "board", backend: "postgres" });
+  ).toEqual({ app: "board", backend: "postgres", hosting: "self-hosted" });
   // A replay recipe is disposable. Command targeting must still use Board.
   await rm(nodePath.join(cwd, "chatjs/agent-recipe.json"));
   await run(cwd, ["node", cliEntry, "sync", "--check"]);

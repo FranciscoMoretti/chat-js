@@ -7,13 +7,15 @@ Paths start at the root of your generated project. **Identify the reader before 
 
 ## Project identity
 
-The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Board also records its backend in `chatjs.backend` and the deployment target in `chatjs.hosting`. Chat or Board sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
+The CLI reads `chatjs.app` in `package.json` before resolving installed plugins. Chat uses `"chat"`, Board uses `"board"` and an agent-only project uses `"none"`. Chat and Board record the deployment target in `chatjs.hosting`. Board also records its backend in `chatjs.backend`. Chat or Board sets `chatjs.connectAgent` to `true` when [using a separately running worker](/deployment#connect-a-running-worker). The web build and server read this setting. Keep the worker origin and credentials in the server environment.
 
 ```json
-{ "chatjs": { "app": "board", "backend": "postgres" } }
+{
+  "chatjs": { "app": "board", "backend": "postgres", "hosting": "self-hosted" }
+}
 ```
 
-Keep this field with your project. The [recipe](/cli/create) records the original selection for replay. Removing it does not change how the CLI targets your application.
+Keep these fields with your project. The [recipe](/cli/create) records the original selection for replay. Removing it does not change how the CLI targets your application.
 
 ## Next.js routes
 

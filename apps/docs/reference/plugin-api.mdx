@@ -149,7 +149,7 @@ Generated modules register routers, database schemas, instrumentation, layout, u
 
 ## Release compatibility
 
-If your installed gateway declares `roles.fast`, keep its matching CLI and registry until you update the gateway to [`roles.light`](/reference/registry/gateway#model-roles). When updating an existing app, move any `webModels.tools` overrides into the [individual features](/customization/models#tool-and-plugin-model-defaults). A plugin’s `configuration-schema.ts` and a tool’s `config.key` no longer register settings.
+If your installed gateway declares `roles.fast`, keep its matching CLI and registry until you update the gateway to [`roles.light`](/reference/registry/gateway#model-roles). If your `agent.config.ts` sets `ai.tools`, move those model overrides into the [individual features](/customization/models#tool-and-plugin-model-defaults). A plugin’s `configuration-schema.ts` and a tool’s `config.key` no longer register settings.
 
 For plugins that read model settings, import `modelRoles` from `@/lib/ai/gateways/models` and `modelPolicy` from `@/lib/model-policy`. If your starter still exports `agentConfig`, update its model policy and dependent imports together. In installation selections, move `agent.modelIds` to `app.modelIds` with `kind: "chat"`.
 

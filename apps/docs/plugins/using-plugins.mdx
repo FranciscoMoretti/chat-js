@@ -31,7 +31,7 @@ New apps receive an initial migration for their selected plugins. Adding or sync
 
 ### Configuration
 
-Installed source determines which capabilities are available. Keep runtime preferences in `lib/model-policy.ts` and credentials in the environment variables listed by the plugin. For example, Follow-up Suggestions also needs its `enabled` option set to `true`.
+Keep app-wide model choices in `lib/model-policy.ts`, feature settings in the installed plugin and credentials in the environment variables listed by the plugin. Installing [Follow-up Suggestions](/plugins/followup-suggestions) enables automatic suggestions in Chat and on-demand suggestions in Board. Remove the plugin to stop generation.
 
 The CLI updates generated plugin lists. Edit the installed plugin components directly, or wrap them in ordinary React components. Typed slots in the app layout determine where contributions appear. `composer-controls.ts` contains app-owned tool controls, while attachment and connector slots sit beside them in the composer JSX.
 

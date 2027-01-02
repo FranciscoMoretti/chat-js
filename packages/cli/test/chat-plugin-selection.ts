@@ -9,9 +9,17 @@ import { pluginRegistrationTargets } from "../src/utils/sync-plugins";
 import { pluginDefinitionSchema } from "../../registry/metadata";
 import { parsePackageJson } from "../src/helpers/package-manifest";
 import { expect, it } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { rejects } from "node:assert/strict";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { run } from "./run-command";
 
@@ -226,6 +234,17 @@ assert.equal(isWebChatModelAllowed("gpt-5-nano"), true);
 assert.equal(isWebChatModelAllowed("gpt-5-mini"), false);
 assert.equal("modelIds" in agentOptions, false);`,
     ]);
+    // Non-Bun projects have no replay recipe. Hosting must survive its absence.
+    await rm(path.join(cwd, "chatjs/agent-recipe.json"));
+    const config = execFileSync("node", [cliEntry, "config"], {
+      cwd,
+      encoding: "utf-8",
+    });
+    expect(JSON.parse(config)).toMatchObject({
+      installation: {
+        infrastructure: { target: "self-hosted", workflows: "postgres" },
+      },
+    });
     await verifyFileViewers(cwd, cliEntry, "components/attachment-card.tsx");
   }
 };
@@ -256,6 +275,7 @@ export const testChatPluginSelections = (
         ...baseSelection,
         ...(selection === "none" && {
           app: { kind: "chat" as const, modelIds: ["gpt-5-nano"] },
+          hosting: { target: "self-hosted" as const },
         }),
         plugins: selection === "none" ? [] : [selection],
       };

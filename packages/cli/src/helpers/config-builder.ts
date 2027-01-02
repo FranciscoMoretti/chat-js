@@ -1,8 +1,20 @@
 import { applications } from "../../../registry/applications";
 import type { WebApplicationId } from "../../../registry/applications";
+import { resolveInfrastructure } from "../../../registry/infrastructure";
+import type { InstallationSelection } from "../../../registry/installation";
 import { authProviders } from "../../../registry/installation";
 import type { AuthProvider } from "#cli/types";
 import { AUTHENTICATION_DEFAULTS } from "../../../web/next/lib/web-config";
+
+export const webProjectSettings = (selection: InstallationSelection) => {
+  const { app, target } = resolveInfrastructure(selection);
+  const { kind, ...settings } = app;
+  // Only the authored model policy controls access after installation.
+  if ("modelIds" in settings) {
+    delete settings.modelIds;
+  }
+  return { app: kind, ...settings, hosting: target };
+};
 
 export const buildConfigTs = ({
   product,

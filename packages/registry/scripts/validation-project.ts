@@ -10,6 +10,7 @@ import { renderAgentConfiguration } from "../../cli/src/helpers/agent-configurat
 import {
   buildConfigTs,
   renderModelPolicy,
+  webProjectSettings,
 } from "../../cli/src/helpers/config-builder";
 import { parsePackageJson } from "../../cli/src/helpers/package-manifest";
 import { readProjectFiles } from "@chat-js/registry-validation";
@@ -83,6 +84,7 @@ export const renderValidationProject = async (
   const manifest = parsePackageJson(
     new TextDecoder().decode(files.get("package.json"))
   );
+  manifest.chatjs = webProjectSettings(selection);
   const dependencies = { ...manifest.dependencies };
   // The offline matrix starts from the complete Base UI reference set.
   // Packed parity already ran shadcn and must keep its exact files and versions.

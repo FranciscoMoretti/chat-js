@@ -49,7 +49,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { scaffoldElectron, scaffoldFromGit } from "#cli/helpers/scaffold";
 import type { Command } from "commander";
 import type { ReadonlyInput } from "#cli/helpers/readonly-input";
-import { buildConfigTs } from "#cli/helpers/config-builder";
+import { buildConfigTs, webProjectSettings } from "#cli/helpers/config-builder";
 import {
   collectEnvChecklist,
   formatEnvChecklist,
@@ -368,20 +368,7 @@ const writeConfiguration = async (
       "Scaffold package.json"
     );
     packageJson.name = project.projectName;
-    const { kind, ...settings } = setup.plan.selection.app ?? {
-      kind: web.product,
-    };
-    // The recipe records the original choices. Only the authored policy controls model access.
-    if ("modelIds" in settings) {
-      delete settings.modelIds;
-    }
-    packageJson.chatjs = {
-      app: kind,
-      ...settings,
-      ...(kind === "board" && {
-        hosting: resolveInfrastructure(setup.plan.selection).target,
-      }),
-    };
+    packageJson.chatjs = webProjectSettings(setup.plan.selection);
     await writeFile(
       packageJsonPath,
       `${JSON.stringify(packageJson, null, JSON_INDENT)}\n`
